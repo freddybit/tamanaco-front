@@ -4,10 +4,15 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 
 async function bootstrap() {
   const logger: Logger = new Logger('Bootstrap');
-  const app: any = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule);
+
+  const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:4200')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 
   app.enableCors({
-    origin: 'http://localhost:4200',
+    origin: corsOrigins.length === 1 ? corsOrigins[0] : corsOrigins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     exposedHeaders: ['Content-Disposition'],
     credentials: true,
@@ -21,14 +26,15 @@ async function bootstrap() {
     }),
   );
 
-  await app.listen(process.env.PORT ?? 3000);
+  const port = Number(process.env.PORT ?? 3000);
+  await app.listen(port, '0.0.0.0');
 
   logger.log(`------------------------------------------------------------------------`);
   logger.log(`------------------- SERVIDOR INICIADO CON ÉXITO -------------------`);
   logger.log(`------------------------------------------------------------------------`);
-  logger.log(`- Port: ${process.env.PORT ?? 3000}`);
-  logger.log(`- Local url: http://localhost:${process.env.PORT ?? 3000}`);
+  logger.log(`- Port: ${port}`);
+  logger.log(`- CORS origins: ${corsOrigins.join(', ')}`);
+  logger.log(`- Healthcheck: /health`);
   logger.log(`- By: Freddy Alejandro Fernández Tovar`);
-
 }
 bootstrap();
