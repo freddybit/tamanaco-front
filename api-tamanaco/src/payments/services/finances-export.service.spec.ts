@@ -239,7 +239,7 @@ describe('FinancesExportService (SPEC-027 / SPEC-029 PDF-only)', () => {
     expect(text).not.toContain('LIGA DE TENIS TAMANACO');
     expect(text).not.toContain('Gestión de Torneos de Tenis Amateur');
     expect(text).toContain('Tamanaco Asociación Deportiva');
-    expect(text).toContain('Gestión de Torneos de Tenis');
+    expect(text).toContain('Gestión Torneos de Tenis');
     expect(text).toContain('REPORTE DE CARGOS');
     expect(text).toContain('Torneo Dobles (50/50)');
     expect(text).toContain('TOTALES (sin anulados)');
@@ -258,7 +258,7 @@ describe('FinancesExportService (SPEC-027 / SPEC-029 PDF-only)', () => {
     expect(text).not.toContain('LIGA DE TENIS TAMANACO');
     expect(text).not.toContain('Gestión de Torneos de Tenis Amateur');
     expect(text).toContain('Tamanaco Asociación Deportiva');
-    expect(text).toContain('Gestión de Torneos de Tenis');
+    expect(text).toContain('Gestión Torneos de Tenis');
     expect(text).toContain('REPORTE DE PAGOS');
     expect(text).toContain('52.5000');
     expect(text).toContain('1.0854');

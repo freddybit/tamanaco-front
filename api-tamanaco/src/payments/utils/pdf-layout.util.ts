@@ -42,7 +42,7 @@ export interface PdfDoc {
 }
 
 export const PDF_FOOTER_TEXT =
-  'Tamanaco Asociación Deportiva · Gestión de Torneos de Tenis';
+  'Tamanaco Asociación Deportiva · Gestión Torneos de Tenis';
 
 export const PDF_COLORS = {
   navy: '#041162',
@@ -209,26 +209,26 @@ export function drawLeagueHeader(
   const { title, periodText, issuedAt, margin } = options;
   const pageWidth = doc.page.width;
   const contentWidth = pageWidth - margin * 2;
-  const topY = 20;
-  const logoSize = 66;
+  const topY = 14;
+  const logoSize = 96;
   const logoPath = resolveLeagueLogoPath();
   const leftBlockWidth = contentWidth - logoSize - 16;
 
   doc
     .fillColor(PDF_COLORS.navy)
     .font('Helvetica-Bold')
-    .fontSize(15)
-    .text(title, margin, topY + 8, { width: leftBlockWidth, align: 'left' });
+    .fontSize(24)
+    .text(title, margin, topY + 16, { width: leftBlockWidth, align: 'left' });
   doc
     .fillColor(PDF_COLORS.ink)
     .font('Helvetica')
-    .fontSize(8.8)
-    .text(periodText, margin, topY + 29, { width: leftBlockWidth, align: 'left' });
+    .fontSize(10)
+    .text(periodText, margin, topY + 50, { width: leftBlockWidth, align: 'left' });
   doc
     .fillColor(PDF_COLORS.subtle)
     .font('Helvetica')
-    .fontSize(8.2)
-    .text(`Emitido: ${issuedAt}`, margin, topY + 43, {
+    .fontSize(8.8)
+    .text(`Emitido: ${issuedAt}`, margin, topY + 66, {
       width: leftBlockWidth,
       align: 'left',
     });
@@ -243,11 +243,11 @@ export function drawLeagueHeader(
     }
   }
 
-  const dividerY = topY + logoSize + 6;
+  const dividerY = topY + logoSize + 4;
   doc.rect(margin, dividerY, contentWidth, 2.5).fill(PDF_COLORS.navy);
   doc.rect(margin, dividerY + 3.5, contentWidth, 1.2).fill(PDF_COLORS.tennis);
 
-  return dividerY + 14;
+  return dividerY + 12;
 }
 
 export function drawKpiRow(
