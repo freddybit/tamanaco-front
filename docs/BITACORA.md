@@ -21,6 +21,42 @@
 
 ---
 
+## 2026-12-26 — [DESIGN-030] Cierre Gate 1 y Diseño Técnico de Sistema de Diseño UI/UX, `<app-icon>` y Login (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación previa a Gate 2; rama objetivo `feature/SPEC-030-ui-ux-design-system-icons-and-login`)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-030-ui-ux-design-system-icons-and-login/spec.md` (Gate 1 aprobado)
+  - `docs/specs/SPEC-030-ui-ux-design-system-icons-and-login/design.md` (Pendiente Gate 2)
+  - `docs/adr/0007-frontend-design-system-and-inline-lucide-icons.md` (`Propuesto`)
+  - `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/spec.md` (Gate 1 aprobado; en espera de cierre de `SPEC-030`)
+- **Cambios realizados**:
+  - **Notion**: ficha `SPEC-030` (`44239948-fd44-81c5-b5e2-fd55ec311dac`) actualizada a `Pendiente Gate 2`.
+  - **Git (`docs/`)**: redactados `ADR-0007` y `SPEC-030/design.md` con tokens globales (`4px`/`8px`, 3 radios), utilidades `.ui-*` para reducir los 14 CSS actualmente > `4 kB`, `<app-icon>` declarativo con `@switch` (41 iconos Lucide inline, 0 XSS, 0 dependencias npm, SSR-safe), componentes de 4 estados (`<app-skeleton>`, `<app-empty-state>`, `<app-error-state>`, `ToastService` + `<app-toast-container>`), rediseño split-card de `/login` y `auth-header` (`/images/logos/tamanaco-logo.png`), plan de unificación a **`Tamanaco Asociación Deportiva`** en 14 archivos, matriz de auditoría vista por vista y fallbacks `relacion-cuenta-*.pdf`.
+  - **BD / Backend / Frontend**: sin cambios de código en esta fase (pre-Gate 2).
+- **Verificación y SQA**: auditados tamaños reales de 36 hojas CSS (máx. actual `account-details.css` `7.37 kB`), `app.routes.ts` / `app.routes.server.ts`, y usos de `<svg>` / `Cargando...` / `empty` / `error-banner`.
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de GATE 2** para iniciar **Equipo 3 (Implementación + Verificadores) ↔ Equipo 4 (SQA)** sobre `SPEC-030`.
+
+---
+
+## 2026-12-26 — [SPEC-030 y SPEC-031] Análisis de Requisitos (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación previa a Gate 1; ramas objetivo `feature/SPEC-030-ui-ux-design-system-icons-and-login` y `feature/SPEC-031-players-module-redesign-and-catalog-modals`)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-030-ui-ux-design-system-icons-and-login/spec.md` (Notion: https://app.notion.com/p/44239948fd4481c5b5e2fd55ec311dac?pvs=204)
+  - `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/spec.md` (Notion: https://app.notion.com/p/44239948fd4481c3998dc1dd34d7acd3?pvs=204)
+- **Cambios realizados**:
+  - **Notion**: creadas las fichas `SPEC-030` y `SPEC-031` en *Requisitos y Prototipos por Módulo* (`Módulo: Cuentas`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`). *(Propiedad `Spec en Git` omitida por quirk MCP en nombres con espacios; ruta exacta incluida en el cuerpo de cada página).*
+  - **Git (`docs/specs/`)**: redactados ambos `spec.md` con alcance, RBAC, historias de usuario, reglas de negocio y 7 criterios de aceptación *Given/When/Then* cada uno.
+  - **BD / Backend / Frontend**: sin cambios de código en esta fase (pre-Gate 1).
+- **Decisiones tomadas** (confirmadas por el Product Owner):
+  - **`<app-icon>`**: registro propio de SVGs estilo Lucide inline (0 dependencias npm, 100% SSR-safe, impacto mínimo en bundle de `843 kB`).
+  - **RBAC modales inline (Club, Ranking, Categoría)**: solo **`ADMIN`** (`accounts:manage` para Club, `categories:create` para Ranking/Categoría); `sql/insert-rbac.sql` intacto (26 permisos, 39 tablas, 56 FKs); botones `+ Nuevo` ocultos para `STAFF`.
+  - **Marca institucional**: unificación global a **`Tamanaco Asociación Deportiva`** en todo el frontend, alineada con `SPEC-029`.
+  - **Secuencia de ejecución**: 2 ciclos independientes secuenciales (`SPEC-030` completo → `SPEC-031`).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de GATE 1** para iniciar **Equipo 2 — Diseño Técnico (`team-2-design`)** comenzando por `SPEC-030`.
+
+---
+
 ## 2026-12-26 — [SPEC-029 Fix] Ajuste de Escala Tipográfica y Logo en PDF de Relación de Cuenta
 - **Equipo / Fase**: Equipo 3 (Fix puntual) — Pendiente Gate 3
 - **Rama / PR**: `fix/SPEC-029-pdf-typography-and-logo-scale` (creada desde `dev` `a4b93dd`)
