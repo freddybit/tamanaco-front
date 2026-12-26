@@ -1,36 +1,26 @@
-<article class="products-page">
+<article class="ui-page">
   <app-finances-nav />
 
-  <header class="page-header">
+  <header class="ui-page-header">
     <div>
       <h1>Catálogo de Productos y Servicios</h1>
-      <p class="subtitle">Reutiliza conceptos base y ajusta el monto final al emitir cada cargo según club o marca.</p>
+      <p class="ui-page-subtitle">Reutiliza conceptos base y ajusta el monto final al emitir cada cargo según club o marca.</p>
     </div>
     @if (authService.hasPermission('payments:create')) {
-      <button type="button" class="btn-primary" (click)="openCreateModal()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
+      <button type="button" class="ui-btn ui-btn-primary" (click)="openCreateModal()">
+        <app-icon name="plus" [size]="16" />
         <span>Nuevo producto</span>
       </button>
     }
   </header>
 
-  @if (actionMessage()) {
-    <section class="success-banner" role="status">{{ actionMessage() }}</section>
-  }
-  @if (errorMessage()) {
-    <section class="error-banner" role="alert">
-      <span>{{ errorMessage() }}</span>
-      <button type="button" class="btn-retry" (click)="loadProducts()">Reintentar</button>
-    </section>
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadProducts()" />
   }
 
-  <section class="toolbar">
-    <div class="search-box">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-        <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
-      </svg>
+  <section class="ui-toolbar">
+    <div class="ui-search-box">
+      <app-icon name="search" [size]="16" />
       <input
         type="text"
         placeholder="Buscar producto u observación..."
@@ -39,66 +29,75 @@
         aria-label="Buscar productos en el catálogo"
       />
     </div>
-    <span class="count-pill">{{ filteredProducts().length }} productos</span>
+    <span class="ui-badge ui-badge-info">{{ filteredProducts().length }} productos</span>
   </section>
 
   @if (isLoading()) {
-    <section class="state-card">Cargando productos...</section>
+    <app-skeleton variant="table" [rows]="5" [columns]="4" />
   } @else {
-    <section class="table-card">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Descripción</th>
-            <th>Precio Base (USD)</th>
-            <th>Observación</th>
-            <th>Fecha Ref.</th>
-            @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
-              <th>Acciones</th>
-            }
-          </tr>
-        </thead>
-        <tbody>
-          @for (product of filteredProducts(); track product.productKey) {
+    <section class="ui-table-card">
+      <div class="ui-table-scroll">
+        <table class="ui-table">
+          <thead>
             <tr>
-              <td><strong>{{ product.productDescription }}</strong></td>
-              <td>
-                <span class="price-pill">{{ product.productPrice | currency: 'USD' : 'symbol' : '1.2-2' }}</span>
-              </td>
-              <td class="obs-cell">{{ product.productObservation || '—' }}</td>
-              <td>{{ product.productDate | date: 'dd/MM/yyyy' }}</td>
+              <th>Descripción</th>
+              <th>Precio Base (USD)</th>
+              <th>Observación</th>
+              <th>Fecha Ref.</th>
               @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
-                <td class="actions">
-                  @if (authService.hasPermission('payments:update')) {
-                    <button type="button" class="btn-edit" (click)="openEditModal(product)">
-                      Editar
-                    </button>
-                  }
-                  @if (authService.hasPermission('payments:delete')) {
-                    <button
-                      type="button"
-                      class="btn-danger"
-                      [disabled]="isDeletingKey() === product.productKey"
-                      (click)="onDelete(product)"
-                    >
-                      {{ isDeletingKey() === product.productKey ? 'Eliminando...' : 'Eliminar' }}
-                    </button>
-                  }
-                </td>
+                <th>Acciones</th>
               }
             </tr>
-          } @empty {
-            <tr>
-              <td
-                [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 5 : 4"
-                class="empty"
-              >
-                No hay productos registrados en el catálogo.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (product of filteredProducts(); track product.productKey) {
+              <tr>
+                <td><strong>{{ product.productDescription }}</strong></td>
+                <td>
+                  <span class="ui-money">{{ product.productPrice | currency: 'USD' : 'symbol' : '1.2-2' }}</span>
+                </td>
+                <td class="ui-muted">{{ product.productObservation || '—' }}</td>
+                <td>{{ product.productDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+                @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+                  <td class="actions">
+                    @if (authService.hasPermission('payments:update')) {
+                      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openEditModal(product)">
+                        <app-icon name="pencil" [size]="14" />
+                        <span>Editar</span>
+                      </button>
+                    }
+                    @if (authService.hasPermission('payments:delete')) {
+                      <button
+                        type="button"
+                        class="ui-btn ui-btn-danger-outline ui-btn-sm"
+                        [disabled]="isDeletingKey() === product.productKey"
+                        (click)="onDelete(product)"
+                      >
+                        <app-icon name="trash-2" [size]="14" />
+                        <span>{{ isDeletingKey() === product.productKey ? 'Eliminando...' : 'Eliminar' }}</span>
+                      </button>
+                    }
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 5 : 4">
+                  <app-empty-state
+                    icon="package"
+                    title="No hay productos en el catálogo"
+                    description="Crea un concepto reutilizable para emitir cargos más rápido."
+                    [actionLabel]="authService.hasPermission('payments:create') ? 'Crear producto' : null"
+                    actionIcon="plus"
+                    [compact]="true"
+                    (action)="openCreateModal()"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </section>
   }
 
@@ -110,7 +109,7 @@
     (closed)="closeModal()"
   >
     @if (modalError()) {
-      <div class="modal-error" role="alert">{{ modalError() }}</div>
+      <div class="ui-modal-error" role="alert">{{ modalError() }}</div>
     }
     <app-product-create-form
       [initialProduct]="editingProduct()"

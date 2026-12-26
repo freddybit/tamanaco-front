@@ -3,11 +3,14 @@ import { RouterLink } from '@angular/router';
 import { Player } from '../../../../shared/models/player.model';
 import { PlayersService } from '../../services/players.service';
 import { AuthService } from '../../../auth/services/auth.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 
 @Component({
   selector: 'app-details-player',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, AppIcon, AppSkeleton, ErrorState],
   templateUrl: './details-player.html',
   styleUrl: './details-player.css',
 })

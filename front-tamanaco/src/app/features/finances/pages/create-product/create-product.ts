@@ -2,17 +2,22 @@ import { Component, inject, input, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { ProductCreateForm } from '../../components/product-create-form/product-create-form';
 import type { CreateProductPayload, ProductItem } from '../../../../shared/models/finance.model';
 
 @Component({
   selector: 'app-create-product',
-  imports: [RouterLink, ProductCreateForm],
+  imports: [RouterLink, ProductCreateForm, AppIcon, AppSkeleton, ErrorState],
   templateUrl: './create-product.html',
   styleUrl: './create-product.css',
 })
 export class CreateProduct implements OnInit {
   private readonly financesService = inject(FinancesService);
+  private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
 
   readonly id = input<string | undefined>(undefined);
@@ -56,6 +61,9 @@ export class CreateProduct implements OnInit {
 
     request$.pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
       next: () => {
+        this.toastService.success(
+          existing ? 'Producto actualizado correctamente.' : 'Producto creado correctamente.',
+        );
         void this.router.navigate(['/backoffice/finances/products']);
       },
       error: (err) => {

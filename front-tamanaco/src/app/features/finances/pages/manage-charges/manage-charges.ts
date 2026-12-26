@@ -4,6 +4,11 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { FinancesNav } from '../../components/finances-nav/finances-nav';
 import { chargeOriginLabel, chargeStatusLabel } from '../../utils/finance-labels.util';
 import {
@@ -20,12 +25,13 @@ import type {
 
 @Component({
   selector: 'app-manage-charges',
-  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe, FinancesNav],
+  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe, FinancesNav, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './manage-charges.html',
   styleUrl: './manage-charges.css',
 })
 export class ManageCharges implements OnInit {
   private readonly financesService = inject(FinancesService);
+  private readonly toastService = inject(ToastService);
 
   readonly charges = signal<ChargeDetail[]>([]);
   readonly accounts = signal<FinanceAccountListItem[]>([]);
@@ -149,6 +155,7 @@ export class ManageCharges implements OnInit {
       .subscribe({
         next: (response) => {
           triggerBlobDownload(response, 'cargos-tamanaco.pdf');
+          this.toastService.success('Reporte PDF de cargos descargado.');
         },
         error: async (err) => {
           this.exportError.set(

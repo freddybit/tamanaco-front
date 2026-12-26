@@ -1,0 +1,82 @@
+<div class="skel-wrap" role="status" aria-busy="true" aria-label="Cargando contenido">
+  @switch (variant()) {
+    @case ('kpi') {
+      <div class="skel-kpi-grid">
+        @for (item of cardItems(); track item) {
+          <div class="skel-kpi-card">
+            <div class="skel-block skel-icon"></div>
+            <div class="skel-stack">
+              <div class="skel-block skel-line-sm"></div>
+              <div class="skel-block skel-line-lg"></div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+    @case ('cards') {
+      <div class="skel-cards-grid">
+        @for (item of cardItems(); track item) {
+          <div class="skel-card">
+            <div class="skel-row">
+              <div class="skel-block skel-icon"></div>
+              <div class="skel-stack">
+                <div class="skel-block skel-line-md"></div>
+                <div class="skel-block skel-line-sm"></div>
+              </div>
+            </div>
+            <div class="skel-block skel-line-full"></div>
+            <div class="skel-block skel-line-md"></div>
+          </div>
+        }
+      </div>
+    }
+    @case ('detail') {
+      <div class="skel-hero">
+        <div class="skel-block skel-avatar"></div>
+        <div class="skel-stack">
+          <div class="skel-block skel-line-sm"></div>
+          <div class="skel-block skel-line-xl"></div>
+          <div class="skel-block skel-line-md"></div>
+        </div>
+      </div>
+      <div class="skel-cards-grid">
+        @for (item of [0, 1, 2, 3]; track item) {
+          <div class="skel-card">
+            <div class="skel-block skel-line-md"></div>
+            <div class="skel-block skel-line-full"></div>
+            <div class="skel-block skel-line-full"></div>
+          </div>
+        }
+      </div>
+    }
+    @case ('form') {
+      <div class="skel-card">
+        <div class="skel-block skel-line-lg"></div>
+        <div class="skel-form-grid">
+          @for (item of rowItems(); track item) {
+            <div class="skel-stack">
+              <div class="skel-block skel-line-sm"></div>
+              <div class="skel-block skel-input"></div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+    @default {
+      <div class="skel-table">
+        <div class="skel-table-row skel-table-head">
+          @for (col of colItems(); track col) {
+            <div class="skel-block skel-line-sm"></div>
+          }
+        </div>
+        @for (row of rowItems(); track row) {
+          <div class="skel-table-row">
+            @for (col of colItems(); track col) {
+              <div class="skel-block skel-line-full"></div>
+            }
+          </div>
+        }
+      </div>
+    }
+  }
+</div>

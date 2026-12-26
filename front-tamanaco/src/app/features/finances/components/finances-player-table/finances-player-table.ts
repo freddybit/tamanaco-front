@@ -12,6 +12,8 @@ import {
   SortingState,
 } from '@tanstack/angular-table';
 import { getInitials } from '../../utils/finance-labels.util';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import type { FinanceAccountListItem } from '../../../../shared/models/finance.model';
 
 interface FinanceAccountTableRow {
@@ -29,7 +31,7 @@ interface FinanceAccountTableRow {
 
 @Component({
   selector: 'app-finances-player-table',
-  imports: [FlexRenderDirective, CurrencyPipe],
+  imports: [FlexRenderDirective, CurrencyPipe, AppIcon, EmptyState],
   templateUrl: './finances-player-table.html',
   styleUrl: './finances-player-table.css',
 })

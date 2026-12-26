@@ -1,17 +1,18 @@
-<article class="form-page">
+<article class="ui-page">
   <header class="page-topbar">
-    <a routerLink="/backoffice/finances/products" class="btn-back">← Volver a productos</a>
+    <a routerLink="/backoffice/finances/products" class="ui-btn ui-btn-secondary ui-btn-sm">
+      <app-icon name="arrow-left" [size]="15" />
+      <span>Volver a productos</span>
+    </a>
     <h1>{{ editingProduct() ? 'Editar Producto' : 'Nuevo Producto' }}</h1>
   </header>
 
-  @if (errorMessage()) {
-    <section class="error-banner" role="alert">
-      <p>{{ errorMessage() }}</p>
-    </section>
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" [showRetry]="false" />
   }
 
   @if (isLoading()) {
-    <section class="loading-card"><p>Cargando producto...</p></section>
+    <app-skeleton variant="form" [rows]="4" />
   } @else {
     <app-product-create-form
       [initialProduct]="editingProduct()"

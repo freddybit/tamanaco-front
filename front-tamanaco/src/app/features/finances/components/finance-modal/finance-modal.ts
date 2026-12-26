@@ -1,7 +1,9 @@
 import { Component, HostListener, input, output } from '@angular/core';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 
 @Component({
   selector: 'app-finance-modal',
+  imports: [AppIcon],
   templateUrl: './finance-modal.html',
   styleUrl: './finance-modal.css',
 })

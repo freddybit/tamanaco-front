@@ -1,10 +1,11 @@
 import { Component, inject, Renderer2 } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../../features/auth/services/auth.service';
+import { AppIcon } from '../../atoms/app-icon/app-icon';
 
 @Component({
   selector: 'backoffice-sidebar',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, AppIcon],
   templateUrl: './backoffice-sidebar.html',
   styleUrl: './backoffice-sidebar.css',
 })

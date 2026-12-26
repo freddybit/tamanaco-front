@@ -2,18 +2,23 @@ import { Component, computed, inject, input, OnInit, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { PlayerCreateForm } from '../../components/player-create-form/player-create-form';
 import { PlayersService } from '../../services/players.service';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { CreatePlayerPayload, Player } from '../../../../shared/models/player.model';
 
 @Component({
   selector: 'app-create-players',
   standalone: true,
-  imports: [PlayerCreateForm],
+  imports: [PlayerCreateForm, AppIcon, AppSkeleton, ErrorState],
   templateUrl: './create-players.html',
   styleUrl: './create-players.css',
 })
 export class CreatePlayers implements OnInit {
   private readonly router = inject(Router);
   private readonly playersService = inject(PlayersService);
+  private readonly toastService = inject(ToastService);
 
   readonly id = input<string>();
   readonly isEditMode = computed(() => Boolean(this.id()));
@@ -67,6 +72,9 @@ export class CreatePlayers implements OnInit {
     request$.subscribe({
       next: () => {
         this.isSaving.set(false);
+        this.toastService.success(
+          rawId ? 'Jugador actualizado correctamente.' : 'Jugador registrado correctamente.',
+        );
         this.router.navigate(['/backoffice/players']);
       },
       error: (err) => {

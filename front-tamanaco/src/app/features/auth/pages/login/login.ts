@@ -3,6 +3,8 @@ import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import {
   AuthService,
   BACKOFFICE_ACCESS_PERMISSION,
@@ -11,7 +13,7 @@ import {
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, AppIcon, ErrorState],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })
@@ -22,6 +24,7 @@ export class Login {
 
   readonly isSubmitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly showPassword = signal(false);
 
   readonly loginForm = new FormGroup({
     identifier: new FormControl('', {
@@ -33,6 +36,10 @@ export class Login {
       validators: [Validators.required],
     }),
   });
+
+  togglePasswordVisibility(): void {
+    this.showPassword.update((visible) => !visible);
+  }
 
   private getSafeReturnUrl(): string {
     const raw = this.route.snapshot.queryParamMap.get('returnUrl')?.trim() ?? '';

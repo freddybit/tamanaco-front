@@ -13,7 +13,7 @@
             }
           </p>
         } @else {
-          <p class="modal-subtitle">Liga de Tenis Tamanaco — Acceso administrativo</p>
+          <p class="modal-subtitle">Tamanaco Asociación Deportiva — Acceso administrativo</p>
         }
       </div>
       <button type="button" class="btn-close" aria-label="Cerrar modal" [disabled]="isSubmitting()" (click)="closed.emit()">✕</button>
@@ -141,7 +141,7 @@
         <form (ngSubmit)="submit()" class="modal-form">
           @if (isLastAdminTarget()) {
             <div class="alert alert-info">
-              Esta cuenta es el <strong>último administrador</strong> de la Liga de Tenis Tamanaco. No se puede remover el rol <code>ADMIN</code>.
+              Esta cuenta es el <strong>último administrador</strong> de Tamanaco Asociación Deportiva. No se puede remover el rol <code>ADMIN</code>.
             </div>
           }
 

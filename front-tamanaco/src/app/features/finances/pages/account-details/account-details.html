@@ -1,42 +1,41 @@
-<article class="account-page">
+<article class="ui-page">
   <header class="topbar">
-    <a routerLink="/backoffice/finances" class="back-link">← Volver a cuentas corrientes</a>
+    <a routerLink="/backoffice/finances" class="ui-btn ui-btn-secondary ui-btn-sm">
+      <app-icon name="arrow-left" [size]="15" />
+      <span>Volver a cuentas corrientes</span>
+    </a>
     @if (account(); as acc) {
-      <a [routerLink]="['/backoffice/players', acc.player.profileKey]" class="back-link">
-        Ver ficha deportiva →
+      <a [routerLink]="['/backoffice/players', acc.player.profileKey]" class="ui-btn ui-btn-ghost ui-btn-sm">
+        <span>Ver ficha deportiva</span>
+        <app-icon name="arrow-right" [size]="15" />
       </a>
     }
   </header>
 
-  @if (successMessage()) {
-    <section class="success-banner" role="status">{{ successMessage() }}</section>
-  }
-  @if (errorMessage()) {
-    <section class="error-banner" role="alert">
-      <span>{{ errorMessage() }}</span>
-      <button type="button" class="btn-retry" (click)="loadAll()">Reintentar</button>
-    </section>
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadAll()" />
   }
 
   @if (isLoading()) {
-    <section class="state-card">Cargando estado de cuenta...</section>
+    <app-skeleton variant="detail" />
+    <app-skeleton variant="table" [rows]="5" [columns]="6" />
   } @else if (account(); as acc) {
-    <section class="summary-card">
+    <section class="ui-card summary-card">
       <div class="hero-top">
         <div class="identity-row">
           <div class="avatar">{{ getInitials(acc.player.fullName) }}</div>
           <div>
             <h1>{{ acc.player.fullName }}</h1>
-            <p class="subtitle">
+            <p class="ui-page-subtitle">
               Cuenta #{{ acc.accountNumber }} · {{ accountStatusLabel(acc.statusAccount) }}
               @if (acc.player.docNumber) { · {{ acc.player.docType }}-{{ acc.player.docNumber }} }
             </p>
           </div>
         </div>
         <span
-          class="status-pill"
-          [class.pill-delinquent]="acc.delinquencyStatus === 'Moroso'"
-          [class.pill-ok]="acc.delinquencyStatus === 'Al día'"
+          class="ui-badge"
+          [class.ui-badge-danger]="acc.delinquencyStatus === 'Moroso'"
+          [class.ui-badge-success]="acc.delinquencyStatus === 'Al día'"
         >
           {{ acc.delinquencyStatus }}
         </span>
@@ -44,178 +43,201 @@
 
       <div class="metrics">
         <div class="metric-box">
-          <span class="label">Saldo actual (USD)</span>
+          <span class="ui-kpi-label">Saldo actual (USD)</span>
           <strong [class.negative]="acc.balance < 0" [class.positive]="acc.balance > 0">
             {{ acc.balance | currency: 'USD' : 'symbol' : '1.2-2' }}
           </strong>
         </div>
         <div class="metric-box">
-          <span class="label">Límite de crédito</span>
+          <span class="ui-kpi-label">Límite de crédito</span>
           <strong>{{ acc.creditLimit | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
         </div>
         <div class="metric-box">
-          <span class="label">Crédito disponible</span>
+          <span class="ui-kpi-label">Crédito disponible</span>
           <strong>{{ acc.availableCredit | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
         </div>
       </div>
 
       <div class="actions-bar">
         @if (authService.hasPermission('payments:create')) {
-          <button type="button" class="btn-primary" (click)="openPanel('charge')">+ Generar cargo</button>
-          <button type="button" class="btn-secondary" (click)="openPanel('payment')">+ Registrar pago</button>
+          <button type="button" class="ui-btn ui-btn-primary" (click)="openPanel('charge')">
+            <app-icon name="plus" [size]="16" />
+            <span>Generar cargo</span>
+          </button>
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="openPanel('payment')">
+            <app-icon name="dollar-sign" [size]="16" />
+            <span>Registrar pago</span>
+          </button>
         }
         @if (authService.hasPermission('payments:update')) {
-          <button type="button" class="btn-secondary" (click)="openPanel('settings')">Ajustar cuenta</button>
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="openPanel('settings')">
+            <app-icon name="sliders" [size]="16" />
+            <span>Ajustar cuenta</span>
+          </button>
         }
       </div>
 
-      <div class="actions-bar" style="flex-wrap: wrap; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 0.75rem; margin-top: 0.5rem;">
-        <span class="label" style="margin-right: 0.25rem;">Estado de cuenta PDF:</span>
+      <div class="period-bar">
+        <span class="ui-kpi-label">Relación de cuenta PDF:</span>
         @for (preset of periodPresets; track preset.id) {
           <button
             type="button"
-            class="btn-mini"
+            class="ui-btn ui-btn-sm"
+            [class.ui-btn-primary]="activePeriodPreset() === preset.id"
+            [class.ui-btn-secondary]="activePeriodPreset() !== preset.id"
             [attr.aria-pressed]="activePeriodPreset() === preset.id"
-            [style.background]="activePeriodPreset() === preset.id ? '#041162' : ''"
-            [style.color]="activePeriodPreset() === preset.id ? '#ffffff' : ''"
             (click)="applyPeriodPreset(preset.id)"
           >
             {{ preset.label }}
           </button>
         }
-        <form [formGroup]="statementPeriodForm" style="display: inline-flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;">
-          <input type="date" formControlName="fromDate" aria-label="Desde fecha" (change)="onStatementDateChange()" />
-          <input type="date" formControlName="toDate" aria-label="Hasta fecha" (change)="onStatementDateChange()" />
+        <form [formGroup]="statementPeriodForm" class="period-form">
+          <input class="ui-input" type="date" formControlName="fromDate" aria-label="Desde fecha" (change)="onStatementDateChange()" />
+          <input class="ui-input" type="date" formControlName="toDate" aria-label="Hasta fecha" (change)="onStatementDateChange()" />
         </form>
-        <button type="button" class="btn-primary" [disabled]="isExporting()" (click)="exportStatement()">
-          {{ isExporting() ? 'Generando PDF...' : 'Descargar Estado PDF' }}
+        <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="isExporting()" (click)="exportStatement()">
+          <app-icon name="download" [size]="14" />
+          <span>{{ isExporting() ? 'Generando PDF...' : 'Descargar Estado PDF' }}</span>
         </button>
       </div>
     </section>
 
     <div class="tabs" role="tablist">
-      <button type="button" role="tab" [class.active]="activeTab() === 'charges'" (click)="activeTab.set('charges')">
+      <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'charges'" (click)="activeTab.set('charges')">
         Cargos ({{ acc.charges.length }})
       </button>
-      <button type="button" role="tab" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
+      <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
         Pagos ({{ acc.payments.length }})
       </button>
     </div>
 
     @if (activeTab() === 'charges') {
-      <section class="table-card">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Concepto</th>
-              <th>Origen</th>
-              <th>Monto (USD)</th>
-              <th>Abonado</th>
-              <th>Restante</th>
-              <th>Estado</th>
-              @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
-                <th>Acciones</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (ch of acc.charges; track ch.chargeKey) {
+      <section class="ui-table-card">
+        <div class="ui-table-scroll">
+          <table class="ui-table">
+            <thead>
               <tr>
-                <td>{{ ch.chargeDate | date: 'dd/MM/yyyy' }}</td>
-                <td>
-                  <strong>{{ ch.description }}</strong>
-                  @if (ch.chargeStatus === 'PARTIAL') {
-                    <div class="progress-track" aria-label="Progreso de pago">
-                      <div class="progress-fill" [style.width.%]="chargeProgressPercent(ch)"></div>
-                    </div>
-                  }
-                </td>
-                <td>{{ chargeOriginLabel(ch) }}</td>
-                <td class="money">{{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
-                <td class="money">{{ ch.paidAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
-                <td class="money">{{ ch.balanceRemaining | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
-                <td><span class="charge-badge charge-{{ ch.chargeStatus }}">{{ chargeStatusLabel(ch.chargeStatus) }}</span></td>
+                <th>Fecha</th>
+                <th>Concepto</th>
+                <th>Origen</th>
+                <th>Monto (USD)</th>
+                <th>Abonado</th>
+                <th>Restante</th>
+                <th>Estado</th>
                 @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
-                  <td class="row-actions">
-                    @if (authService.hasPermission('payments:update') && ch.chargeStatus !== 'CANCELLED') {
-                      <button type="button" class="btn-mini" (click)="onCancelCharge(ch)">Anular</button>
-                    }
-                    @if (authService.hasPermission('payments:delete')) {
-                      <button type="button" class="btn-danger" (click)="onDeleteCharge(ch)">Eliminar</button>
-                    }
-                  </td>
+                  <th>Acciones</th>
                 }
               </tr>
-            } @empty {
-              <tr>
-                <td [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 8 : 7" class="empty">
-                  No hay cargos registrados en esta cuenta.
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              @for (ch of acc.charges; track ch.chargeKey) {
+                <tr>
+                  <td>{{ ch.chargeDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+                  <td>
+                    <strong>{{ ch.description }}</strong>
+                    @if (ch.chargeStatus === 'PARTIAL') {
+                      <div class="progress-track" aria-label="Progreso de pago">
+                        <div class="progress-fill" [style.width.%]="chargeProgressPercent(ch)"></div>
+                      </div>
+                    }
+                  </td>
+                  <td>{{ chargeOriginLabel(ch) }}</td>
+                  <td class="ui-money">{{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                  <td class="ui-money">{{ ch.paidAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                  <td class="ui-money">{{ ch.balanceRemaining | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                  <td><span class="ui-badge charge-{{ ch.chargeStatus }}">{{ chargeStatusLabel(ch.chargeStatus) }}</span></td>
+                  @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+                    <td class="row-actions">
+                      @if (authService.hasPermission('payments:update') && ch.chargeStatus !== 'CANCELLED') {
+                        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="onCancelCharge(ch)">Anular</button>
+                      }
+                      @if (authService.hasPermission('payments:delete')) {
+                        <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-sm" (click)="onDeleteCharge(ch)">
+                          <app-icon name="trash-2" [size]="14" />
+                          <span>Eliminar</span>
+                        </button>
+                      }
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 8 : 7">
+                    <app-empty-state icon="receipt" title="Sin cargos registrados" description="Esta cuenta aún no tiene cargos asociados." [compact]="true" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </section>
     } @else {
-      <section class="table-card">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Método</th>
-              <th>Monto Recibido</th>
-              <th>Divisa</th>
-              <th>Tasa</th>
-              <th>Monto Contable (USD)</th>
-              <th>Imputaciones / Saldo a favor</th>
-              <th>Emisor → Receptor</th>
-              @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
-                <th>Acciones</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (p of acc.payments; track p.paymentKey) {
+      <section class="ui-table-card">
+        <div class="ui-table-scroll">
+          <table class="ui-table">
+            <thead>
               <tr>
-                <td>{{ p.paymentDate | date: 'dd/MM/yyyy' }}</td>
-                <td>{{ p.paymentMethodName || '—' }}</td>
-                <td class="money">{{ formatOriginalCurrency(p.originalAmount, p.badge) }}</td>
-                <td><span class="badge-pill">{{ p.badge }}</span></td>
-                <td>{{ formatExchangeRate(p.bolivarExchange, p.badge) }}</td>
-                <td class="money">{{ p.paymentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
-                <td>
-                  @for (alloc of p.allocations; track alloc.paymentAllocationKey) {
-                    <div class="alloc-chip">
-                      {{ alloc.chargeDescription || ('Cargo #' + alloc.charge_chargeKey) }}:
-                      {{ alloc.amountApplied | currency: 'USD' : 'symbol' : '1.2-2' }}
-                    </div>
-                  }
-                  @if (p.unallocatedAmount > 0) {
-                    <div class="credit-note">Saldo a favor: {{ p.unallocatedAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</div>
-                  }
-                </td>
-                <td>{{ p.transmitter }} → {{ p.receptor }}</td>
+                <th>Fecha</th>
+                <th>Método</th>
+                <th>Monto Recibido</th>
+                <th>Divisa</th>
+                <th>Tasa</th>
+                <th>Monto Contable (USD)</th>
+                <th>Imputaciones / Saldo a favor</th>
+                <th>Emisor → Receptor</th>
                 @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
-                  <td class="row-actions">
-                    @if (authService.hasPermission('payments:update')) {
-                      <button type="button" class="btn-mini" (click)="startEditPayment(p)">Editar</button>
-                    }
-                    @if (authService.hasPermission('payments:delete')) {
-                      <button type="button" class="btn-danger" (click)="onDeletePayment(p)">Eliminar</button>
-                    }
-                  </td>
+                  <th>Acciones</th>
                 }
               </tr>
-            } @empty {
-              <tr>
-                <td [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 9 : 8" class="empty">
-                  No hay pagos registrados en esta cuenta.
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              @for (p of acc.payments; track p.paymentKey) {
+                <tr>
+                  <td>{{ p.paymentDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+                  <td>{{ p.paymentMethodName || '—' }}</td>
+                  <td class="ui-money">{{ formatOriginalCurrency(p.originalAmount, p.badge) }}</td>
+                  <td><span class="ui-badge ui-badge-info">{{ p.badge }}</span></td>
+                  <td>{{ formatExchangeRate(p.bolivarExchange, p.badge) }}</td>
+                  <td class="ui-money">{{ p.paymentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                  <td>
+                    @for (alloc of p.allocations; track alloc.paymentAllocationKey) {
+                      <div class="alloc-chip">
+                        {{ alloc.chargeDescription || ('Cargo #' + alloc.charge_chargeKey) }}:
+                        {{ alloc.amountApplied | currency: 'USD' : 'symbol' : '1.2-2' }}
+                      </div>
+                    }
+                    @if (p.unallocatedAmount > 0) {
+                      <div class="credit-note">Saldo a favor: {{ p.unallocatedAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</div>
+                    }
+                  </td>
+                  <td>{{ p.transmitter }} → {{ p.receptor }}</td>
+                  @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+                    <td class="row-actions">
+                      @if (authService.hasPermission('payments:update')) {
+                        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="startEditPayment(p)">
+                          <app-icon name="pencil" [size]="14" />
+                          <span>Editar</span>
+                        </button>
+                      }
+                      @if (authService.hasPermission('payments:delete')) {
+                        <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-sm" (click)="onDeletePayment(p)">
+                          <app-icon name="trash-2" [size]="14" />
+                          <span>Eliminar</span>
+                        </button>
+                      }
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 9 : 8">
+                    <app-empty-state icon="dollar-sign" title="Sin pagos registrados" description="Esta cuenta aún no tiene pagos aplicados." [compact]="true" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </section>
     }
 
@@ -226,7 +248,7 @@
       size="sm"
       (closed)="closePanel()"
     >
-      @if (modalError()) { <div class="modal-error" role="alert">{{ modalError() }}</div> }
+      @if (modalError()) { <div class="ui-modal-error" role="alert">{{ modalError() }}</div> }
       <form [formGroup]="accountSettingsForm" (ngSubmit)="submitAccountSettings()" class="grid-form">
         <label>
           Límite de crédito (USD)
@@ -241,8 +263,8 @@
           </select>
         </label>
         <div class="form-actions">
-          <button type="button" class="btn-secondary" (click)="closePanel()">Cancelar</button>
-          <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="closePanel()">Cancelar</button>
+          <button type="submit" class="ui-btn ui-btn-primary" [disabled]="isSubmitting()">
             {{ isSubmitting() ? 'Guardando...' : 'Guardar cambios' }}
           </button>
         </div>
@@ -256,7 +278,7 @@
       size="md"
       (closed)="closePanel()"
     >
-      @if (modalError()) { <div class="modal-error" role="alert">{{ modalError() }}</div> }
+      @if (modalError()) { <div class="ui-modal-error" role="alert">{{ modalError() }}</div> }
       <form [formGroup]="chargeForm" (ngSubmit)="submitCharge()" class="grid-form">
         <label>
           Origen del cargo
@@ -268,7 +290,7 @@
 
         @if (chargeForm.controls.origin.value === 'product') {
           <label>
-            Producto *
+            Producto
             <select formControlName="product_productKey" (change)="onProductChange()">
               <option [value]="0">Selecciona un producto...</option>
               @for (prod of products(); track prod.productKey) {
@@ -280,7 +302,7 @@
           </label>
         } @else {
           <label>
-            Inscripción disponible *
+            Inscripción disponible
             <select formControlName="participation_parKey" (change)="onParticipationChange()">
               <option [value]="0">Selecciona inscripción...</option>
               @for (part of availableParticipations(); track part.partKey) {
@@ -293,16 +315,16 @@
         }
 
         <label>
-          Monto del cargo (USD — editable) *
+          Monto del cargo (USD — editable)
           <input type="number" step="0.01" min="0.01" formControlName="chargeAmount" />
         </label>
         <label>
-          Fecha del cargo *
+          Fecha del cargo
           <input type="date" formControlName="chargeDate" />
         </label>
         <div class="form-actions">
-          <button type="button" class="btn-secondary" (click)="closePanel()">Cancelar</button>
-          <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="closePanel()">Cancelar</button>
+          <button type="submit" class="ui-btn ui-btn-primary" [disabled]="isSubmitting()">
             {{ isSubmitting() ? 'Emitiendo...' : 'Emitir cargo' }}
           </button>
         </div>
@@ -316,10 +338,10 @@
       size="lg"
       (closed)="closePanel()"
     >
-      @if (modalError()) { <div class="modal-error" role="alert">{{ modalError() }}</div> }
+      @if (modalError()) { <div class="ui-modal-error" role="alert">{{ modalError() }}</div> }
       <form [formGroup]="paymentForm" (ngSubmit)="submitPayment()" class="grid-form">
         <label>
-          Divisa recibida *
+          Divisa recibida
           <select formControlName="badge" (change)="onBadgeChange()">
             <option value="USD">USD — Dólar estadounidense</option>
             <option value="VES">VES — Bolívar (Bs.)</option>
@@ -327,7 +349,7 @@
           </select>
         </label>
         <label>
-          Método de pago *
+          Método de pago
           <select formControlName="paymentMethod_payMetKey">
             @for (m of paymentMethods(); track m.payMetKey) {
               <option [value]="m.payMetKey">{{ m.typeMethod }}</option>
@@ -343,24 +365,24 @@
           <input type="number" step="0.0001" min="0.0001" formControlName="bolivarExchange" />
         </label>
         @if (isConvertedAmountTooLow) {
-          <div class="modal-error" role="alert" style="grid-column: 1 / -1">
+          <div class="ui-modal-error span-all" role="alert">
             El monto convertido a USD ({{ convertedUsdPreview | currency: 'USD' : 'symbol' : '1.2-2' }}) debe ser al menos $0.01.
           </div>
         } @else if (convertedUsdPreview !== null) {
-          <div class="preview-banner">
+          <div class="preview-banner span-all">
             Monto contable a registrar: <strong>{{ convertedUsdPreview | currency: 'USD' : 'symbol' : '1.2-2' }} USD</strong>
           </div>
         }
         <label>
-          Fecha *
+          Fecha
           <input type="date" formControlName="paymentDate" />
         </label>
         <label>
-          Emisor *
+          Emisor
           <input type="text" formControlName="transmitter" />
         </label>
         <label>
-          Receptor *
+          Receptor
           <input type="text" formControlName="receptor" />
         </label>
         <label>
@@ -372,7 +394,7 @@
         </label>
 
         @if (allocationMode() === 'MANUAL') {
-          <div class="manual-allocations">
+          <div class="manual-allocations span-all">
             <div class="alloc-head">
               <h3>Distribuir monto entre cargos abiertos</h3>
               <span>
@@ -394,14 +416,14 @@
                 />
               </div>
             } @empty {
-              <p class="muted">No hay cargos abiertos. El monto quedará como saldo a favor.</p>
+              <p class="ui-muted">No hay cargos abiertos. El monto quedará como saldo a favor.</p>
             }
           </div>
         }
 
-        <div class="form-actions">
-          <button type="button" class="btn-secondary" (click)="closePanel()">Cancelar</button>
-          <button type="submit" class="btn-primary" [disabled]="isSubmitting() || isConvertedAmountTooLow">
+        <div class="form-actions span-all">
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="closePanel()">Cancelar</button>
+          <button type="submit" class="ui-btn ui-btn-primary" [disabled]="isSubmitting() || isConvertedAmountTooLow">
             {{ isSubmitting() ? 'Guardando...' : (editingPayment() ? 'Guardar cambios' : 'Registrar pago') }}
           </button>
         </div>

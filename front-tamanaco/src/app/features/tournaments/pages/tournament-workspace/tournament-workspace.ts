@@ -3,6 +3,11 @@ import { Component, computed, inject, input, OnInit, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../../auth/services/auth.service';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import type {
   MatchNode,
   PlayerOption,
@@ -33,12 +38,17 @@ import { MatchResultModal } from '../../components/match-result-modal/match-resu
     GroupsBoard,
     BracketTreeSvg,
     MatchResultModal,
+    AppIcon,
+    AppSkeleton,
+    EmptyState,
+    ErrorState,
   ],
   templateUrl: './tournament-workspace.html',
   styleUrl: './tournament-workspace.css',
 })
 export class TournamentWorkspace implements OnInit {
   private readonly tournamentsService = inject(TournamentsService);
+  private readonly toastService = inject(ToastService);
   readonly authService = inject(AuthService);
 
   readonly id = input.required<string>();
@@ -146,12 +156,20 @@ export class TournamentWorkspace implements OnInit {
 
   onInscribed(event: { warnings: TournamentWarning[] }): void {
     this.warningsBanner.set(event.warnings ?? []);
+    if ((event.warnings ?? []).length > 0) {
+      this.toastService.warning('Inscripción registrada con alerta financiera.');
+    } else {
+      this.toastService.success('Inscripción registrada correctamente.');
+    }
     this.reloadAll();
   }
 
   removeParticipation(parKey: number): void {
     this.tournamentsService.removeParticipation(this.tourKey(), parKey).subscribe({
-      next: () => this.reloadAll(),
+      next: () => {
+        this.toastService.success('Inscripción retirada correctamente.');
+        this.reloadAll();
+      },
       error: (err) =>
         this.errorMessage.set(err?.error?.message || 'No se pudo eliminar la inscripción.'),
     });

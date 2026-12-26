@@ -189,12 +189,12 @@ describe('AccountDetails (SPEC-026)', () => {
     expect(text).toContain('$54.27');
   });
 
-  it('SPEC-027: selects period preset, exports PDF with dates, omits CSV/Excel buttons, and uses Liga de Tenis Tamanaco', () => {
+  it('SPEC-027/030: selects period preset, exports PDF with dates, omits CSV/Excel buttons, and uses Tamanaco Asociación Deportiva', () => {
     const text = fixture.nativeElement.textContent as string;
     expect(text).not.toContain('Estado CSV');
     expect(text).not.toContain('.xlsx');
     expect(text).toContain('Descargar Estado PDF');
-    expect(component.paymentForm.controls.receptor.value).toBe('Liga de Tenis Tamanaco');
+    expect(component.paymentForm.controls.receptor.value).toBe('Tamanaco Asociación Deportiva');
 
     const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
     const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
@@ -213,6 +213,27 @@ describe('AccountDetails (SPEC-026)', () => {
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(revokeSpy).toHaveBeenCalledWith('blob:mock');
+
+    createSpy.mockRestore();
+    revokeSpy.mockRestore();
+    clickSpy.mockRestore();
+  });
+
+  it('SPEC-030: falls back to relacion-cuenta-<num>.pdf when Content-Disposition is missing', () => {
+    financesServiceMock.exportAccountStatement.mockReturnValueOnce(
+      of(new HttpResponse({ body: new Blob(['%PDF-'], { type: 'application/pdf' }) })),
+    );
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    let downloadedName = '';
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloadedName = this.download;
+      });
+
+    component.exportStatement();
+    expect(downloadedName).toBe('relacion-cuenta-100010.pdf');
 
     createSpy.mockRestore();
     revokeSpy.mockRestore();

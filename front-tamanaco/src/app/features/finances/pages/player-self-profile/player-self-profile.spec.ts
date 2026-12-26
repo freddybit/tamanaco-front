@@ -206,14 +206,15 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
     expect(el.textContent).toContain('$30.00');
   });
 
-  it('SPEC-027: displays Liga de Tenis Tamanaco, applies preset, and downloads PDF-only without CSV button', () => {
+  it('SPEC-027/030: displays Tamanaco Asociación Deportiva, applies preset, and downloads PDF-only without CSV button', () => {
     const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
     const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Liga de Tenis Tamanaco');
+    expect(text).toContain('Tamanaco Asociación Deportiva');
     expect(text).not.toContain('Club Tamanaco');
+    expect(text).not.toContain('Liga de Tenis Tamanaco');
     expect(text).not.toContain('Descargar CSV');
     expect(text).toContain('Descargar PDF');
 
@@ -242,6 +243,27 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(revokeSpy).toHaveBeenCalledWith('blob:mock');
+
+    createSpy.mockRestore();
+    revokeSpy.mockRestore();
+    clickSpy.mockRestore();
+  });
+
+  it('SPEC-030: falls back to relacion-cuenta-<num>.pdf when Content-Disposition is missing', () => {
+    mockFinancesService.exportMyStatement.mockReturnValueOnce(
+      of(new HttpResponse({ body: new Blob(['%PDF-'], { type: 'application/pdf' }) })),
+    );
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    let downloadedName = '';
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloadedName = this.download;
+      });
+
+    component.downloadStatement();
+    expect(downloadedName).toBe('relacion-cuenta-100010.pdf');
 
     createSpy.mockRestore();
     revokeSpy.mockRestore();

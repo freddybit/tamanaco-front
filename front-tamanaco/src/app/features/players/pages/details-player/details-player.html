@@ -1,27 +1,23 @@
 <article class="player-detail-page">
   <header class="detail-topbar">
-    <a routerLink="/backoffice/players" class="btn-back">← Volver al listado</a>
+    <a routerLink="/backoffice/players" class="ui-btn ui-btn-secondary ui-btn-sm">
+      <app-icon name="arrow-left" [size]="15" />
+      <span>Volver al listado</span>
+    </a>
     @if (player(); as p) {
       @if (authService.hasPermission('players:update')) {
-        <a [routerLink]="['/backoffice/players', p.profileKey, 'edit']" class="btn-edit">
-          Editar jugador
+        <a [routerLink]="['/backoffice/players', p.profileKey, 'edit']" class="ui-btn ui-btn-primary ui-btn-sm">
+          <app-icon name="pencil" [size]="15" />
+          <span>Editar jugador</span>
         </a>
       }
     }
   </header>
 
   @if (isLoading()) {
-    <section class="state-card">
-      <p>Cargando ficha del jugador...</p>
-    </section>
-  } @else if (errorMessage()) {
-    <section class="state-card state-error" role="alert">
-      <p>{{ errorMessage() }}</p>
-      <div class="state-actions">
-        <button type="button" class="btn-retry" (click)="loadPlayer()">Reintentar</button>
-        <a routerLink="/backoffice/players" class="btn-back">Volver a jugadores</a>
-      </div>
-    </section>
+    <app-skeleton variant="detail" />
+  } @else if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadPlayer()" />
   } @else if (player(); as p) {
     <section class="profile-hero">
       <div class="hero-left">
@@ -34,7 +30,7 @@
         }
 
         <div class="profile-identity">
-          <p class="eyebrow">Ficha Deportiva · Club Tamanaco</p>
+          <p class="eyebrow">Ficha Deportiva · Tamanaco Asociación Deportiva</p>
           <h1>{{ fullName() }}</h1>
           <p class="subtitle">
             @if (p.identityDocument) {
