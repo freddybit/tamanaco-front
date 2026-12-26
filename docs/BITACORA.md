@@ -23,7 +23,7 @@
 
 ## 2026-12-26 — [SPEC-028] Implementación, Verificación Paralela y SQA en Verde (Gestor de Cuentas de Administradores, Staff y Activación de Jugadores)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
-- **Rama / PR**: `feature/SPEC-028-accounts-and-staff-manager` (creada desde `dev` `77b6758`; commits trazables: `0b3f65f`, `12a7923`, `874ff86`; pendiente Gate 3 antes de push/PR)
+- **Rama / PR**: `feature/SPEC-028-accounts-and-staff-manager` (creada desde `dev` `77b6758`; **PR #11**: https://github.com/freddybit/tamanaco-tennis-management/pull/11; commits trazables: `0b3f65f`, `12a7923`, `874ff86`, `50e67ff`)
 - **Spec / Diseño**: `docs/specs/SPEC-028-accounts-and-staff-manager/{spec,design}.md` (extiende `docs/adr/0001-rbac-jwt-architecture.md`)
 - **Cambios realizados**:
   - **BD (`sql/`)**: sin cambios DDL ni semillas (se mantienen **39 tablas, 56 FKs y 26 permisos RBAC** en `sql/insert-rbac.sql`).
@@ -52,7 +52,7 @@
 - **Pendientes / Bloqueos**:
   - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/auth-rbac.e2e-spec.ts` no corrió contra PostgreSQL vivo en esta máquina (matriz HTTP RBAC validada vía Jest en `accounts-rbac.integration.spec.ts`).
   - Advertencias menores no bloqueantes registradas en `PROJECT_CONTEXT.md` (TOCTOU teórico entre últimos 2 `ADMIN`, `result.affected`, `@MaxLength(255)` en `CreateProfileDto.email`, `refreshSession` ante 5xx, Prettier en `src/auth/**`, pipe `date` sin `'UTC'`, agrupar matriz de permisos por `perm.module`).
-  - **Gate 3**: esperando aprobación humana explícita antes de `git push`, apertura de PR y merge hacia `dev`.
+  - **Gate 3 ejecutado (2026-12-26)**: **PR #11** abierto hacia `dev` (sin auto-merge): https://github.com/freddybit/tamanaco-tennis-management/pull/11. Pendiente revisión y merge del usuario hacia `dev`.
 
 ---
 
