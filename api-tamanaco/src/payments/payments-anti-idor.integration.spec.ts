@@ -212,7 +212,7 @@ describe('Payments Anti-IDOR HTTP Matrix (SPEC-023 & SPEC-024)', () => {
       .expect(200);
     expect(pdfRes.headers['cache-control']).toBe('no-store');
     expect(pdfRes.headers['content-type']).toContain('application/pdf');
-    expect(pdfRes.headers['content-disposition']).toContain('attachment; filename="estado-cuenta-100101-');
+    expect(pdfRes.headers['content-disposition']).toContain('attachment; filename="relacion-cuenta-100101-');
     expect((pdfRes.body as Buffer).subarray(0, 5).toString('ascii')).toBe('%PDF-');
 
     // Default format without query param also returns PDF

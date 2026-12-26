@@ -60,7 +60,7 @@ function countPdfPages(buffer: Buffer): number {
   return matches ? matches.length : 0;
 }
 
-describe('FinancesExportService (SPEC-027 PDF-only)', () => {
+describe('FinancesExportService (SPEC-027 / SPEC-029 PDF-only)', () => {
   let service: FinancesExportService;
   let chargeRepo: jest.Mocked<ChargeRepository>;
   let paymentRepo: jest.Mocked<PaymentRepository>;
@@ -228,7 +228,7 @@ describe('FinancesExportService (SPEC-027 PDF-only)', () => {
     service = new FinancesExportService(chargeRepo, paymentRepo);
   });
 
-  it('exports charges as PDF with Liga de Tenis Tamanaco branding and net totals excluding CANCELLED', async () => {
+  it('exports charges as PDF with unified SPEC-029 header/footer and net totals excluding CANCELLED', async () => {
     const file = await service.exportCharges({ format: 'pdf', origin: 'doubles' });
     expect(file.contentType).toBe('application/pdf');
     expect(file.filename).toMatch(/^cargos-tamanaco-\d{4}-\d{2}-\d{2}\.pdf$/);
@@ -236,7 +236,10 @@ describe('FinancesExportService (SPEC-027 PDF-only)', () => {
     expect(countPdfPages(file.buffer)).toBe(1);
 
     const text = extractPdfText(file.buffer);
-    expect(text).toContain('LIGA DE TENIS TAMANACO');
+    expect(text).not.toContain('LIGA DE TENIS TAMANACO');
+    expect(text).not.toContain('Gestión de Torneos de Tenis Amateur');
+    expect(text).toContain('Tamanaco Asociación Deportiva');
+    expect(text).toContain('Gestión de Torneos de Tenis');
     expect(text).toContain('REPORTE DE CARGOS');
     expect(text).toContain('Torneo Dobles (50/50)');
     expect(text).toContain('TOTALES (sin anulados)');
@@ -244,7 +247,7 @@ describe('FinancesExportService (SPEC-027 PDF-only)', () => {
     expect(text).not.toContain('Club Tamanaco');
   });
 
-  it('exports payments as PDF with multi-currency 4-decimal rates and Detalle de Imputaciones', async () => {
+  it('exports payments as PDF with unified SPEC-029 header/footer, multi-currency 4-decimal rates and Detalle de Imputaciones', async () => {
     const file = await service.exportPayments({ format: 'pdf' });
     expect(file.contentType).toBe('application/pdf');
     expect(file.filename).toMatch(/^pagos-tamanaco-\d{4}-\d{2}-\d{2}\.pdf$/);
@@ -252,7 +255,10 @@ describe('FinancesExportService (SPEC-027 PDF-only)', () => {
     expect(countPdfPages(file.buffer)).toBe(1);
 
     const text = extractPdfText(file.buffer);
-    expect(text).toContain('LIGA DE TENIS TAMANACO');
+    expect(text).not.toContain('LIGA DE TENIS TAMANACO');
+    expect(text).not.toContain('Gestión de Torneos de Tenis Amateur');
+    expect(text).toContain('Tamanaco Asociación Deportiva');
+    expect(text).toContain('Gestión de Torneos de Tenis');
     expect(text).toContain('REPORTE DE PAGOS');
     expect(text).toContain('52.5000');
     expect(text).toContain('1.0854');
