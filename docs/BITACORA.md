@@ -23,7 +23,7 @@
 
 ## 2026-12-26 — [SPEC-027] Implementación, Verificación Paralela y SQA en Verde (Reportes Exclusivamente en PDF — Liga de Tenis Tamanaco)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
-- **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (creada desde `dev` `41ad31b`; commits trazables: `6807e32`, `5827405`, `e31a364`, `df13e37`, `a6d6225`; pendiente push/PR — Gate 3)
+- **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (creada desde `dev` `41ad31b`; **PR #10**: https://github.com/freddybit/tamanaco-tennis-management/pull/10; commits trazables: `6807e32`, `5827405`, `e31a364`, `df13e37`, `a6d6225`, `5b87950`)
 - **Spec / Diseño**: `docs/specs/SPEC-027-pdf-only-league-reports-and-statement-redesign/{spec,design}.md`, `docs/adr/0006-pdf-only-institutional-reporting-architecture.md`
 - **Cambios realizados**:
   - **BD (`sql/`)**: sin cambios (39 tablas, 56 FKs, 26 permisos RBAC).
@@ -52,7 +52,7 @@
     - Seguridad: 0 `.env`, 0 secretos, 0 SQL inseguro, 0 sinks XSS, 0 referencias restantes a `exceljs`/`csv.util`.
 - **Pendientes / Bloqueos**:
   - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/payments.e2e-spec.ts` no corrió contra PostgreSQL vivo localmente.
-  - **Gate 3**: esperando aprobación humana para `git push`, apertura de PR hacia `dev` (y merge si lo indicas).
+  - **Gate 3 aprobado y mergeado (2026-12-26)**: **PR #10** (https://github.com/freddybit/tamanaco-tennis-management/pull/10) abierto y mergeado hacia `dev`.
 
 ---
 
