@@ -5,6 +5,7 @@ import { Profile } from '../../shared/entities/profile.entity';
 import { Role } from '../../shared/entities/role.entity';
 import { ProfileRole } from '../../shared/entities/profile-role.entity';
 import { IdentityDocument } from '../../shared/entities/identity-document.entity';
+import { Player } from '../../players/entities/player.entity';
 
 @Injectable()
 export class AuthRepository {
@@ -17,6 +18,8 @@ export class AuthRepository {
     private readonly profileRoleRepository: Repository<ProfileRole>,
     @InjectRepository(IdentityDocument)
     private readonly identityDocumentRepository: Repository<IdentityDocument>,
+    @InjectRepository(Player)
+    private readonly playerRepository: Repository<Player>,
   ) {}
 
   private baseProfileQuery() {
@@ -95,5 +98,17 @@ export class AuthRepository {
       .innerJoin('profileRole.role', 'role')
       .where('role.roleName = :roleName', { roleName })
       .getCount();
+  }
+
+  async findUnlinkedPlayers(): Promise<Player[]> {
+    return this.playerRepository
+      .createQueryBuilder('player')
+      .leftJoin('player.profile', 'profile')
+      .leftJoinAndSelect('player.emails', 'email')
+      .leftJoinAndSelect('player.identityDocument', 'identityDocument')
+      .where('profile.profileKey IS NULL')
+      .orderBy('player.firstLastname', 'ASC')
+      .addOrderBy('player.firstName', 'ASC')
+      .getMany();
   }
 }

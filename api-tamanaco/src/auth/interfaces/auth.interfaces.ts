@@ -52,3 +52,33 @@ export interface RoleWithPermissionsDto {
   roleDescription: string | null;
   permissions: RolePermissionSummaryDto[];
 }
+
+export interface UnlinkedPlayerEmailDto {
+  emailKey: number;
+  address: string;
+}
+
+export interface UnlinkedPlayerIdentityDocDto {
+  type: string;
+  docNumber: string;
+}
+
+export interface UnlinkedPlayerDto {
+  playerKey: number;
+  firstName: string;
+  firstLastname: string;
+  fullName: string;
+  identityDocument: UnlinkedPlayerIdentityDocDto | null;
+  emails: UnlinkedPlayerEmailDto[];
+}
+
+export interface ResetPasswordResponseDto {
+  message: string;
+  profileKey: number;
+}
+
+export interface DeleteAccountResponseDto {
+  message: string;
+  profileKey: number;
+  preservedPlayerKey: number | null;
+}
