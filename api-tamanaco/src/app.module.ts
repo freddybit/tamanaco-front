@@ -7,6 +7,7 @@ import { TournamentsModule } from './tournaments/tournaments.module';
 import { TennisCategoriesModule } from './tennis-categories/tennis-categories.module';
 import { PaymentsModule } from './payments/payments.module';
 import { AuthModule } from './auth/auth.module';
+import { AppController } from './app.controller';
 
 @Module({
   imports: [
@@ -42,7 +43,7 @@ import { AuthModule } from './auth/auth.module';
     TennisCategoriesModule,
     PaymentsModule,
   ],
-  controllers: [],
+  controllers: [AppController],
   providers: [],
 })
 export class AppModule {}

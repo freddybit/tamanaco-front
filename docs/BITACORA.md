@@ -21,6 +21,26 @@
 
 ---
 
+## 2026-12-26 — [SPEC-032] Preparación de Despliegue (Neon + Google Cloud Run + Vercel)
+- **Equipo / Fase**: Equipo 5 — Despliegue y CI/CD (`team-5-deploy`) — Pendiente Gate 3
+- **Rama / PR**: `feature/SPEC-032-deploy-cloud-run-vercel` (creada desde `dev` `2242c67` tras merges de PR #14 `SPEC-030` y PR #15 `SPEC-031`)
+- **Cambios realizados**:
+  - **Backend (`api-tamanaco/`)**:
+    - `src/app.controller.ts` + `src/app.module.ts`: endpoint público `GET /health` (`@Public()`) para probes de Cloud Run.
+    - `src/main.ts`: `CORS_ORIGIN` configurable (uno o varios orígenes separados por coma) y bind explícito en `0.0.0.0:PORT`.
+    - `Dockerfile`: actualizado a `node:22-alpine`, `npm ci --omit=dev`, usuario no-root `USER node` y `PORT=8080`.
+    - `.dockerignore`: excluidos `.env`, `.env.*`, `coverage` y `test`.
+  - **Frontend (`front-tamanaco/`)**:
+    - `src/environments/environment.prod.ts` + `fileReplacements` en `angular.json` (`configurations.production`).
+    - `vercel.json`: `buildCommand`, `outputDirectory: "dist/front-tamanaco/browser"` y rewrite SPA hacia `/index.csr.html`.
+  - **Documentación**: creada guía paso a paso `docs/DEPLOY_CLOUD_RUN_VERCEL.md` (Neon `prod`, `gcloud run deploy`, Vercel, smoke test y rollback).
+- **Verificación**:
+  - `nest build`: exit `0` | `dist/assets/logos/logo-tamanaco-sin-fuego.png`: presente (`True`) | Jest: **32/32 suites, 164/164 tests PASSED**.
+  - `tsc -p tsconfig.app.json --noEmit` + `ng build --configuration production`: exit `0`, 3 rutas SSR prerenderizadas, `fileReplacements` verificado en bundle (`True`).
+- **Pendientes / Bloqueos**: **Esperando aprobación de Gate 3** para push/PR hacia `dev` y que el usuario complete las credenciales reales en Neon, Cloud Run (`gcloud run deploy`) y Vercel (`environment.prod.ts` con la URL real).
+
+---
+
 ## 2026-12-26 — [SPEC-031 Fix Gate 3] Asteriscos `*` Restaurados y Ubicación Geográfica Opcional
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos Ronda 3) y Equipo 4 (SQA Ronda 2) — Pendiente Gate 3
 - **Rama / PR**: `feature/SPEC-031-players-module-redesign-and-catalog-modals` (commit `30cbbbc`)
