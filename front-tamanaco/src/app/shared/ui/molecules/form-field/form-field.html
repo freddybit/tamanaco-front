@@ -1,13 +1,16 @@
 <div class="field-group">
   <label [for]="id()">
-    {{ label() }}
-    @if (required()) { <span class="required-mark">*</span> }
+    <span>{{ label() }}</span>
+    @if (required()) {
+      <span class="required-mark">*</span>
+    }
   </label>
   <input
     [id]="id()"
     [type]="type()"
     [placeholder]="placeholder()"
     [formControl]="control()"
+    [attr.aria-invalid]="control().invalid && (control().dirty || control().touched) ? 'true' : null"
     [class.invalid]="control().invalid && (control().dirty || control().touched)"
   />
   @if (control().invalid && (control().dirty || control().touched)) {

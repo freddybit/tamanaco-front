@@ -43,8 +43,8 @@ export class Player {
     @Column({ name: 'phototwo', type: 'text', nullable: true })
     photoTwo!: string | null;
 
-    @Column({ name: 'place_placekey', type: 'int' })
-    place_placeKey!: number;
+    @Column({ name: 'place_placekey', type: 'int', nullable: true })
+    place_placeKey!: number | null;
 
     @OneToOne(() => IdentityDocument, (identityDocument) => identityDocument.player)
     identityDocument?: IdentityDocument | null;
@@ -85,9 +85,9 @@ export class Player {
     @OneToMany(() => PlayerMatch, (playerMatch) => playerMatch.player)
     playerMatches?: PlayerMatch[];
 
-    @ManyToOne(() => Place, (place) => place.players)
+    @ManyToOne(() => Place, (place) => place.players, { nullable: true })
     @JoinColumn({ name: 'place_placekey' })
-    place?: Place;
+    place?: Place | null;
 
     constructor(partial?: Partial<Player>) {
         if (partial) {

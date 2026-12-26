@@ -26,18 +26,18 @@ export class ManagePlayers implements OnInit {
   readonly errorMessage = signal<string | null>(null);
 
   readonly playersCount = computed(() => this.players().length);
-  readonly clubsCount = computed(() => {
-    const uniqueClubIds = new Set<number>();
-    for (const player of this.players()) {
-      for (const pc of player.playerClubs ?? []) {
-        const clubId = pc.Club_clubKey ?? pc.club?.clubKey;
-        if (clubId !== undefined && clubId !== null) {
-          uniqueClubIds.add(clubId);
-        }
-      }
-    }
-    return uniqueClubIds.size;
-  });
+  readonly maleCount = computed(() =>
+    this.players().filter((p) => {
+      const normalized = (p.sex ?? '').trim().toUpperCase();
+      return normalized === 'M' || normalized === 'MASCULINO';
+    }).length,
+  );
+  readonly femaleCount = computed(() =>
+    this.players().filter((p) => {
+      const normalized = (p.sex ?? '').trim().toUpperCase();
+      return normalized === 'F' || normalized === 'FEMENINO';
+    }).length,
+  );
 
   ngOnInit(): void {
     this.fetchPlayers();

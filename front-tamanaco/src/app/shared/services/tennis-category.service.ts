@@ -1,10 +1,21 @@
-import { HttpClient, HttpParams } from "@angular/common/http";
-import { Injectable, inject } from "@angular/core";
-import { Observable, map } from "rxjs";
-import { environment } from "../../../environments/environment";
-import { Ranking } from "../models/ranking.model";
-import { TennisCategory } from "../models/tennis-category.model";
-import { SelectOption } from "../ui/molecules/select-field/select-field";
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { Ranking } from '../models/ranking.model';
+import { TennisCategory } from '../models/tennis-category.model';
+import { SelectOption } from '../ui/molecules/select-field/select-field';
+
+export interface CreateRankingPayload {
+  name: string;
+}
+
+export interface CreateTennisCategoryPayload {
+  categoryName: string;
+  ranking_rankingKey: number;
+  description?: string | null;
+  type?: string | null;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -16,6 +27,10 @@ export class TennisCategoriesService {
   // --- Rankings ---
   getRankings(): Observable<Ranking[]> {
     return this.http.get<Ranking[]>(`${this.baseUrl}/ranking`);
+  }
+
+  createRanking(payload: CreateRankingPayload): Observable<Ranking> {
+    return this.http.post<Ranking>(`${this.baseUrl}/ranking`, payload);
   }
 
   getRankingOptions(): Observable<SelectOption[]> {
@@ -37,6 +52,10 @@ export class TennisCategoriesService {
     }
 
     return this.http.get<TennisCategory[]>(`${this.baseUrl}/tennis-categories`, { params });
+  }
+
+  createCategory(payload: CreateTennisCategoryPayload): Observable<TennisCategory> {
+    return this.http.post<TennisCategory>(`${this.baseUrl}/tennis-categories`, payload);
   }
 
   getCategoryOptions(rankingKey?: number | null): Observable<SelectOption[]> {

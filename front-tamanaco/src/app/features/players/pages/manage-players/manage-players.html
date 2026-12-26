@@ -14,10 +14,8 @@
 
   @if (errorMessage(); as errMsg) {
     <app-error-state [message]="errMsg" (retry)="fetchPlayers()" />
-  }
-
-  @if (isLoading()) {
-    <app-skeleton variant="kpi" [count]="2" />
+  } @else if (isLoading()) {
+    <app-skeleton variant="kpi" [count]="3" />
     <app-skeleton variant="table" [rows]="6" [columns]="5" />
   } @else {
     <section class="ui-kpi-grid" aria-label="Resumen de jugadores">
@@ -26,17 +24,26 @@
           <app-icon name="users" [size]="18" />
         </div>
         <div>
-          <span class="ui-kpi-label">Jugadores registrados</span>
+          <span class="ui-kpi-label">Total de jugadores registrados</span>
           <strong class="ui-kpi-value">{{ playersCount() }}</strong>
         </div>
       </div>
       <div class="ui-kpi-card">
         <div class="ui-kpi-icon is-info">
-          <app-icon name="building" [size]="18" />
+          <app-icon name="user" [size]="18" />
         </div>
         <div>
-          <span class="ui-kpi-label">Clubes afiliados activos</span>
-          <strong class="ui-kpi-value">{{ clubsCount() }}</strong>
+          <span class="ui-kpi-label">Hombres (Masculino)</span>
+          <strong class="ui-kpi-value">{{ maleCount() }}</strong>
+        </div>
+      </div>
+      <div class="ui-kpi-card">
+        <div class="ui-kpi-icon is-female">
+          <app-icon name="user" [size]="18" />
+        </div>
+        <div>
+          <span class="ui-kpi-label">Mujeres (Femenino)</span>
+          <strong class="ui-kpi-value">{{ femaleCount() }}</strong>
         </div>
       </div>
     </section>

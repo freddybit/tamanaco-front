@@ -1,51 +1,69 @@
-import { Injectable } from "@nestjs/common";
-import { ClubRepository } from "../repositories/club.repository";
-import { CreateClubDto } from "../dto/create-club.dto";
-import { Club } from "../entities/club.entity";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ClubRepository } from '../repositories/club.repository';
+import { PlaceRepository } from '../repositories/place.repository';
+import { CreateClubDto } from '../dto/create-club.dto';
+import { Club } from '../entities/club.entity';
 
 @Injectable()
 export class ClubService {
-    
-    private readonly clubRepository: ClubRepository;
+  constructor(
+    private readonly clubRepository: ClubRepository,
+    private readonly placeRepository: PlaceRepository,
+  ) {}
 
-    constructor(clubRepository: ClubRepository) {
-        this.clubRepository = clubRepository;
+  async create(club: CreateClubDto): Promise<Club> {
+    if (!club) {
+      throw new BadRequestException('El cuerpo de la petición no puede estar vacío.');
     }
 
-    async create(club: CreateClubDto) {
-        if (!club) {
-            throw new Error('Error: club is null or undefined');
-        }
-
-        const newClub = new Club({
-            clubName: club.clubName,
-            Place_placeKey: club.Place_placeKey
-        });
-        return await this.clubRepository.create(newClub);
+    const clubName = club.clubName.trim();
+    const place = await this.placeRepository.findById(club.Place_placeKey);
+    if (!place) {
+      throw new NotFoundException(
+        `No se encontró la ubicación con ID ${club.Place_placeKey}.`,
+      );
     }
 
-    async findById(clubKey: number) {
-        if (!clubKey) {
-            throw new Error('Error: clubKey is null or undefined');
-        }
-
-        const club = await this.clubRepository.findById(clubKey);
-
-        if (!club) {
-            throw new Error(`Error: Club with clubKey ${clubKey} not found`);
-        }
-        
-        return club;
+    const existing = await this.clubRepository.findByNameInsensitive(clubName);
+    if (existing) {
+      throw new ConflictException(`Ya existe un club registrado con el nombre "${clubName}".`);
     }
 
-    async findAll() {
-        return await this.clubRepository.findAll();
+    const newClub = new Club({
+      clubName,
+      Place_placeKey: club.Place_placeKey,
+    });
+    return await this.clubRepository.create(newClub);
+  }
+
+  async findById(clubKey: number): Promise<Club> {
+    if (!clubKey) {
+      throw new BadRequestException('El identificador del club es obligatorio.');
     }
 
-    async deleteById(clubKey: number) {
-        if (!clubKey) {
-            throw new Error('Error: clubKey is null or undefined');
-        }
-        return await this.clubRepository.deleteById(clubKey);
+    const club = await this.clubRepository.findById(clubKey);
+    if (!club) {
+      throw new NotFoundException(`No se encontró un club con el ID ${clubKey}.`);
     }
+
+    return club;
+  }
+
+  async findAll(): Promise<Club[]> {
+    return await this.clubRepository.findAll();
+  }
+
+  async deleteById(clubKey: number): Promise<{ deleted: boolean; clubKey: number }> {
+    const existing = await this.clubRepository.findById(clubKey);
+    if (!existing) {
+      throw new NotFoundException(`No se encontró un club con el ID ${clubKey}.`);
+    }
+    await this.clubRepository.deleteById(clubKey);
+    return { deleted: true, clubKey };
+  }
 }

@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsDate,
@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { CreateEmailDto } from '../../shared/dto/create-email.dto';
@@ -45,9 +46,13 @@ export class CreatePlayerDto {
   @MaxLength(10)
   sex!: string;
 
-  @Type(() => Number)
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === '' || value === null || value === undefined ? null : Number(value),
+  )
   @IsInt({ message: 'place_placeKey debe ser un entero válido' })
-  place_placeKey!: number;
+  @Min(1, { message: 'place_placeKey debe ser un identificador válido' })
+  place_placeKey?: number | null;
 
   @IsOptional()
   @IsString()

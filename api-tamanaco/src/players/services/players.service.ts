@@ -60,7 +60,7 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
         secondLastname: createPlayerDto.secondLastname ?? null,
         birthday: createPlayerDto.birthday ?? null,
         sex: createPlayerDto.sex,
-        place_placeKey: createPlayerDto.place_placeKey,
+        place_placeKey: createPlayerDto.place_placeKey ?? null,
         photoOne: createPlayerDto.photoOne ?? null,
         photoTwo: createPlayerDto.photoTwo ?? null,
         participations: [],
@@ -269,10 +269,7 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
         scalarPatch.sex = updatePlayerDto.sex;
       }
       if (updatePlayerDto.place_placeKey !== undefined) {
-        if (updatePlayerDto.place_placeKey === null) {
-          throw new BadRequestException('place_placeKey no puede ser nulo');
-        }
-        scalarPatch.place_placeKey = updatePlayerDto.place_placeKey;
+        scalarPatch.place_placeKey = updatePlayerDto.place_placeKey ?? null;
       }
       if (updatePlayerDto.photoOne !== undefined) scalarPatch.photoOne = updatePlayerDto.photoOne ?? null;
       if (updatePlayerDto.photoTwo !== undefined) scalarPatch.photoTwo = updatePlayerDto.photoTwo ?? null;

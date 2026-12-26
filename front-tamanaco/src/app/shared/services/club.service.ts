@@ -1,9 +1,14 @@
-import { inject, Injectable } from "@angular/core";
-import { environment } from "../../../environments/environment";
-import { HttpClient } from "@angular/common/http";
-import { map, Observable } from "rxjs";
-import { Club } from "../models/club.model";
-import { SelectOption } from "../ui/molecules/select-field/select-field";
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { map, Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { Club } from '../models/club.model';
+import { SelectOption } from '../ui/molecules/select-field/select-field';
+
+export interface CreateClubPayload {
+  clubName: string;
+  Place_placeKey: number;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -18,6 +23,10 @@ export class ClubService {
 
   findById(clubKey: number): Observable<Club> {
     return this.http.get<Club>(`${this.endpoint}/${clubKey}`);
+  }
+
+  create(payload: CreateClubPayload): Observable<Club> {
+    return this.http.post<Club>(this.endpoint, payload);
   }
 
   getOptions(): Observable<SelectOption[]> {

@@ -106,7 +106,7 @@ export interface CreatePlayerPayload {
   secondLastname: string | null;
   birthday: Date | null;
   sex: string;
-  place_placeKey: number;
+  place_placeKey?: number | null;
   photoOne: string | null;
   photoTwo: string | null;
 

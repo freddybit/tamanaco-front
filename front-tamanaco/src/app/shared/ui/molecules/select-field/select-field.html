@@ -1,14 +1,17 @@
 <div class="field-group">
   <label [for]="id()">
-    {{ label() }}
-    @if (required()) { <span class="required-mark">*</span> }
+    <span>{{ label() }}</span>
+    @if (required()) {
+      <span class="required-mark">*</span>
+    }
   </label>
   <select
     [id]="id()"
     [formControl]="control()"
+    [attr.aria-invalid]="control().invalid && (control().dirty || control().touched) ? 'true' : null"
     [class.invalid]="control().invalid && (control().dirty || control().touched)"
   >
-    <option value="" disabled selected>{{ placeholder() }}</option>
+    <option value="" [disabled]="required()">{{ placeholder() }}</option>
     @for (opt of options(); track opt.value) {
       <option [value]="opt.value">{{ opt.label }}</option>
     }

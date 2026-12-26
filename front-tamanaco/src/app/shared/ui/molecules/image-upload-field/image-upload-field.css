@@ -15,9 +15,13 @@
 }
 
 .field-label {
-  font-size: 0.8125rem;
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.82rem;
   font-weight: 600;
-  color: var(--text-main, #0f172a);
+  color: var(--text-secondary, #334155);
 }
 
 .dropzone {
