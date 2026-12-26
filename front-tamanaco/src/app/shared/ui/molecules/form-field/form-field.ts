@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { ReactiveFormsModule, FormControl } from '@angular/forms';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
 @Component({
   selector: 'form-field',
@@ -14,5 +14,6 @@ export class FormField {
   readonly type = input<string>('text');
   readonly placeholder = input<string>('');
   readonly required = input<boolean>(false);
+  readonly optional = input<boolean>(false);
   readonly errorMessage = input<string>('');
 }

@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { ReactiveFormsModule, FormControl } from '@angular/forms';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
 export interface SelectOption {
   label: string;
@@ -19,4 +19,5 @@ export class SelectField {
   readonly options = input.required<SelectOption[]>();
   readonly placeholder = input<string>('Seleccionar...');
   readonly required = input<boolean>(false);
+  readonly optional = input<boolean>(false);
 }

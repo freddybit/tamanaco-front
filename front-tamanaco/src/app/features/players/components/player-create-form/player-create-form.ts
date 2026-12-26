@@ -1,19 +1,50 @@
-import { Component, effect, inject, input, OnInit, output, signal } from '@angular/core';
-import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  SelectOption,
-  SelectField,
-} from '../../../../shared/ui/molecules/select-field/select-field';
-import { FormField } from '../../../../shared/ui/molecules/form-field/form-field';
-import { ImageUploadField } from '../../../../shared/ui/molecules/image-upload-field/image-upload-field';
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  OnInit,
+  output,
+  signal,
+} from '@angular/core';
+import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { CreatePlayerPayload, Player } from '../../../../shared/models/player.model';
+import { ClubService } from '../../../../shared/services/club.service';
 import { PlacesService } from '../../../../shared/services/place.service';
 import { TennisCategoriesService } from '../../../../shared/services/tennis-category.service';
-import { ClubService } from '../../../../shared/services/club.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { FormField } from '../../../../shared/ui/molecules/form-field/form-field';
+import {
+  SelectField,
+  SelectOption,
+} from '../../../../shared/ui/molecules/select-field/select-field';
+import { ImageUploadField } from '../../../../shared/ui/molecules/image-upload-field/image-upload-field';
+import { AuthService } from '../../../auth/services/auth.service';
+import {
+  CatalogCreatedEvent,
+  CatalogCreateModal,
+  CatalogModalContext,
+} from '../catalog-create-modal/catalog-create-modal';
+
+export type PlayerCategoryGroup = FormGroup<{
+  rankingKey: FormControl<number | null>;
+  tennisCategory_catKey: FormControl<number | null>;
+}>;
 
 @Component({
   selector: 'player-create-form',
-  imports: [FormField, SelectField, ReactiveFormsModule, ImageUploadField],
+  standalone: true,
+  imports: [
+    FormField,
+    SelectField,
+    ReactiveFormsModule,
+    ImageUploadField,
+    AppIcon,
+    CatalogCreateModal,
+  ],
   templateUrl: './player-create-form.html',
   styleUrl: './player-create-form.css',
 })
@@ -21,18 +52,36 @@ export class PlayerCreateForm implements OnInit {
   private readonly clubsService = inject(ClubService);
   private readonly placesService = inject(PlacesService);
   private readonly tennisCategoriesService = inject(TennisCategoriesService);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly authService = inject(AuthService);
+
+  private readonly rowSubscriptions = new WeakMap<PlayerCategoryGroup, Subscription[]>();
+  private readonly globalSubscriptions: Subscription[] = [];
 
   readonly clubOptions = signal<SelectOption[]>([]);
   readonly countryOptions = signal<SelectOption[]>([]);
   readonly stateOptions = signal<SelectOption[]>([]);
   readonly cityOptions = signal<SelectOption[]>([]);
   readonly rankingOptions = signal<SelectOption[]>([]);
-  readonly categoryOptions = signal<SelectOption[]>([]);
+  readonly categoriesByRanking = signal<Record<number, SelectOption[]>>({});
+
+  readonly activeCatalogModal = signal<CatalogModalContext | null>(null);
+  private readonly selectedCategoryIds = signal<(number | null)[]>([null]);
 
   readonly initialPlayer = input<Player | null>(null);
   readonly submitLabel = input<string>('Guardar Jugador');
   readonly formSubmit = output<CreatePlayerPayload>();
   readonly formCancel = output<void>();
+
+  readonly canCreateClub = computed(() => this.authService.hasPermission('accounts:manage'));
+  readonly canCreateCatalogCategory = computed(() =>
+    this.authService.hasPermission('categories:create'),
+  );
+
+  readonly hasDuplicateCategories = computed(() => {
+    const ids = this.selectedCategoryIds().filter((id): id is number => id !== null);
+    return new Set(ids).size !== ids.length;
+  });
 
   readonly sexOptions: SelectOption[] = [
     { label: 'Masculino', value: 'M' },
@@ -83,12 +132,7 @@ export class PlayerCreateForm implements OnInit {
       }),
     ]),
 
-    rankingKey: new FormControl<number | null>(null, {
-      validators: [Validators.required],
-    }),
-    tennisCategory_catKey: new FormControl<number | null>(null, {
-      validators: [Validators.required],
-    }),
+    categories: new FormArray<PlayerCategoryGroup>([this.createCategoryGroup()]),
 
     phones: new FormArray([
       new FormGroup({
@@ -124,6 +168,15 @@ export class PlayerCreateForm implements OnInit {
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      for (const sub of this.globalSubscriptions) {
+        sub.unsubscribe();
+      }
+      for (const group of this.categories.controls) {
+        this.detachCategoryRowListeners(group);
+      }
+    });
+
     effect(() => {
       const player = this.initialPlayer();
       if (player) {
@@ -133,8 +186,76 @@ export class PlayerCreateForm implements OnInit {
   }
 
   ngOnInit(): void {
+    this.attachCategoryRowListeners(this.categories.at(0));
     this.loadInitialCatalogs();
     this.setupCascadeListeners();
+    this.syncCategorySelections();
+  }
+
+  private createCategoryGroup(
+    rankingKey: number | null = null,
+    tennisCategory_catKey: number | null = null,
+  ): PlayerCategoryGroup {
+    return new FormGroup({
+      rankingKey: new FormControl<number | null>(rankingKey, {
+        validators: [Validators.required],
+      }),
+      tennisCategory_catKey: new FormControl<number | null>(tennisCategory_catKey, {
+        validators: [Validators.required],
+      }),
+    });
+  }
+
+  private attachCategoryRowListeners(group: PlayerCategoryGroup): void {
+    this.detachCategoryRowListeners(group);
+
+    const rankingSub = group.controls.rankingKey.valueChanges.subscribe((rankingId) => {
+      group.controls.tennisCategory_catKey.reset(null, { emitEvent: false });
+      this.syncCategorySelections();
+
+      const parsed = this.toNumberOrNull(rankingId);
+      if (parsed !== null) {
+        this.loadCategoriesForRanking(parsed);
+      }
+    });
+
+    const catSub = group.controls.tennisCategory_catKey.valueChanges.subscribe(() => {
+      this.syncCategorySelections();
+    });
+
+    this.rowSubscriptions.set(group, [rankingSub, catSub]);
+  }
+
+  private detachCategoryRowListeners(group: PlayerCategoryGroup): void {
+    const subs = this.rowSubscriptions.get(group);
+    if (subs) {
+      for (const sub of subs) {
+        sub.unsubscribe();
+      }
+      this.rowSubscriptions.delete(group);
+    }
+  }
+
+  private syncCategorySelections(): void {
+    this.selectedCategoryIds.set(
+      this.categories.controls.map((group) =>
+        this.toNumberOrNull(group.controls.tennisCategory_catKey.value),
+      ),
+    );
+  }
+
+  private toNumberOrNull(value: unknown): number | null {
+    if (value === null || value === undefined || value === '') return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  private upsertOption(options: SelectOption[], next: SelectOption): SelectOption[] {
+    const exists = options.some((opt) => Number(opt.value) === Number(next.value));
+    if (exists) {
+      return options.map((opt) => (Number(opt.value) === Number(next.value) ? next : opt));
+    }
+    return [...options, next];
   }
 
   private patchFormFromPlayer(player: Player): void {
@@ -143,8 +264,8 @@ export class PlayerCreateForm implements OnInit {
     const statePlace = cityPlace?.place;
     const countryPlace = statePlace?.place;
 
-    const countryId = countryPlace?.placeKey ?? (statePlace?.place_placeKey ?? 1);
-    const stateId = statePlace?.placeKey ?? (cityPlace?.place_placeKey ?? null);
+    const countryId = countryPlace?.placeKey ?? statePlace?.place_placeKey ?? 1;
+    const stateId = statePlace?.placeKey ?? cityPlace?.place_placeKey ?? null;
     const cityId = player.place_placeKey ?? null;
 
     if (countryId) {
@@ -157,19 +278,7 @@ export class PlayerCreateForm implements OnInit {
       });
     }
 
-    const firstCategoryRel = player.playerTennisCategories?.[0];
-    const rankingId =
-      firstCategoryRel?.tennisCategory?.ranking?.rankingKey ??
-      firstCategoryRel?.tennisCategory?.ranking_rankingKey ??
-      null;
-    const categoryId = firstCategoryRel?.tennisCategory_catKey ?? null;
-
-    if (rankingId) {
-      this.tennisCategoriesService.getCategoryOptions(Number(rankingId)).subscribe({
-        next: (categories) => this.categoryOptions.set(categories),
-        error: (err) => console.error('Error cargando categorías:', err),
-      });
-    }
+    this.rebuildCategoriesFromPlayer(player);
 
     this.form.patchValue(
       {
@@ -182,8 +291,6 @@ export class PlayerCreateForm implements OnInit {
         countryKey: countryId,
         stateKey: stateId,
         place_placeKey: cityId,
-        rankingKey: rankingId,
-        tennisCategory_catKey: categoryId,
         photoOne: player.photoOne ?? null,
         photoTwo: player.photoTwo ?? null,
         identityDocuments: {
@@ -242,6 +349,44 @@ export class PlayerCreateForm implements OnInit {
     }
   }
 
+  private rebuildCategoriesFromPlayer(player: Player): void {
+    for (const group of this.categories.controls) {
+      this.detachCategoryRowListeners(group);
+    }
+    this.categories.clear({ emitEvent: false });
+
+    const relations = player.playerTennisCategories ?? [];
+    if (relations.length === 0) {
+      const emptyGroup = this.createCategoryGroup();
+      this.categories.push(emptyGroup, { emitEvent: false });
+      this.attachCategoryRowListeners(emptyGroup);
+      this.syncCategorySelections();
+      return;
+    }
+
+    const uniqueRankings = new Set<number>();
+    for (const rel of relations) {
+      const rankingId = this.toNumberOrNull(
+        rel.tennisCategory?.ranking?.rankingKey ?? rel.tennisCategory?.ranking_rankingKey,
+      );
+      const categoryId = this.toNumberOrNull(rel.tennisCategory_catKey ?? rel.tennisCategory?.catKey);
+
+      if (rankingId !== null) {
+        uniqueRankings.add(rankingId);
+      }
+
+      const group = this.createCategoryGroup(rankingId, categoryId);
+      this.categories.push(group, { emitEvent: false });
+      this.attachCategoryRowListeners(group);
+    }
+
+    for (const rankingId of uniqueRankings) {
+      this.loadCategoriesForRanking(rankingId);
+    }
+
+    this.syncCategorySelections();
+  }
+
   private loadInitialCatalogs(): void {
     this.clubsService.getOptions().subscribe({
       next: (opts) => this.clubOptions.set(opts),
@@ -264,9 +409,9 @@ export class PlayerCreateForm implements OnInit {
 
         this.countryOptions.set(countries);
 
-        const currentCountry = this.form.get('countryKey')?.value;
-        if (currentCountry) {
-          this.loadStates(Number(currentCountry));
+        const currentCountry = this.toNumberOrNull(this.form.get('countryKey')?.value);
+        if (currentCountry !== null) {
+          this.loadStates(currentCountry);
         }
       },
       error: (err) => console.error('Error cargando países:', err),
@@ -274,41 +419,33 @@ export class PlayerCreateForm implements OnInit {
   }
 
   private setupCascadeListeners(): void {
-    this.form.get('countryKey')?.valueChanges.subscribe((countryId) => {
+    const countrySub = this.form.get('countryKey')?.valueChanges.subscribe((countryId) => {
       this.form.get('stateKey')?.reset(null, { emitEvent: false });
       this.form.get('place_placeKey')?.reset(null, { emitEvent: false });
       this.stateOptions.set([]);
       this.cityOptions.set([]);
 
-      if (countryId) {
-        this.loadStates(Number(countryId));
+      const parsed = this.toNumberOrNull(countryId);
+      if (parsed !== null) {
+        this.loadStates(parsed);
       }
     });
 
-    this.form.get('stateKey')?.valueChanges.subscribe((stateId) => {
+    const stateSub = this.form.get('stateKey')?.valueChanges.subscribe((stateId) => {
       this.form.get('place_placeKey')?.reset(null, { emitEvent: false });
       this.cityOptions.set([]);
 
-      if (stateId) {
-        this.placesService.getOptionsByParent(Number(stateId)).subscribe({
+      const parsed = this.toNumberOrNull(stateId);
+      if (parsed !== null) {
+        this.placesService.getOptionsByParent(parsed).subscribe({
           next: (cities) => this.cityOptions.set(cities),
           error: (err) => console.error('Error cargando ciudades:', err),
         });
       }
     });
 
-    // Cascada Ranking -> Categorías
-    this.form.get('rankingKey')?.valueChanges.subscribe((rankingId) => {
-      this.form.get('tennisCategory_catKey')?.reset(null, { emitEvent: false });
-      this.categoryOptions.set([]);
-
-      if (rankingId) {
-        this.tennisCategoriesService.getCategoryOptions(Number(rankingId)).subscribe({
-          next: (categories) => this.categoryOptions.set(categories),
-          error: (err) => console.error('Error cargando categorías:', err),
-        });
-      }
-    });
+    if (countrySub) this.globalSubscriptions.push(countrySub);
+    if (stateSub) this.globalSubscriptions.push(stateSub);
   }
 
   private loadStates(countryId: number): void {
@@ -318,12 +455,33 @@ export class PlayerCreateForm implements OnInit {
     });
   }
 
+  private loadCategoriesForRanking(rankingId: number, ensureOption?: SelectOption): void {
+    this.tennisCategoriesService.getCategoryOptions(rankingId).subscribe({
+      next: (categories) => {
+        const nextList = ensureOption ? this.upsertOption(categories, ensureOption) : categories;
+        this.categoriesByRanking.update((current) => ({
+          ...current,
+          [rankingId]: nextList,
+        }));
+      },
+      error: (err) => console.error('Error cargando categorías:', err),
+    });
+  }
+
   get emails(): FormArray {
     return this.form.get('emails') as FormArray;
   }
 
   get phones(): FormArray {
     return this.form.get('phones') as FormArray;
+  }
+
+  get clubs(): FormArray<FormControl<number | null>> {
+    return this.form.controls.clubsKeys;
+  }
+
+  get categories(): FormArray<PlayerCategoryGroup> {
+    return this.form.controls.categories;
   }
 
   getControl(path: string): FormControl {
@@ -336,6 +494,24 @@ export class PlayerCreateForm implements OnInit {
 
   getPhoneControl(index: number, name: string): FormControl {
     return this.phones.at(index).get(name) as FormControl;
+  }
+
+  getClubControl(index: number): FormControl<number | null> {
+    return this.clubs.at(index);
+  }
+
+  getCategoryRankingControl(index: number): FormControl<number | null> {
+    return this.categories.at(index).controls.rankingKey;
+  }
+
+  getCategoryValueControl(index: number): FormControl<number | null> {
+    return this.categories.at(index).controls.tennisCategory_catKey;
+  }
+
+  getCategoryOptionsForRow(index: number): SelectOption[] {
+    const rankingId = this.toNumberOrNull(this.categories.at(index)?.controls.rankingKey.value);
+    if (rankingId === null) return [];
+    return this.categoriesByRanking()[rankingId] ?? [];
   }
 
   addEmail(): void {
@@ -380,14 +556,6 @@ export class PlayerCreateForm implements OnInit {
     }
   }
 
-  get clubs(): FormArray {
-    return this.form.get('clubsKeys') as FormArray;
-  }
-
-  getClubControl(index: number): FormControl {
-    return this.clubs.at(index) as FormControl;
-  }
-
   addClub(): void {
     this.clubs.push(
       new FormControl<number | null>(null, {
@@ -400,6 +568,97 @@ export class PlayerCreateForm implements OnInit {
     if (this.clubs.length > 1) {
       this.clubs.removeAt(index);
     }
+  }
+
+  addCategory(): void {
+    const group = this.createCategoryGroup();
+    this.categories.push(group);
+    this.attachCategoryRowListeners(group);
+    this.syncCategorySelections();
+  }
+
+  removeCategory(index: number): void {
+    if (this.categories.length > 1) {
+      const group = this.categories.at(index);
+      this.detachCategoryRowListeners(group);
+      this.categories.removeAt(index);
+      this.syncCategorySelections();
+    }
+  }
+
+  openClubModal(targetIndex: number): void {
+    this.activeCatalogModal.set({
+      mode: 'club',
+      targetIndex,
+      preselectedCountryKey: this.toNumberOrNull(this.form.controls.countryKey.value) ?? 1,
+      preselectedStateKey: this.toNumberOrNull(this.form.controls.stateKey.value),
+      preselectedCityKey: this.toNumberOrNull(this.form.controls.place_placeKey.value),
+    });
+  }
+
+  openRankingModal(targetIndex: number): void {
+    this.activeCatalogModal.set({
+      mode: 'ranking',
+      targetIndex,
+    });
+  }
+
+  openCategoryModal(targetIndex: number): void {
+    const preselectedRankingKey = this.toNumberOrNull(
+      this.categories.at(targetIndex)?.controls.rankingKey.value,
+    );
+    this.activeCatalogModal.set({
+      mode: 'category',
+      targetIndex,
+      preselectedRankingKey,
+    });
+  }
+
+  closeCatalogModal(): void {
+    this.activeCatalogModal.set(null);
+  }
+
+  onCatalogCreated(event: CatalogCreatedEvent): void {
+    if (event.mode === 'club') {
+      const newOpt: SelectOption = { label: event.item.clubName, value: event.item.clubKey };
+      this.clubOptions.update((opts) => this.upsertOption(opts, newOpt));
+      this.clubsService.getOptions().subscribe({
+        next: (opts) => this.clubOptions.set(this.upsertOption(opts, newOpt)),
+        error: (err) => console.error('Error recargando clubes:', err),
+      });
+      this.clubs.at(event.targetIndex)?.setValue(event.item.clubKey);
+    } else if (event.mode === 'ranking') {
+      const newOpt: SelectOption = { label: event.item.name, value: event.item.rankingKey };
+      this.rankingOptions.update((opts) => this.upsertOption(opts, newOpt));
+      this.tennisCategoriesService.getRankingOptions().subscribe({
+        next: (opts) => this.rankingOptions.set(this.upsertOption(opts, newOpt)),
+        error: (err) => console.error('Error recargando rankings:', err),
+      });
+      const row = this.categories.at(event.targetIndex);
+      if (row) {
+        row.controls.rankingKey.setValue(event.item.rankingKey, { emitEvent: false });
+        row.controls.tennisCategory_catKey.setValue(null, { emitEvent: false });
+        this.loadCategoriesForRanking(event.item.rankingKey);
+      }
+      this.syncCategorySelections();
+    } else if (event.mode === 'category') {
+      const rankingId = Number(event.item.ranking_rankingKey);
+      const newOpt: SelectOption = { label: event.item.categoryName, value: event.item.catKey };
+      this.categoriesByRanking.update((current) => ({
+        ...current,
+        [rankingId]: this.upsertOption(current[rankingId] ?? [], newOpt),
+      }));
+      this.loadCategoriesForRanking(rankingId, newOpt);
+
+      const row = this.categories.at(event.targetIndex);
+      if (row) {
+        row.controls.rankingKey.setValue(rankingId, { emitEvent: false });
+        row.controls.tennisCategory_catKey.setValue(event.item.catKey, { emitEvent: false });
+      }
+      this.syncCategorySelections();
+    }
+
+    this.activeCatalogModal.set(null);
   }
 
   onPhotoSelected(field: 'photoOne' | 'photoTwo', file: File): void {
@@ -415,24 +674,28 @@ export class PlayerCreateForm implements OnInit {
   }
 
   onSubmit(): void {
-    console.log('Form status:', this.form.status);
-    console.log('Form values:', this.form.value);
+    this.syncCategorySelections();
 
-    if (this.form.invalid) {
-      console.warn('Formulario inválido. Errores por control:');
-      Object.keys(this.form.controls).forEach((key) => {
-        const control = this.form.get(key);
-        if (control?.invalid) {
-          console.warn(`Control inválido -> ${key}:`, control.errors);
-        }
-      });
+    if (this.form.invalid || this.hasDuplicateCategories()) {
       this.form.markAllAsTouched();
       return;
     }
 
-    console.log('Formulario válido. Enviando datos...');
-
     const formValue = this.form.getRawValue();
+    const categoryKeys = Array.from(
+      new Set(
+        formValue.categories
+          .map((row) => this.toNumberOrNull(row.tennisCategory_catKey))
+          .filter((id): id is number => id !== null),
+      ),
+    );
+    const clubKeys = Array.from(
+      new Set(
+        formValue.clubsKeys
+          .map((id) => this.toNumberOrNull(id))
+          .filter((id): id is number => id !== null),
+      ),
+    );
 
     const payload: CreatePlayerPayload = {
       firstName: formValue.firstName,
@@ -447,12 +710,8 @@ export class PlayerCreateForm implements OnInit {
       identityDocuments: formValue.identityDocuments,
       emails: formValue.emails,
       phones: formValue.phones,
-      tennisCategoriesKeys: formValue.tennisCategory_catKey
-        ? [Number(formValue.tennisCategory_catKey)]
-        : [],
-      clubsKeys: formValue.clubsKeys
-        ? formValue.clubsKeys.filter((id): id is number => id !== null).map(Number)
-        : [],
+      tennisCategoriesKeys: categoryKeys,
+      clubsKeys: clubKeys,
     };
 
     this.formSubmit.emit(payload);

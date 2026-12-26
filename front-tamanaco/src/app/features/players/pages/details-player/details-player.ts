@@ -1,3 +1,4 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Player } from '../../../../shared/models/player.model';
@@ -10,7 +11,7 @@ import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-st
 @Component({
   selector: 'app-details-player',
   standalone: true,
-  imports: [RouterLink, AppIcon, AppSkeleton, ErrorState],
+  imports: [RouterLink, CurrencyPipe, DatePipe, AppIcon, AppSkeleton, ErrorState],
   templateUrl: './details-player.html',
   styleUrl: './details-player.css',
 })
@@ -34,7 +35,28 @@ export class DetailsPlayer implements OnInit {
   readonly initials = computed(() => {
     const p = this.player();
     if (!p) return '';
-    return `${p.firstName?.[0] ?? ''}${p.firstLastname?.[0] ?? ''}`.toUpperCase();
+    return `${p.firstName?.[0] ?? ''}${p.firstLastname?.[0] ?? ''}`.toUpperCase() || 'TJ';
+  });
+
+  readonly sexLabel = computed(() => {
+    const raw = (this.player()?.sex ?? '').trim().toUpperCase();
+    if (raw === 'M' || raw === 'MASCULINO') return 'Masculino';
+    if (raw === 'F' || raw === 'FEMENINO') return 'Femenino';
+    return this.player()?.sex || 'No registrado';
+  });
+
+  readonly locationLabel = computed(() => {
+    const place = this.player()?.place;
+    if (!place) return '';
+    return [place.name, place.place?.name, place.place?.place?.name]
+      .filter(Boolean)
+      .join(', ');
+  });
+
+  readonly winRate = computed(() => {
+    const st = this.player()?.stats;
+    if (!st || !st.matchesPlayed) return 0;
+    return Math.round((st.matchesWon / st.matchesPlayed) * 100);
   });
 
   readonly latestStatus = computed(() => {

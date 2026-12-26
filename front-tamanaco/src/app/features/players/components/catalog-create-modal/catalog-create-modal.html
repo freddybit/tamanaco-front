@@ -1,0 +1,111 @@
+<app-finance-modal
+  [open]="context() !== null"
+  [title]="modalTitle()"
+  [subtitle]="modalSubtitle()"
+  size="md"
+  (closed)="close()"
+>
+  @if (errorMessage(); as errMsg) {
+    <div class="ui-modal-error" role="alert">{{ errMsg }}</div>
+  }
+
+  @switch (context()?.mode) {
+    @case ('club') {
+      <form [formGroup]="clubForm" (ngSubmit)="submit()" class="modal-form">
+        <form-field
+          id="modal-club-name"
+          label="Nombre del club"
+          [control]="clubForm.controls.clubName"
+          placeholder="Ej. Centro Ítalo Venezolano"
+          errorMessage="Ingresa un nombre de club válido (máx. 100 caracteres)."
+        />
+        <div class="location-grid">
+          <select-field
+            id="modal-club-country"
+            label="País"
+            [control]="clubForm.controls.countryKey"
+            [options]="countryOptions()"
+            placeholder="País..."
+          />
+          <select-field
+            id="modal-club-state"
+            label="Estado"
+            [control]="clubForm.controls.stateKey"
+            [options]="stateOptions()"
+            placeholder="Estado..."
+          />
+          <select-field
+            id="modal-club-city"
+            label="Ciudad / Municipio"
+            [control]="clubForm.controls.Place_placeKey"
+            [options]="cityOptions()"
+            placeholder="Ciudad..."
+          />
+        </div>
+        <footer class="modal-actions">
+          <button type="button" class="ui-btn ui-btn-secondary" [disabled]="isSubmitting()" (click)="close()">Cancelar</button>
+          <button type="submit" class="ui-btn ui-btn-primary" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Guardando...' : 'Crear club' }}
+          </button>
+        </footer>
+      </form>
+    }
+
+    @case ('ranking') {
+      <form [formGroup]="rankingForm" (ngSubmit)="submit()" class="modal-form">
+        <form-field
+          id="modal-ranking-name"
+          label="Nombre del ranking"
+          [control]="rankingForm.controls.name"
+          placeholder="Ej. Liga Tamanaco, FVT, ATP Amateur"
+          errorMessage="Ingresa un nombre de ranking válido (máx. 100 caracteres)."
+        />
+        <footer class="modal-actions">
+          <button type="button" class="ui-btn ui-btn-secondary" [disabled]="isSubmitting()" (click)="close()">Cancelar</button>
+          <button type="submit" class="ui-btn ui-btn-primary" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Guardando...' : 'Crear ranking' }}
+          </button>
+        </footer>
+      </form>
+    }
+
+    @case ('category') {
+      <form [formGroup]="categoryForm" (ngSubmit)="submit()" class="modal-form">
+        <select-field
+          id="modal-cat-ranking"
+          label="Ranking"
+          [control]="categoryForm.controls.ranking_rankingKey"
+          [options]="rankingOptions()"
+          placeholder="Selecciona ranking..."
+        />
+        <form-field
+          id="modal-cat-name"
+          label="Nombre de la categoría"
+          [control]="categoryForm.controls.categoryName"
+          placeholder="Ej. 3ra Categoría, Dobles A"
+          errorMessage="Ingresa un nombre de categoría válido (máx. 100 caracteres)."
+        />
+        <form-field
+          id="modal-cat-type"
+          label="Tipo / Modalidad"
+          [control]="categoryForm.controls.type"
+          [optional]="true"
+          placeholder="Ej. Singles, Dobles, Mixto"
+        />
+        <form-field
+          id="modal-cat-desc"
+          label="Descripción"
+          [control]="categoryForm.controls.description"
+          [optional]="true"
+          placeholder="Detalles adicionales de la categoría"
+        />
+        <footer class="modal-actions">
+          <button type="button" class="ui-btn ui-btn-secondary" [disabled]="isSubmitting()" (click)="close()">Cancelar</button>
+          <button type="submit" class="ui-btn ui-btn-primary" [disabled]="isSubmitting()">
+            {{ isSubmitting() ? 'Guardando...' : 'Crear categoría' }}
+          </button>
+        </footer>
+      </form>
+    }
+  }
+</app-finance-modal>
