@@ -21,6 +21,40 @@
 
 ---
 
+## 2026-12-26 — [SPEC-031] Implementación, Verificación Paralela y SQA en Verde (Módulo de Jugadores, Multi-Categoría y Modales de Catálogos Inline)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico) — Pendiente Gate 3
+- **Rama / PR**: `feature/SPEC-031-players-module-redesign-and-catalog-modals` (apilada sobre `feature/SPEC-030-ui-ux-design-system-icons-and-login` **PR #14**: https://github.com/freddybit/tamanaco-tennis-management/pull/14)
+- **Commits**: `2daf207`, `1cea3e0`, `84745e0`, `6009d28`
+- **Spec / Diseño**: `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/{spec,design}.md`
+- **Cambios realizados**:
+  - **BD (`sql/`)**: sin cambios DDL (se mantienen **39 tablas, 56 FKs y 26 permisos RBAC**).
+  - **Backend (`api-tamanaco/` — `1cea3e0`, `6009d28`)**:
+    - Migración de `CreateClubDto`, `CreateRankingDto`, `CreateTennisCategoryDto` y `UpdateTennisCategoryDto` a clases `class-validator`/`class-transformer` con `@Transform` trim, `@MaxLength` alineado a DDL y rechazo explícito de `null` en `PATCH /tennis-categories/:id` (`@ValidateIf` + guard defensivo → `400 Bad Request`).
+    - Validación `ParseIntPipe` en `:id`, validación positiva `?rankingKey >= 1` (`400` para `0`/negativos), RBAC **`ADMIN`** intacto (`accounts:manage` en `POST /clubs`, `categories:create` en `POST /ranking` y `POST /tennis-categories`).
+    - **3 bugs reales corregidos**: `TennisCategoriesService.create()` ahora devuelve la entidad guardada con `catKey`; `TennisCategoriesController`/`Repository.findAll()` aplican filtro `?rankingKey=`; `TennisCategoryRepository.update()` implementado (antes stub vacío) y `PATCH` asigna la relación `ranking` actualizada.
+    - Nuevas suites: `club.service.spec.ts` y `catalogs-validation-rbac.integration.spec.ts` (HTTP con `ValidationPipe` + `PermissionsGuard` + `AuthUserDto`).
+  - **Frontend (`front-tamanaco/` — `84745e0`, `6009d28`)**:
+    - **`manage-players`**: eliminada tarjeta `"Clubes afiliados activos"`; ahora muestra los **3 KPIs** (**Total de jugadores registrados**, **Hombres (Masculino)**, **Mujeres (Femenino)**) y oculta KPIs/tabla cuando `errorMessage()` está activo.
+    - **`details-player`**: rediseño completo (`/backoffice/players/:id`, `RenderMode.Client`) con hero `Tamanaco Asociación Deportiva`, avatar/iniciales, cédula, estado financiero, acciones rápidas RBAC (`Editar jugador`, `Ver relación de cuenta`, `Volver`), datos personales, canales de contacto, clubes, **todas las categorías** con ranking/posición, resumen financiero, estadísticas deportivas (`winRate()`), foto secundaria y 4 estados. CSS ajustado bajo `4 kB`.
+    - **Moléculas y formulario sin `*` rojo (`form-field`, `select-field`, `image-upload-field`, `player-create-form`)**: eliminado asterisco rojo en obligatorios y agregada etiqueta discreta **`(opcional)`** únicamente en Segundo Nombre, Segundo Apellido, Fecha de Nacimiento y Fotografías (`initialPreview` conectado en edición).
+    - **Multi-categoría y modales inline (`player-create-form`, `catalog-create-modal`)**: `FormArray` dinámico Ranking → Categoría con caché independiente, botón eliminar cuando hay `> 1`, bloqueo anti-duplicados (`role="alert"`), precarga completa en edición y payload deduplicado `tennisCategoriesKeys: number[]`; botones inline **`+ Nuevo club`**, **`+ Nuevo ranking`** y **`+ Nueva categoría`** visibles solo para `ADMIN` abriendo `CatalogCreateModal` (reutiliza `<app-finance-modal>`, `takeUntilDestroyed()`, recarga catálogo y auto-selecciona sin perder progreso). Glifos `✕` reemplazados por `<app-icon name="trash-2" />`.
+    - Tipado `description?`/`type?` anulables en `TennisCategory`.
+  - **Notion**: ficha `SPEC-031` (`44239948-fd44-81c3-998d-c1dd34d7acd3`) actualizada a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Build producción + SSR (`ng build --configuration production`)**: exit 0, **`3` rutas SSR prerenderizadas**, **`0` nuevas advertencias CSS** (`details-player.css` y `player-create-form.css` `< 4.00 kB`; solo se mantienen `groups-board.css` `4.74 kB` y `stage-pipeline-map.css` `4.33 kB`).
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`) — Ronda 2**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**). *(Ronda 1 detectó 2 bloqueantes backend —`null` en `UpdateTennisCategoryDto` y tipo `AuthenticatedUser` en integration spec—, ambos corregidos en `6009d28`.)*
+  - **SQA (`run_sqa_pipeline.py`) — Ronda 1**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit` (front): exit 0 | `tsc --noEmit` (back): 0 errores en `SPEC-031` (1 preexistente en `accounts.service.spec.ts:448`).
+    - Jest Backend: **`32/32` suites, `161/161` tests PASSED**.
+    - Vitest Frontend: **`43/45` suites, `100/102` tests PASSED** (**100%** de suites de `SPEC-031` en verde; reducidos los fallos de scaffolds CLI preexistentes de `6` a `2`: `app.spec.ts`, `players-table.spec.ts`).
+    - Seguridad: 0 `.env`, 0 secretos, 0 SQL sin parametrizar, 0 sinks XSS, 0 `console.log` nuevos.
+- **Pendientes / Bloqueos**:
+  - **Esperando aprobación de Gate 3 (`SPEC-031`)** para push y apertura de PR (apilada sobre PR #14 de `SPEC-030`).
+  - Advertencias no bloqueantes heredadas: `DATABASE_URL_TEST` / Docker offline (E2E live-DB y navegador omitidos en esta corrida), falta `UNIQUE` en BD para nombres de catálogos (ventana TOCTOU teórica sin DDL), `23503` en `DELETE` de catálogos referenciados y `3` DTOs `interface` pendientes fuera de alcance (`create-place`, `create-player-club`, `create-verification`).
+
+---
+
 ## 2026-12-26 — [DESIGN-031] Diseño Técnico del Módulo de Jugadores, Multi-Categoría y Modales de Catálogos (Pendiente Gate 2)
 - **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
 - **Rama / PR**: `dev` / en paralelo a revisión Gate 3 de `SPEC-030` (rama objetivo `feature/SPEC-031-players-module-redesign-and-catalog-modals`)

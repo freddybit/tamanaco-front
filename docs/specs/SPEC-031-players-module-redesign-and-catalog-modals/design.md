@@ -1,7 +1,7 @@
 # [DESIGN-031] Diseño Técnico — Rediseño del Módulo de Jugadores, Multi-Categoría y Modales de Catálogos Inline
 
 - **Spec asociado**: `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/spec.md`
-- **Estado**: `Aprobado (Gate 2) — En Desarrollo y SQA`
+- **Estado**: `Aprobado (Gate 2) — Listo para Despliegue`
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 2 — Diseño y Arquitectura
 - **ADRs relacionados**: `docs/adr/0001-rbac-jwt-architecture.md`, `docs/adr/0007-frontend-design-system-and-inline-lucide-icons.md`
