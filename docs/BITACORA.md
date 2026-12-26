@@ -21,6 +21,41 @@
 
 ---
 
+## 2026-12-26 — [SPEC-027] Implementación, Verificación Paralela y SQA en Verde (Reportes Exclusivamente en PDF — Liga de Tenis Tamanaco)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (creada desde `dev` `41ad31b`; commits trazables: `6807e32`, `5827405`, `e31a364`, `df13e37`, `a6d6225`; pendiente push/PR — Gate 3)
+- **Spec / Diseño**: `docs/specs/SPEC-027-pdf-only-league-reports-and-statement-redesign/{spec,design}.md`, `docs/adr/0006-pdf-only-institutional-reporting-architecture.md`
+- **Cambios realizados**:
+  - **BD (`sql/`)**: sin cambios (39 tablas, 56 FKs, 26 permisos RBAC).
+  - **Backend (`api-tamanaco/` — `e31a364`, `a6d6225`)**:
+    - Copiado logo oficial circular sin flama a `src/assets/logos/logo-tamanaco-sin-fuego.png` y configurado `"assets": ["assets/**/*"]` en `nest-cli.json` (verificado en `dist/`).
+    - Desinstalado `exceljs` (-151 paquetes) y eliminados `csv.util.ts` y `csv.util.spec.ts`.
+    - DTOs `charges-query.dto.ts`, `payments-query.dto.ts`, `statement-query.dto.ts` restringidos a `@IsOptional() @IsIn(['pdf'])` (`400 Bad Request` para `csv`/`xlsx`); `SelfAccountQueryDto` y anti-IDOR intactos.
+    - Nuevo motor editorial `src/payments/utils/pdf-layout.util.ts` (`drawLeagueHeader` con logo `52×52 pt` y `LIGA DE TENIS TAMANACO`, `drawKpiRow`, `drawPdfTable` con cabeceras repetibles/zebra/totales/altura dinámica, y `drawLeagueFooters` fijando `margins.bottom = 0` + `lineBreak: false` para evitar páginas extra en blanco).
+    - Rediseñados `StatementExportService` (Portrait, tarjeta titular sin estado/morosidad/`Club Tamanaco`, 4 KPIs limpios y 3 tablas reales: Cargos, Pagos multi-divisa `SPEC-026` y Movimientos) y `FinancesExportService` (Landscape: Reporte de Cargos y Reporte de Pagos + `Detalle de Imputaciones`).
+    - Pruebas Jest actualizadas (`statement-export.service.spec.ts` y `finances-export.service.spec.ts` con extractor `zlib` y conteo exacto `/Type /Page`, `payments-anti-idor.integration.spec.ts` y `test/payments.e2e-spec.ts`).
+  - **Frontend (`front-tamanaco/` — `df13e37`, `a6d6225`)**:
+    - Nuevo helper `period-presets.util.ts` (*Mes actual*, *Últimos 30 días*, *Año actual*, *Histórico completo*) + `period-presets.util.spec.ts`.
+    - `FinancesService`: 4 exportaciones fijadas a `format=pdf`.
+    - `AccountDetails`: barra de selección de período + atajos (`aria-pressed`) y botón único **Descargar Estado PDF**; receptor por defecto `Liga de Tenis Tamanaco`.
+    - `PlayerSelfProfile`: atajos de período, solo **Descargar PDF** (sin CSV) y textos `Liga de Tenis Tamanaco`.
+    - `ManageCharges` y `ManagePayments`: botón único **Exportar PDF** (sin CSV/Excel) y receptor por defecto `Liga de Tenis Tamanaco`. `ManageFinances`: subtítulo actualizado a `Liga de Tenis Tamanaco`.
+    - Vitest actualizado en `finances.service.spec.ts`, `account-details.spec.ts`, `player-self-profile.spec.ts`, `manage-charges.spec.ts` y `manage-payments.spec.ts`.
+  - **Notion**: ficha `SPEC-027` (`44239948fd448132bb23f06a185b3ba1`) movida a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`)**: Ronda 1 detectó un bug crítico real (`DB: PASS`, `Frontend: PASS`, `Backend: FAIL` porque `drawLeagueFooters` agregaba una página extra en blanco por cada página al no desactivar `margins.bottom`/`lineBreak`) → corregido en `a6d6225` con aserciones de `/Type /Page` → **Ronda 2: `overall_status: PASS` (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, `0` bloqueantes)**.
+  - **SQA (`run_sqa_pipeline.py`) sobre `a6d6225`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, `0` defectos):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 (`dist/assets/logos/logo-tamanaco-sin-fuego.png` presente) | `tsc --noEmit`: exit 0 | `ng build --configuration production`: exit 0 (3 rutas prerenderizadas; bundle inicial `793.63 kB`; `account-details.css` `6.16 kB`, `player-self-profile.css` `5.44 kB`).
+    - Jest Backend: **`29/29` suites, `138/138` tests PASSED**.
+    - Vitest Frontend (`finances/`): **`13/13` suites, `31/31` tests PASSED**.
+    - Seguridad: 0 `.env`, 0 secretos, 0 SQL inseguro, 0 sinks XSS, 0 referencias restantes a `exceljs`/`csv.util`.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/payments.e2e-spec.ts` no corrió contra PostgreSQL vivo localmente.
+  - **Gate 3**: esperando aprobación humana para `git push`, apertura de PR hacia `dev` (y merge si lo indicas).
+
+---
+
 ## 2026-12-26 — [DESIGN-027] Cierre Gate 1 y Diseño Técnico + ADR-0006 de Reportes Solo PDF Liga de Tenis Tamanaco (Pendiente Gate 2)
 - **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
 - **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (desde `dev` `41ad31b`)
