@@ -21,6 +21,22 @@
 
 ---
 
+## 2026-12-26 — [SPEC-027] Análisis de Requisitos: Reportes Exclusivamente en PDF y Rediseño Institucional Liga de Tenis Tamanaco (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (creada desde `dev` `41ad31b`)
+- **Spec / Diseño**: `docs/specs/SPEC-027-pdf-only-league-reports-and-statement-redesign/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creada ficha `SPEC-027` (`https://app.notion.com/p/44239948fd448132bb23f06a185b3ba1?pvs=204`) en *Requisitos y Prototipos por Módulo* (`Módulo: Pagos`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`).
+  - **Git (`docs/specs/`)**: redactado contrato espejo `spec.md` con reglas `RN-1..RN-8` y 7 escenarios *Given/When/Then*.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - **Solo formato PDF**: eliminar Excel (`.xlsx`) y CSV (`.csv`) en endpoints, dependencias (`exceljs`, `csv.util.ts`) y botones del frontend; Historial de Cargos e Historial de Pagos también exportan en PDF.
+  - **Branding y logo oficial**: **`Liga de Tenis Tamanaco`** (no `Club Tamanaco`) con sello circular sin flama (`logo-tamanaco-sin-fuego.png`) en los 3 PDFs y actualización de textos en pantallas de Finanzas/Perfil (incluyendo receptor por defecto en pagos).
+  - **Estado de cuenta limpio y seleccionable por período**: selector `Desde`/`Hasta` + atajos rápidos en `AccountDetails` y `PlayerSelfProfile`; ocultar del PDF datos internos (`Activa/Suspendida/Cerrada`, `Al día/Moroso`, `Límite de Crédito`, `Crédito Disponible`); resumen limpio de 4 indicadores (`Saldo Anterior`, `Cargos del Período`, `Pagos del Período`, `Saldo Final` con etiqueta humana); y tablas reales con cabeceras repetibles y totales para Cargos, Pagos (multi-divisa `SPEC-026`) y Movimientos.
+- **Verificación y SQA**: ficha creada en Notion y contrato `spec.md` sincronizado bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** antes de pasar a Equipo 2 (`team-2-design`). Sin cambios en `sql/`, `api-tamanaco/` ni `front-tamanaco/`.
+
+---
+
 ## 2026-12-26 — [SPEC-026] Implementación, Verificación Paralela y SQA en Verde (Registro Multi-divisa de Pagos con Conversión a USD)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
 - **Rama / PR**: `feature/SPEC-026-multicurrency-payment-conversion` (creada desde `dev` `6b69a7d`; **PR #9**: https://github.com/freddybit/tamanaco-tennis-management/pull/9; commits trazables: `e293c88`, `fa1d47a`, `10f7f51`, `c98c7ce`, `fb05b47`, `f3732c5`)
