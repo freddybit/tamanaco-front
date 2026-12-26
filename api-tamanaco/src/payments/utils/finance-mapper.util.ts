@@ -13,6 +13,37 @@ import {
 } from '../interfaces/finance.interfaces';
 import { fromCents, roundMoney, roundRate, toCents } from './money.util';
 
+function formatPrimaryPhone(phones?: Player['phones']): string | null {
+  if (!Array.isArray(phones) || phones.length === 0) {
+    return null;
+  }
+  const sorted = [...phones].sort((a, b) => (a.phoneKey ?? 0) - (b.phoneKey ?? 0));
+  for (const phone of sorted) {
+    const local = [phone.operatorCode?.trim(), phone.phoneNumber?.trim()]
+      .filter(Boolean)
+      .join('-');
+    const formatted = [phone.areaCode?.trim(), local].filter(Boolean).join(' ').trim();
+    if (formatted) {
+      return formatted;
+    }
+  }
+  return null;
+}
+
+function resolvePrimaryEmail(emails?: Player['emails']): string | null {
+  if (!Array.isArray(emails) || emails.length === 0) {
+    return null;
+  }
+  const sorted = [...emails].sort((a, b) => (a.emailKey ?? 0) - (b.emailKey ?? 0));
+  for (const email of sorted) {
+    const trimmed = email.address?.trim();
+    if (trimmed) {
+      return trimmed;
+    }
+  }
+  return null;
+}
+
 export function mapPlayerBrief(player?: Player | null): PlayerBriefDto {
   if (!player) {
     return {
@@ -21,6 +52,8 @@ export function mapPlayerBrief(player?: Player | null): PlayerBriefDto {
       docNumber: null,
       docType: null,
       clubs: [],
+      phone: null,
+      email: null,
     };
   }
   const fullName = [
@@ -45,6 +78,8 @@ export function mapPlayerBrief(player?: Player | null): PlayerBriefDto {
     docNumber: player.identityDocument?.docNumber ?? null,
     docType: player.identityDocument?.type ?? null,
     clubs,
+    phone: formatPrimaryPhone(player.phones),
+    email: resolvePrimaryEmail(player.emails),
   };
 }
 

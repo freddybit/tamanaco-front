@@ -2,6 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import zlib from 'zlib';
 import { StatementExportService } from './statement-export.service';
 import type { PlayerAccountStatementDto } from '../interfaces/finance.interfaces';
+import { mapPlayerBrief } from '../utils/finance-mapper.util';
+import type { Player } from '../../players/entities/player.entity';
 import { MAX_EXPORT_ROWS } from './finances-export.service';
 
 /**
@@ -39,18 +41,19 @@ function extractPdfText(buffer: Buffer): string {
       continue;
     }
 
+    const winAnsiDecoder = new TextDecoder('windows-1252');
     for (const tjArray of decoded.matchAll(/\[([\s\S]*?)\]\s*TJ/g)) {
       const parts: string[] = [];
       for (const m of tjArray[1].matchAll(/<([0-9A-Fa-f]+)>/g)) {
         const hex = m[1];
         if (hex.length % 2 !== 0) continue;
-        parts.push(Buffer.from(hex, 'hex').toString('latin1'));
+        parts.push(winAnsiDecoder.decode(Buffer.from(hex, 'hex')));
       }
       if (parts.length > 0) lines.push(parts.join(''));
     }
     for (const m of decoded.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)) {
       const hex = m[1];
-      if (hex.length % 2 === 0) lines.push(Buffer.from(hex, 'hex').toString('latin1'));
+      if (hex.length % 2 === 0) lines.push(winAnsiDecoder.decode(Buffer.from(hex, 'hex')));
     }
   }
   return lines.join(' ').replace(/\s+/g, ' ');
@@ -61,7 +64,7 @@ function countPdfPages(buffer: Buffer): number {
   return matches ? matches.length : 0;
 }
 
-describe('StatementExportService (SPEC-027 PDF-only)', () => {
+describe('StatementExportService (SPEC-029 PDF-only)', () => {
   let service: StatementExportService;
 
   const baseStatement = (
@@ -87,7 +90,9 @@ describe('StatementExportService (SPEC-027 PDF-only)', () => {
       fullName: 'Carlos Mendoza',
       docType: 'V',
       docNumber: '28100201',
-      clubs: [],
+      clubs: ['Club Secreto No Visible'],
+      phone: '+58 412-5551234',
+      email: 'carlos.mendoza@tamanaco.test',
     },
     delinquencyStatus: 'Moroso',
     totalPending: 10,
@@ -181,6 +186,31 @@ describe('StatementExportService (SPEC-027 PDF-only)', () => {
         unallocatedAmount: 0,
         allocations: [],
       },
+      {
+        paymentKey: 12,
+        paymentAmount: 15,
+        originalAmount: 15,
+        paymentDate: new Date('2026-12-05T12:00:00Z'),
+        bolivarExchange: 1,
+        vesEquivalent: null,
+        transmitter: 'Carlos Mendoza',
+        receptor: 'Liga de Tenis Tamanaco',
+        badge: 'USD',
+        paymentMethod_payMetKey: 1,
+        paymentMethodName: 'Zelle',
+        account_accountKey: 1,
+        allocatedAmount: 15,
+        unallocatedAmount: 0,
+        allocations: [
+          {
+            paymentAllocationKey: 2,
+            amountApplied: 15,
+            payment_paymentKey: 12,
+            charge_chargeKey: 1,
+            chargeDescription: 'Inscripción Copa Dobles',
+          },
+        ],
+      },
     ],
     movements: [
       {
@@ -205,6 +235,17 @@ describe('StatementExportService (SPEC-027 PDF-only)', () => {
         runningBalance: 44.27,
         status: 'Con saldo a favor',
       },
+      {
+        date: new Date('2026-12-05T12:00:00Z'),
+        type: 'PAYMENT',
+        reference: 'Pago #12',
+        description: 'Pago recibido: $15.00 (USD)',
+        originLabel: 'Zelle',
+        debitUsd: 0,
+        creditUsd: 15,
+        runningBalance: 59.27,
+        status: 'Aplicado',
+      },
     ],
     ...overrides,
   });
@@ -213,29 +254,79 @@ describe('StatementExportService (SPEC-027 PDF-only)', () => {
     service = new StatementExportService();
   });
 
-  it('generates PDF with Liga de Tenis Tamanaco branding, 4 clean KPIs, tables, and NO internal fields', async () => {
+  it('generates RELACIÓN DE CUENTA PDF with contact card, USDT KPIs/tables, new order, no $, no refs, and updated header/footer', async () => {
     const file = await service.exportStatement(baseStatement());
     expect(file.contentType).toBe('application/pdf');
-    expect(file.filename).toMatch(/^estado-cuenta-100010-\d{4}-\d{2}-\d{2}\.pdf$/);
+    expect(file.filename).toMatch(/^relacion-cuenta-100010-\d{4}-\d{2}-\d{2}\.pdf$/);
     expect(file.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
     expect(countPdfPages(file.buffer)).toBe(1);
 
     const text = extractPdfText(file.buffer);
-    expect(text).toContain('LIGA DE TENIS TAMANACO');
-    expect(text).toContain('ESTADO DE CUENTA');
+    // Title & inverted header without institutional text
+    expect(text).toContain('RELACIÓN DE CUENTA');
+    expect(text).not.toContain('ESTADO DE CUENTA');
+    expect(text).not.toContain('LIGA DE TENIS TAMANACO');
+    expect(text).not.toContain('Liga de Tenis Tamanaco');
+    expect(text).not.toContain('Gestión de Torneos de Tenis Amateur');
+
+    // Contact card shows phone & email and omits clubs
+    expect(text).toContain('+58 412-5551234');
+    expect(text).toContain('carlos.mendoza@tamanaco.test');
+    expect(text).not.toContain('Club Secreto No Visible');
+
+    // 4 clean KPI cards in USDT without $
     expect(text).toContain('SALDO ANTERIOR');
+    expect(text).toContain('40.00 USDT');
     expect(text).toContain('CARGOS DEL PERÍODO');
+    expect(text).toContain('110.00 USDT');
     expect(text).toContain('PAGOS DEL PERÍODO');
+    expect(text).toContain('54.27 USDT');
     expect(text).toContain('SALDO FINAL');
-    expect(text).toContain('Detalle de Cargos del Período');
-    expect(text).toContain('Pagos Aplicados del Período');
-    expect(text).toContain('Movimientos Cronológicos');
+    expect(text).toContain('15.73 USDT');
+    expect(text).toContain('Por pagar');
+
+    // Zero dollar signs anywhere in Relación de Cuenta PDF
+    expect(text).not.toContain('$');
+
+    // Table order: Movimientos Cronológicos -> Asignaciones -> Pagos aplicados
+    const movIdx = text.indexOf('Movimientos Cronológicos');
+    const asigIdx = text.indexOf('Asignaciones');
+    const pagosIdx = text.indexOf('Pagos aplicados');
+    expect(movIdx).toBeGreaterThan(-1);
+    expect(asigIdx).toBeGreaterThan(movIdx);
+    expect(pagosIdx).toBeGreaterThan(asigIdx);
+    expect(text).not.toContain('Detalle de Cargos del Período');
+    expect(text).not.toContain('Pagos Aplicados del Período');
+
+    // Headers with (USDT) and no reference columns/keys
+    expect(text).toContain('Débito (USDT)');
+    expect(text).toContain('Crédito (USDT)');
+    expect(text).toContain('Saldo (USDT)');
+    expect(text).toContain('Monto (USDT)');
+    expect(text).toContain('Abonado (USDT)');
+    expect(text).toContain('Pendiente (USDT)');
+    expect(text).not.toContain('Referencia');
+    expect(text).not.toContain('Ref. / Método');
+    expect(text).not.toContain('#10 ·');
+    expect(text).not.toContain('#11 ·');
+    expect(text).not.toContain('#12 ·');
+
+    // Multi-currency symbols retained for VES/EUR, plain amount for USD
     expect(text).toContain('1.0854');
     expect(text).toContain('52.5000');
-    expect(text).toContain('Por pagar');
+    expect(text).toContain('Bs. 1,050.00 (VES)');
+    expect(text).toContain('€50.00 (EUR)');
+    expect(text).toContain('15.00 (USD)');
+    expect(text).toContain('50.00 USDT');
+    expect(text).toContain('Saldo a favor: 4.27 USDT');
+    expect(text).toContain('Pago recibido: 15.00 (USD)');
+
+    // New footer
+    expect(text).toContain('Tamanaco Asociación Deportiva');
+    expect(text).toContain('Gestión de Torneos de Tenis');
     expect(text).toContain('Página 1 de 1');
 
-    // Privacy / internal data guardrails (SPEC-027 RN-3 / Scenario 4)
+    // Privacy / internal data guardrails
     expect(text).not.toContain('Suspendida');
     expect(text).not.toContain('Activa');
     expect(text).not.toContain('Cerrada');
@@ -245,6 +336,34 @@ describe('StatementExportService (SPEC-027 PDF-only)', () => {
     expect(text).not.toContain('Límite de Crédito');
     expect(text).not.toContain('Crédito Disponible');
     expect(text).not.toContain('Club Tamanaco');
+  });
+
+  it('maps primary phone and email deterministically in mapPlayerBrief', () => {
+    const mapped = mapPlayerBrief({
+      profileKey: 7,
+      firstName: 'Ana',
+      secondName: null,
+      firstLastname: 'Pérez',
+      secondLastname: null,
+      identityDocument: { type: 'V', docNumber: '12345678' },
+      playerClubs: [{ club: { clubName: 'Club A' } }],
+      phones: [
+        { phoneKey: 2, areaCode: '+58', operatorCode: '414', phoneNumber: '2222222' },
+        { phoneKey: 1, areaCode: '+58', operatorCode: '412', phoneNumber: '1111111' },
+      ],
+      emails: [
+        { emailKey: 2, address: 'second@tamanaco.test' },
+        { emailKey: 1, address: ' first@tamanaco.test ' },
+      ],
+    } as unknown as Player);
+
+    expect(mapped.phone).toBe('+58 412-1111111');
+    expect(mapped.email).toBe('first@tamanaco.test');
+    expect(mapped.clubs).toEqual(['Club A']);
+
+    const empty = mapPlayerBrief(null);
+    expect(empty.phone).toBeNull();
+    expect(empty.email).toBeNull();
   });
 
   it('paginates cleanly across multiple pages with repeated headers and page numbering', async () => {
@@ -262,12 +381,14 @@ describe('StatementExportService (SPEC-027 PDF-only)', () => {
 
     const file = await service.exportStatement(baseStatement({ movements: manyMovements }));
     expect(file.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
-    expect(countPdfPages(file.buffer)).toBe(3);
+    expect(countPdfPages(file.buffer)).toBeGreaterThanOrEqual(2);
     const text = extractPdfText(file.buffer);
     expect(text).toMatch(/Página 1 de [2-9]/);
     expect(text).toMatch(/Página 2 de [2-9]/);
-    // Table header repeated on page breaks
-    const headerCount = (text.match(/Fecha Referencia Concepto Débito Crédito Saldo/g) ?? []).length;
+    // Table header repeated on page breaks (without Referencia column)
+    const headerCount = (
+      text.match(/Fecha Concepto Débito \(USDT\) Crédito \(USDT\) Saldo \(USDT\)/g) ?? []
+    ).length;
     expect(headerCount).toBeGreaterThanOrEqual(2);
   });
 

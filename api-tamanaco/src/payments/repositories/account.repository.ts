@@ -36,6 +36,8 @@ export class AccountRepository {
           identityDocument: true,
           playerClubs: { club: true },
           playerStatus: { status: true },
+          phones: true,
+          emails: true,
         },
         charges: {
           product: true,
@@ -65,6 +67,8 @@ export class AccountRepository {
           identityDocument: true,
           playerClubs: { club: true },
           playerStatus: { status: true },
+          phones: true,
+          emails: true,
         },
         charges: {
           product: true,

@@ -10,6 +10,8 @@ export interface PlayerBriefDto {
   docNumber: string | null;
   docType: string | null;
   clubs: string[];
+  phone?: string | null;
+  email?: string | null;
 }
 
 export interface PaymentAllocationSummaryDto {

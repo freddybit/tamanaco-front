@@ -41,8 +41,8 @@ export interface PdfDoc {
   switchToPage(index: number): PdfDoc;
 }
 
-export const LEAGUE_NAME = 'Liga de Tenis Tamanaco';
-export const LEAGUE_SUBTITLE = 'Gestión de Torneos de Tenis Amateur';
+export const PDF_FOOTER_TEXT =
+  'Tamanaco Asociación Deportiva · Gestión de Torneos de Tenis';
 
 export const PDF_COLORS = {
   navy: '#041162',
@@ -169,6 +169,34 @@ export function formatRate(rate: number, badge: string): string {
   return numeric.toFixed(4);
 }
 
+export function formatUsdtPlain(value: number): string {
+  const numeric = Number(value ?? 0);
+  const sign = numeric < 0 ? '-' : '';
+  return `${sign}${Math.abs(numeric).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function formatUsdtCard(value: number): string {
+  const formatted = Math.abs(Number(value ?? 0)).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${formatted} USDT`;
+}
+
+export function formatOriginalCurrencyNoDollar(amount: number, badge: string): string {
+  const formatted = Number(amount ?? 0).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const upper = (badge ?? 'USD').toUpperCase();
+  if (upper === 'VES') return `Bs. ${formatted}`;
+  if (upper === 'EUR') return `€${formatted}`;
+  return formatted;
+}
+
 export function drawLeagueHeader(
   doc: PdfDoc,
   options: {
@@ -181,56 +209,45 @@ export function drawLeagueHeader(
   const { title, periodText, issuedAt, margin } = options;
   const pageWidth = doc.page.width;
   const contentWidth = pageWidth - margin * 2;
-  const topY = 24;
+  const topY = 20;
+  const logoSize = 66;
   const logoPath = resolveLeagueLogoPath();
-  let textX = margin;
-
-  if (logoPath) {
-    try {
-      doc.image(logoPath, margin, topY, { fit: [52, 52] });
-      textX = margin + 62;
-    } catch {
-      textX = margin;
-    }
-  }
+  const leftBlockWidth = contentWidth - logoSize - 16;
 
   doc
     .fillColor(PDF_COLORS.navy)
     .font('Helvetica-Bold')
     .fontSize(15)
-    .text(LEAGUE_NAME.toUpperCase(), textX, topY + 8, { width: 260 });
-  doc
-    .fillColor(PDF_COLORS.muted)
-    .font('Helvetica')
-    .fontSize(8.5)
-    .text(LEAGUE_SUBTITLE, textX, topY + 29, { width: 260 });
-
-  const rightBlockWidth = Math.min(230, contentWidth * 0.44);
-  const rightX = pageWidth - margin - rightBlockWidth;
-  doc
-    .fillColor(PDF_COLORS.navy)
-    .font('Helvetica-Bold')
-    .fontSize(12)
-    .text(title, rightX, topY + 6, { width: rightBlockWidth, align: 'right' });
+    .text(title, margin, topY + 8, { width: leftBlockWidth, align: 'left' });
   doc
     .fillColor(PDF_COLORS.ink)
     .font('Helvetica')
-    .fontSize(8.2)
-    .text(periodText, rightX, topY + 24, { width: rightBlockWidth, align: 'right' });
+    .fontSize(8.8)
+    .text(periodText, margin, topY + 29, { width: leftBlockWidth, align: 'left' });
   doc
     .fillColor(PDF_COLORS.subtle)
     .font('Helvetica')
-    .fontSize(7.8)
-    .text(`Emitido: ${issuedAt}`, rightX, topY + 37, {
-      width: rightBlockWidth,
-      align: 'right',
+    .fontSize(8.2)
+    .text(`Emitido: ${issuedAt}`, margin, topY + 43, {
+      width: leftBlockWidth,
+      align: 'left',
     });
 
-  const dividerY = topY + 60;
+  if (logoPath) {
+    try {
+      doc.image(logoPath, pageWidth - margin - logoSize, topY, {
+        fit: [logoSize, logoSize],
+      });
+    } catch {
+      // Ignore unreadable logo asset; keep layout intact.
+    }
+  }
+
+  const dividerY = topY + logoSize + 6;
   doc.rect(margin, dividerY, contentWidth, 2.5).fill(PDF_COLORS.navy);
   doc.rect(margin, dividerY + 3.5, contentWidth, 1.2).fill(PDF_COLORS.tennis);
 
-  return dividerY + 15;
+  return dividerY + 14;
 }
 
 export function drawKpiRow(
@@ -472,7 +489,7 @@ export function drawLeagueFooters(doc: PdfDoc, margin: number): void {
         .font('Helvetica')
         .fontSize(7.5)
         .text(
-          `${LEAGUE_NAME}  ·  ${LEAGUE_SUBTITLE}  ·  Página ${i - range.start + 1} de ${range.count}`,
+          `${PDF_FOOTER_TEXT}  ·  Página ${i - range.start + 1} de ${range.count}`,
           margin,
           lineY + 7,
           { width: contentWidth, align: 'center', lineBreak: false },

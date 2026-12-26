@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import type {
-  AccountMovementDto,
   PaymentDetailDto,
   PlayerAccountStatementDto,
 } from '../interfaces/finance.interfaces';
@@ -12,10 +11,10 @@ import {
   drawLeagueFooters,
   drawLeagueHeader,
   drawPdfTable,
-  formatOriginalCurrency,
+  formatOriginalCurrencyNoDollar,
   formatRate,
-  formatUsd,
-  formatUsdAbs,
+  formatUsdtCard,
+  formatUsdtPlain,
   PDF_COLORS,
   PdfDoc,
   PdfLayoutState,
@@ -23,12 +22,6 @@ import {
   sanitizeDownloadFilename,
 } from '../utils/pdf-layout.util';
 import { ExportFileResult, MAX_EXPORT_ROWS } from './finances-export.service';
-
-const MOVEMENT_TYPE_LABELS: Record<AccountMovementDto['type'], string> = {
-  CHARGE: 'Cargo',
-  PAYMENT: 'Pago',
-  CHARGE_CANCELLED: 'Anulado',
-};
 
 const CHARGE_STATUS_LABELS: Record<string, string> = {
   PENDING: 'Pendiente',
@@ -47,17 +40,21 @@ function chargeStatusColor(status: string): string {
 function buildPaymentDestination(payment: PaymentDetailDto): string {
   const parts = (payment.allocations ?? []).map((a) => {
     const label = a.chargeDescription ? ` (${a.chargeDescription})` : '';
-    return `Cargo #${a.charge_chargeKey}${label}: ${formatUsd(a.amountApplied)}`;
+    return `Cargo #${a.charge_chargeKey}${label}: ${formatUsdtPlain(a.amountApplied)} USDT`;
   });
   if (payment.unallocatedAmount > 0) {
-    parts.push(`Saldo a favor: ${formatUsd(payment.unallocatedAmount)}`);
+    parts.push(`Saldo a favor: ${formatUsdtPlain(payment.unallocatedAmount)} USDT`);
   }
   return parts.length > 0 ? parts.join('\n') : 'Aplicado en cuenta';
 }
 
+function sanitizeDollarInConcept(text: string): string {
+  return text.replace(/\$(\d)/g, '$1');
+}
+
 function describeBalance(balance: number): { label: string; color: string } {
-  if (balance > 0) return { label: 'Saldo a favor', color: PDF_COLORS.green };
-  if (balance < 0) return { label: 'Por pagar', color: PDF_COLORS.red };
+  if (balance > 0) return { label: 'Saldo a favor', color: PDF_COLORS.royal };
+  if (balance < 0) return { label: 'Por pagar', color: PDF_COLORS.royal };
   return { label: 'Cuenta saldada', color: PDF_COLORS.royal };
 }
 
@@ -79,7 +76,7 @@ export class StatementExportService {
     }
 
     const dateStamp = formatUtcDateIso(new Date());
-    const baseName = `estado-cuenta-${statement.account.accountNumber}-${dateStamp}`;
+    const baseName = `relacion-cuenta-${statement.account.accountNumber}-${dateStamp}`;
     const buffer = await this.buildPdfBuffer(statement);
 
     return {
@@ -115,13 +112,13 @@ export class StatementExportService {
           : 'Período: Histórico completo';
 
       const afterHeaderY = drawLeagueHeader(doc, {
-        title: 'ESTADO DE CUENTA',
+        title: 'RELACIÓN DE CUENTA',
         periodText,
         issuedAt: formatUtcDateDisplay(statement.generatedAt),
         margin,
       });
 
-      // Clean holder card: NO statusAccount, NO delinquencyStatus, NO Club Tamanaco fallback
+      // Clean holder card: NO statusAccount, NO delinquencyStatus, NO clubs
       const cardHeight = 46;
       doc
         .roundedRect(margin, afterHeaderY, contentWidth, cardHeight, 4)
@@ -142,8 +139,11 @@ export class StatementExportService {
         const prefix = statement.player.docType ? `${statement.player.docType}-` : '';
         metaParts.push(`Cédula: ${prefix}${statement.player.docNumber}`);
       }
-      if (statement.player.clubs.length > 0) {
-        metaParts.push(`Club: ${statement.player.clubs.join(', ')}`);
+      if (statement.player.phone) {
+        metaParts.push(`Tel: ${statement.player.phone}`);
+      }
+      if (statement.player.email) {
+        metaParts.push(`Correo: ${statement.player.email}`);
       }
       if (metaParts.length > 0) {
         doc
@@ -175,7 +175,7 @@ export class StatementExportService {
           { width: 116, align: 'right' },
         );
 
-      // 4 clean KPI summary cards (no creditLimit, no availableCredit, no delinquency status)
+      // 4 clean KPI summary cards in USDT (no $, no internal fields)
       const activeCharges = statement.charges.filter(
         (c) => c.chargeStatus !== 'CANCELLED',
       );
@@ -188,7 +188,7 @@ export class StatementExportService {
         [
           {
             label: 'Saldo Anterior',
-            value: formatUsdAbs(statement.period.openingBalance),
+            value: formatUsdtCard(statement.period.openingBalance),
             subtitle: describeOpeningBalance(statement.period.openingBalance),
             accentColor: PDF_COLORS.subtle,
             valueColor:
@@ -200,26 +200,27 @@ export class StatementExportService {
           },
           {
             label: 'Cargos del Período',
-            value: formatUsd(statement.period.totalChargesInPeriod),
+            value: formatUsdtCard(statement.period.totalChargesInPeriod),
             subtitle:
               cancelledCount > 0
                 ? `${activeCharges.length} activo(s) · ${cancelledCount} anulado(s)`
                 : `${activeCharges.length} cargo(s) activo(s)`,
-            accentColor: PDF_COLORS.royal,
+            accentColor: PDF_COLORS.red,
+            valueColor: PDF_COLORS.red,
           },
           {
             label: 'Pagos del Período',
-            value: formatUsd(statement.period.totalPaymentsInPeriod),
+            value: formatUsdtCard(statement.period.totalPaymentsInPeriod),
             subtitle: `${statement.payments.length} pago(s) aplicado(s)`,
             accentColor: PDF_COLORS.green,
             valueColor: PDF_COLORS.green,
           },
           {
             label: 'Saldo Final',
-            value: formatUsdAbs(statement.period.closingBalance),
+            value: formatUsdtCard(statement.period.closingBalance),
             subtitle: finalMeta.label,
-            accentColor: finalMeta.color,
-            valueColor: finalMeta.color,
+            accentColor: PDF_COLORS.royal,
+            valueColor: PDF_COLORS.royal,
           },
         ],
         margin,
@@ -227,7 +228,65 @@ export class StatementExportService {
 
       const state: PdfLayoutState = { y: afterKpisY, margin, contentWidth };
 
-      // Table 1: Detalle de Cargos del Período (56+154+90+58+58+58+58 = 532)
+      // Table 1: Movimientos Cronológicos (58+252+72+72+78 = 532)
+      const movementRows: PdfTableRow[] = [];
+      if (statement.period.fromDate) {
+        movementRows.push({
+          highlightBg: PDF_COLORS.totalBg,
+          bold: true,
+          cells: [
+            formatUtcDateDisplay(statement.period.fromDate),
+            'Saldo inicial del período',
+            '—',
+            '—',
+            formatUsdtPlain(statement.period.openingBalance),
+          ],
+        });
+      }
+
+      for (const m of statement.movements) {
+        const isCancelled = m.type === 'CHARGE_CANCELLED';
+        const cleanDesc = sanitizeDollarInConcept(m.description);
+        const concept = isCancelled
+          ? `${cleanDesc} (Anulado — no afecta saldo)`
+          : cleanDesc;
+        movementRows.push({
+          muted: isCancelled,
+          cells: [
+            formatUtcDateDisplay(m.date),
+            concept,
+            m.debitUsd > 0 ? formatUsdtPlain(m.debitUsd) : '—',
+            m.creditUsd > 0
+              ? { text: formatUsdtPlain(m.creditUsd), color: PDF_COLORS.green }
+              : '—',
+            {
+              text: formatUsdtPlain(m.runningBalance),
+              color:
+                m.runningBalance < 0
+                  ? PDF_COLORS.red
+                  : m.runningBalance > 0
+                    ? PDF_COLORS.green
+                    : PDF_COLORS.ink,
+              bold: true,
+            },
+          ],
+        });
+      }
+
+      drawPdfTable(doc, state, {
+        title: 'Movimientos Cronológicos',
+        columns: [
+          { header: 'Fecha', width: 58 },
+          { header: 'Concepto', width: 252 },
+          { header: 'Débito (USDT)', width: 72, align: 'right' },
+          { header: 'Crédito (USDT)', width: 72, align: 'right' },
+          { header: 'Saldo (USDT)', width: 78, align: 'right' },
+        ],
+        rows: movementRows,
+        emptyMessage: 'No se registran movimientos en el período seleccionado.',
+      });
+
+      // Table 2: Asignaciones (54+134+84+68+70+70+52 = 532)
       let netChargeCents = 0;
       let netPaidCents = 0;
       let netRemainingCents = 0;
@@ -244,9 +303,9 @@ export class StatementExportService {
             formatUtcDateDisplay(ch.chargeDate),
             ch.description,
             ch.originLabel,
-            formatUsd(ch.chargeAmount),
-            formatUsd(ch.paidAmount),
-            formatUsd(ch.balanceRemaining),
+            formatUsdtPlain(ch.chargeAmount),
+            formatUsdtPlain(ch.paidAmount),
+            formatUsdtPlain(ch.balanceRemaining),
             {
               text: CHARGE_STATUS_LABELS[ch.chargeStatus] ?? ch.chargeStatus,
               color: chargeStatusColor(ch.chargeStatus),
@@ -257,15 +316,15 @@ export class StatementExportService {
       });
 
       drawPdfTable(doc, state, {
-        title: 'Detalle de Cargos del Período',
+        title: 'Asignaciones',
         columns: [
-          { header: 'Fecha', width: 56 },
-          { header: 'Concepto', width: 154 },
-          { header: 'Origen', width: 90 },
-          { header: 'Monto', width: 58, align: 'right' },
-          { header: 'Abonado', width: 58, align: 'right' },
-          { header: 'Pendiente', width: 58, align: 'right' },
-          { header: 'Estado', width: 58, align: 'center' },
+          { header: 'Fecha', width: 54 },
+          { header: 'Concepto', width: 134 },
+          { header: 'Origen', width: 84 },
+          { header: 'Monto (USDT)', width: 68, align: 'right' },
+          { header: 'Abonado (USDT)', width: 70, align: 'right' },
+          { header: 'Pendiente (USDT)', width: 70, align: 'right' },
+          { header: 'Estado', width: 52, align: 'center' },
         ],
         rows: chargeRows,
         emptyMessage: 'No se registran cargos en el período seleccionado.',
@@ -277,27 +336,27 @@ export class StatementExportService {
                   '',
                   'TOTALES (cargos activos)',
                   '',
-                  formatUsd(fromCents(netChargeCents)),
-                  formatUsd(fromCents(netPaidCents)),
-                  formatUsd(fromCents(netRemainingCents)),
+                  formatUsdtPlain(fromCents(netChargeCents)),
+                  formatUsdtPlain(fromCents(netPaidCents)),
+                  formatUsdtPlain(fromCents(netRemainingCents)),
                   '',
                 ],
               }
             : undefined,
       });
 
-      // Table 2: Pagos Aplicados del Período (56+96+84+52+66+178 = 532)
+      // Table 3: Pagos aplicados (54+82+84+50+74+188 = 532)
       let totalPaymentsCents = 0;
       const paymentRows: PdfTableRow[] = statement.payments.map((p) => {
         totalPaymentsCents += toCents(p.paymentAmount);
         return {
           cells: [
             formatUtcDateDisplay(p.paymentDate),
-            `#${p.paymentKey} · ${p.paymentMethodName ?? 'Pago'}`,
-            `${formatOriginalCurrency(p.originalAmount, p.badge)} (${p.badge})`,
+            p.paymentMethodName ?? 'Pago',
+            `${formatOriginalCurrencyNoDollar(p.originalAmount, p.badge)} (${p.badge})`,
             formatRate(p.bolivarExchange, p.badge),
             {
-              text: formatUsd(p.paymentAmount),
+              text: formatUsdtPlain(p.paymentAmount),
               color: PDF_COLORS.green,
               bold: true,
             },
@@ -307,14 +366,14 @@ export class StatementExportService {
       });
 
       drawPdfTable(doc, state, {
-        title: 'Pagos Aplicados del Período',
+        title: 'Pagos aplicados',
         columns: [
-          { header: 'Fecha', width: 56 },
-          { header: 'Ref. / Método', width: 96 },
+          { header: 'Fecha', width: 54 },
+          { header: 'Método', width: 82 },
           { header: 'Recibido', width: 84, align: 'right' },
-          { header: 'Tasa', width: 52, align: 'right' },
-          { header: 'Abonado USD', width: 66, align: 'right' },
-          { header: 'Aplicación / Destino', width: 178 },
+          { header: 'Tasa', width: 50, align: 'right' },
+          { header: 'Abonado (USDT)', width: 74, align: 'right' },
+          { header: 'Aplicación / Destino', width: 188 },
         ],
         rows: paymentRows,
         emptyMessage: 'No se registran pagos aplicados en el período seleccionado.',
@@ -327,71 +386,14 @@ export class StatementExportService {
                   'TOTAL PAGOS',
                   '',
                   '',
-                  { text: formatUsd(fromCents(totalPaymentsCents)), color: PDF_COLORS.green },
+                  {
+                    text: formatUsdtPlain(fromCents(totalPaymentsCents)),
+                    color: PDF_COLORS.green,
+                  },
                   '',
                 ],
               }
             : undefined,
-      });
-
-      // Table 3: Movimientos Cronológicos (56+68+196+66+66+80 = 532)
-      const movementRows: PdfTableRow[] = [];
-      if (statement.period.fromDate) {
-        movementRows.push({
-          highlightBg: PDF_COLORS.totalBg,
-          bold: true,
-          cells: [
-            formatUtcDateDisplay(statement.period.fromDate),
-            'Inicial',
-            'Saldo inicial del período',
-            '—',
-            '—',
-            formatUsd(statement.period.openingBalance),
-          ],
-        });
-      }
-
-      for (const m of statement.movements) {
-        const isCancelled = m.type === 'CHARGE_CANCELLED';
-        const concept = isCancelled
-          ? `${m.description} (Anulado — no afecta saldo)`
-          : m.description;
-        movementRows.push({
-          muted: isCancelled,
-          cells: [
-            formatUtcDateDisplay(m.date),
-            `${MOVEMENT_TYPE_LABELS[m.type]} ${m.reference.replace(/^(Cargo|Pago)\s+/, '')}`,
-            concept,
-            m.debitUsd > 0 ? formatUsd(m.debitUsd) : '—',
-            m.creditUsd > 0
-              ? { text: formatUsd(m.creditUsd), color: PDF_COLORS.green }
-              : '—',
-            {
-              text: formatUsd(m.runningBalance),
-              color:
-                m.runningBalance < 0
-                  ? PDF_COLORS.red
-                  : m.runningBalance > 0
-                    ? PDF_COLORS.green
-                    : PDF_COLORS.ink,
-              bold: true,
-            },
-          ],
-        });
-      }
-
-      drawPdfTable(doc, state, {
-        title: 'Movimientos Cronológicos',
-        columns: [
-          { header: 'Fecha', width: 56 },
-          { header: 'Referencia', width: 68 },
-          { header: 'Concepto', width: 196 },
-          { header: 'Débito', width: 66, align: 'right' },
-          { header: 'Crédito', width: 66, align: 'right' },
-          { header: 'Saldo', width: 80, align: 'right' },
-        ],
-        rows: movementRows,
-        emptyMessage: 'No se registran movimientos en el período seleccionado.',
       });
 
       drawLeagueFooters(doc, margin);
