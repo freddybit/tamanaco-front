@@ -1,6 +1,6 @@
 # [SPEC-027] Reportes Exclusivamente en PDF y Rediseño Institucional (Liga de Tenis Tamanaco)
 
-- **Estado**: `Pendiente Gate 1`
+- **Estado**: `Pendiente Gate 2` *(Gate 1 aprobado el 2026-12-26)*
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd448132bb23f06a185b3ba1?pvs=204
@@ -137,4 +137,4 @@ El objetivo de `SPEC-027` es estandarizar todas las exportaciones documentales a
 ## 8. Preguntas Abiertas y Aprobación (Gate 1)
 - [x] Todas las ambigüedades resueltas con el Product Owner (Cargos/Pagos también en PDF, logo circular sin flama `logo-tamanaco-sin-fuego.png`, alcance de `"Liga de Tenis Tamanaco"` en PDFs y pantallas de Finanzas/Perfil).
 - [x] Sincronizado con Notion (https://app.notion.com/p/44239948fd448132bb23f06a185b3ba1?pvs=204).
-- [ ] **Aprobado por el usuario (Gate 1)**.
+- [x] **Aprobado por el usuario (Gate 1)** (2026-12-26).

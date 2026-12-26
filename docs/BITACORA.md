@@ -21,6 +21,21 @@
 
 ---
 
+## 2026-12-26 — [DESIGN-027] Cierre Gate 1 y Diseño Técnico + ADR-0006 de Reportes Solo PDF Liga de Tenis Tamanaco (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (desde `dev` `41ad31b`)
+- **Spec / Diseño**: `docs/specs/SPEC-027-pdf-only-league-reports-and-statement-redesign/{spec,design}.md`, `docs/adr/0006-pdf-only-institutional-reporting-architecture.md`
+- **Cambios realizados**:
+  - **Gate 1 (`SPEC-027/spec.md`)**: marcado como aprobado por el usuario (2026-12-26).
+  - **ADR-0006**: documentada la arquitectura exclusivamente en PDF (`pdfkit@0.17.2` + `pdf-layout.util.ts`), eliminación de `exceljs` y `csv.util.ts`, embebido de `logo-tamanaco-sin-fuego.png` vía `nest-cli.json` (`assets`), separación de privacidad en el PDF del jugador y verificación automatizada descomprimiendo streams PDF con `zlib.inflateSync`.
+  - **Diseño (`SPEC-027/design.md`)**: contratos solo-PDF en los 4 endpoints (`format=csv`/`xlsx` → `400 Bad Request`, sin cambios BD: 39 tablas/56 FKs/26 permisos), diseño tabular editorial para Estado de Cuenta (4 KPIs limpios + 3 tablas reales), Reporte de Cargos PDF y Reporte de Pagos PDF (Landscape), helper `period-presets.util.ts`, selector de período con atajos en `AccountDetails` y `PlayerSelfProfile`, branding `Liga de Tenis Tamanaco` y estrategia de pruebas mapeada a los 7 escenarios *Given/When/Then*.
+  - **Notion**: ficha `SPEC-027` (`44239948fd448132bb23f06a185b3ba1`) actualizada a `Pendiente Gate 2`.
+- **Decisiones tomadas**: no modificar `sql/`, `api-tamanaco/` ni `front-tamanaco/` hasta recibir aprobación explícita de **Gate 2**.
+- **Verificación y SQA**: contratos contrastados contra `nest-cli.json`, `package.json`, `charges-query.dto.ts`, `payments-query.dto.ts`, `statement-query.dto.ts`, controladores, `finances.service.ts`, `manage-charges`, `manage-payments`, `account-details` y `player-self-profile`.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** para iniciar Equipo 3 (Implementación + Verificadores) ↔ Equipo 4 (SQA).
+
+---
+
 ## 2026-12-26 — [SPEC-027] Análisis de Requisitos: Reportes Exclusivamente en PDF y Rediseño Institucional Liga de Tenis Tamanaco (Pendiente Gate 1)
 - **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
 - **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (creada desde `dev` `41ad31b`)
