@@ -16,16 +16,19 @@ describe('SelectField (SPEC-031)', () => {
     fixture.componentRef.setInput('options', [{ label: 'Masculino', value: 'M' }]);
   });
 
-  it('renders without red asterisk when required is true', () => {
+  it('renders red asterisk and disables empty option when required is true', () => {
     fixture.componentRef.setInput('required', true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.required-mark')).toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain('*');
+    expect(fixture.nativeElement.querySelector('.required-mark')?.textContent?.trim()).toBe('*');
+    expect(fixture.nativeElement.querySelector('option[value=""]')?.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).not.toContain('(opcional)');
   });
 
-  it('renders (opcional) only when optional is true', () => {
-    fixture.componentRef.setInput('optional', true);
+  it('allows clearing optional select and omits asterisk', () => {
+    fixture.componentRef.setInput('required', false);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.optional-tag')?.textContent?.trim()).toBe('(opcional)');
+    expect(fixture.nativeElement.querySelector('.required-mark')).toBeNull();
+    expect(fixture.nativeElement.querySelector('option[value=""]')?.disabled).toBe(false);
+    expect(fixture.nativeElement.textContent).not.toContain('(opcional)');
   });
 });

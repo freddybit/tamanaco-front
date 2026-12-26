@@ -13,10 +13,12 @@ describe('ImageUploadField (SPEC-031)', () => {
     fixture.componentRef.setInput('label', 'Foto Principal');
   });
 
-  it('creates and displays (opcional) when marked optional', () => {
-    fixture.componentRef.setInput('optional', true);
+  it('creates without (opcional) tag and renders initialPreview when provided', () => {
+    fixture.componentRef.setInput('initialPreview', 'data:image/png;base64,abc');
     fixture.detectChanges();
     expect(fixture.componentInstance).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('.optional-tag')?.textContent?.trim()).toBe('(opcional)');
+    expect(fixture.nativeElement.querySelector('.optional-tag')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('(opcional)');
+    expect(fixture.nativeElement.querySelector('.preview-box img')).not.toBeNull();
   });
 });

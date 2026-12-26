@@ -24,12 +24,6 @@
   color: var(--text-secondary, #334155);
 }
 
-.optional-tag {
-  font-size: 0.74rem;
-  font-weight: 500;
-  color: var(--text-muted, #64748b);
-}
-
 .dropzone {
   position: relative;
   display: flex;

@@ -68,18 +68,105 @@ describe('PlayerCreateForm (SPEC-031)', () => {
     fixture.detectChanges();
   });
 
-  it('renders no red asterisks and shows (opcional) only on optional fields', () => {
+  it('renders red asterisks on required fields only and never renders (opcional)', () => {
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelectorAll('.required-mark').length).toBe(0);
-    const labels = Array.from(el.querySelectorAll('label'));
-    expect(labels.length).toBeGreaterThan(0);
-    expect(labels.some((lbl) => (lbl.textContent ?? '').includes('*'))).toBe(false);
+    expect(el.querySelectorAll('.optional-tag').length).toBe(0);
+    expect(el.textContent).not.toContain('(opcional)');
 
-    const optionalTags = Array.from(el.querySelectorAll('.optional-tag')).map((node) =>
-      node.textContent?.trim(),
+    const hasAsterisk = (forId: string) =>
+      !!el.querySelector(`label[for="${forId}"] .required-mark`);
+
+    expect(hasAsterisk('firstName')).toBe(true);
+    expect(hasAsterisk('firstLastname')).toBe(true);
+    expect(hasAsterisk('sex')).toBe(true);
+    expect(hasAsterisk('docType')).toBe(true);
+    expect(hasAsterisk('docNumber')).toBe(true);
+    expect(hasAsterisk('email-address-0')).toBe(true);
+    expect(hasAsterisk('phone-area-0')).toBe(true);
+    expect(hasAsterisk('phone-op-0')).toBe(true);
+    expect(hasAsterisk('phone-num-0')).toBe(true);
+    expect(hasAsterisk('club-0')).toBe(true);
+    expect(hasAsterisk('rankingKey-0')).toBe(true);
+    expect(hasAsterisk('categoryKey-0')).toBe(true);
+
+    expect(hasAsterisk('secondName')).toBe(false);
+    expect(hasAsterisk('secondLastname')).toBe(false);
+    expect(hasAsterisk('birthday')).toBe(false);
+    expect(hasAsterisk('countryKey')).toBe(false);
+    expect(hasAsterisk('stateKey')).toBe(false);
+    expect(hasAsterisk('cityKey')).toBe(false);
+    expect(hasAsterisk('photoOne')).toBe(false);
+    expect(hasAsterisk('photoTwo')).toBe(false);
+  });
+
+  it('allows submitting and preloading a player without geographic location', () => {
+    const comp = fixture.componentInstance;
+    comp.form.patchValue({
+      firstName: 'Luis',
+      firstLastname: 'Gomez',
+      sex: 'M',
+      identityDocuments: { type: 'V', docNumber: '20111222' },
+    });
+    comp.emails.at(0).patchValue({ address: 'luis@tamanaco.org' });
+    comp.phones.at(0).patchValue({ areaCode: '+58', operatorCode: '414', phoneNumber: '1234567' });
+    comp.clubs.at(0).setValue(1);
+    comp.categories.at(0).patchValue({ rankingKey: 1, tennisCategory_catKey: 10 });
+
+    expect(comp.form.valid).toBe(true);
+    const emitSpy = vi.fn();
+    comp.formSubmit.subscribe(emitSpy);
+    comp.onSubmit();
+
+    expect(emitSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        firstName: 'Luis',
+        place_placeKey: null,
+      }),
     );
-    expect(optionalTags.length).toBe(5);
-    expect(optionalTags.every((txt) => txt === '(opcional)')).toBe(true);
+
+    const playerWithoutPlace: Player = {
+      profileKey: 12,
+      firstName: 'Sofia',
+      firstLastname: 'Rojas',
+      sex: 'F',
+      place_placeKey: null,
+      place: null,
+      identityDocument: { type: 'V', docNumber: '29999888' },
+      emails: [{ address: 'sofia@tamanaco.org' }],
+      phones: [
+        {
+          phoneKey: 2,
+          Player_profileKey: 12,
+          areaCode: '+58',
+          operatorCode: '412',
+          phoneNumber: '9876543',
+        },
+      ],
+      playerClubs: [{ playerClubKey: 2, Player_profileKey: 12, Club_clubKey: 1 }],
+      playerTennisCategories: [
+        {
+          plaTenCatKey: 5,
+          rankingPosition: 2,
+          lastUpdate: '2026-01-01',
+          player_profileKey: 12,
+          tennisCategory_catKey: 10,
+          tennisCategory: {
+            catKey: 10,
+            categoryName: '1ra',
+            ranking_rankingKey: 1,
+            description: '',
+            type: 'OPEN',
+          },
+        },
+      ],
+    };
+
+    fixture.componentRef.setInput('initialPlayer', playerWithoutPlace);
+    fixture.detectChanges();
+
+    expect(comp.form.controls.countryKey.value).toBeNull();
+    expect(comp.form.controls.stateKey.value).toBeNull();
+    expect(comp.form.controls.place_placeKey.value).toBeNull();
   });
 
   it('shows inline catalog creation buttons only for ADMIN permissions', () => {

@@ -39,9 +39,10 @@ sequenceDiagram
 ```
 
 ## 2. Diseño de Base de Datos (`sql/`)
-- **Sin cambios.** Se mantienen **39 tablas, 56 FKs y 26 permisos RBAC** (`sql/insert-rbac.sql` intacto).
-- La tabla `PlayerTennisCategory` ya posee PK simple `PlaTenCatKey` y `UNIQUE (Player_profileKey, TennisCategory_catKey)`, por lo que soporta múltiples categorías por jugador sin modificaciones DDL.
-- **Impacto en entidades TypeORM**: ninguno.
+- **Cambio aditivo (ajuste Gate 3, 2026-12-26)**: `Player.Place_placeKey` pasa de `INT NOT NULL` a **`INT` (nullable)** en `sql/create.sql`, manteniendo intacta la FK `Player_Place_FK` en `sql/alter.sql`. Se agregan el parche idempotente no destructivo `sql/apply-player-optional-place-update.sql` y el runner `.agents/scripts/apply-player-optional-place-db.js` (aplicado en Neon dev).
+- Se mantienen **39 tablas, 56 FKs y 26 permisos RBAC** (`sql/insert-rbac.sql` intacto).
+- La tabla `PlayerTennisCategory` ya posee PK simple `PlaTenCatKey` y `UNIQUE (Player_profileKey, TennisCategory_catKey)`, por lo que soporta múltiples categorías por jugador sin modificaciones adicionales.
+- **Impacto en entidades TypeORM**: `Player.place_placeKey` y la relación `@ManyToOne` `Player.place` pasan a ser `nullable: true` (`number | null` / `Place | null`).
 
 ## 3. Contratos de API Backend (`api-tamanaco/`)
 
@@ -126,17 +127,17 @@ Quitar `import type` en los 3 controladores para que NestJS conserve los metadat
   - **Fotografía secundaria**: tarjeta dedicada cuando `p.photoTwo` exista.
 - **4 estados**: `<app-skeleton variant="detail" />`, `<app-error-state (retry)="loadPlayer()" />`, estados vacíos discretos por subsección y toasts si aplica.
 
-### 4.4 Moléculas `form-field`, `select-field` e `image-upload-field`
+### 4.4 Moléculas `form-field`, `select-field` e `image-upload-field` *(ajuste Gate 3)*
 - En `src/app/shared/ui/molecules/{form-field,select-field}/`:
-  - **Eliminar** `<span class="required-mark">*</span>` y su estilo rojo.
-  - Añadir `readonly optional = input<boolean>(false);` (mantener `required` retrocompatible sin pintar `*`).
-  - Cuando `optional()` sea `true`, mostrar `<span class="optional-tag">(opcional)</span>` discreto (`color: var(--text-muted); font-weight: 500; font-size: 0.78rem;`).
+  - Se **restaura** `<span class="required-mark">*</span>` (`color: var(--danger, #dc2626)`) cuando `required()` es `true` y se retira el input `optional` / `.optional-tag` para evitar saltos en la UI.
+  - En `select-field.html`, `<option value="" [disabled]="required()">` permite limpiar selectores opcionales (como ubicación geográfica).
 - En `src/app/shared/ui/molecules/image-upload-field/`:
-  - Añadir `readonly optional = input<boolean>(false);` para mostrar `(opcional)` en las etiquetas de fotografía.
-- En `player-create-form.html`:
-  - `[optional]="true"` **únicamente** en: Segundo Nombre, Segundo Apellido, Fecha de Nacimiento, Foto Principal y Foto Secundaria.
+  - Se retira `optional` / `.optional-tag`, preservando `[initialPreview]` para edición.
+- En `player-create-form.html` / `player-create-form.ts`:
+  - `[required]="true"` en obligatorios (`firstName`, `firstLastname`, `sex`, `docType`, `docNumber`, `email-address-*`, `phone-*`, `club-*`, `rankingKey-*`, `categoryKey-*`).
+  - Sin `required` ni `Validators.required` en opcionales: `secondName`, `secondLastname`, `birthday`, **`countryKey`, `stateKey`, `cityKey` (`place_placeKey: null`)**, `photoOne`, `photoTwo`.
   - Conectar `[initialPreview]="form.controls.photoOne.value"` y `[initialPreview]="form.controls.photoTwo.value"` para previsualizar fotos existentes al editar.
-  - Mantener `Validators.required` y mensajes de error accesibles en todos los campos obligatorios.
+  - `CreatePlayerDto.place_placeKey` acepta omitido/`null`/`""` (transformado a `null`) y rechaza `<= 0` o no numéricos con `400`. `PlayersService.update()` permite actualizar `place_placeKey` a `null`.
 
 ### 4.5 Multi-Categoría en `player-create-form` (`FormArray`)
 - Reemplazar `rankingKey` y `tennisCategory_catKey` por:

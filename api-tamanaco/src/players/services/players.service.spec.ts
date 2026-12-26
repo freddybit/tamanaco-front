@@ -3,7 +3,10 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { DataSource, QueryFailedError } from 'typeorm';
+import { CreatePlayerDto } from '../dto/create-player.dto';
 import { PlayersService } from './players.service';
 import { PlayerRepository } from '../repositories/player.repository';
 import { IdentityDocumentService } from '../../shared/services/identity-document.service';
@@ -294,5 +297,58 @@ describe('PlayersService (SPEC-001 to SPEC-006)', () => {
       deleted: true,
       profileKey: 42,
     });
+  });
+
+  it('SPEC-031: creates Player without place_placeKey (persisting null)', async () => {
+    const result = await service.create({
+      firstName: 'Sofía',
+      firstLastname: 'Rojas',
+      sex: 'F',
+    });
+
+    expect(result.profileKey).toBe(42);
+    const savedArg = queryRunner.manager.save.mock.calls.find(
+      ([entity]) => entity === Player,
+    )?.[1];
+    expect(savedArg?.place_placeKey).toBeNull();
+    expect(queryRunner.commitTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('SPEC-031: allows updating place_placeKey to null without throwing BadRequest', async () => {
+    const existing = { profileKey: 42, firstName: 'Carlos', place_placeKey: 2 } as Player;
+    const updated = { profileKey: 42, firstName: 'Carlos', place_placeKey: null } as Player;
+    playerRepository.findById
+      .mockResolvedValueOnce(existing)
+      .mockResolvedValueOnce(updated);
+
+    const res = await service.update(42, { place_placeKey: null });
+
+    expect(queryRunner.manager.update).toHaveBeenCalledWith(
+      Player,
+      { profileKey: 42 },
+      { place_placeKey: null },
+    );
+    expect(res).toEqual(updated);
+  });
+
+  it('SPEC-031: CreatePlayerDto accepts omitted, null, and empty string place_placeKey and rejects 0 or non-numeric', async () => {
+    const base = { firstName: 'Carlos', firstLastname: 'Mendoza', sex: 'M' };
+
+    const dtoOmitted = plainToInstance(CreatePlayerDto, { ...base });
+    expect(await validate(dtoOmitted)).toHaveLength(0);
+
+    const dtoNull = plainToInstance(CreatePlayerDto, { ...base, place_placeKey: null });
+    expect(await validate(dtoNull)).toHaveLength(0);
+    expect(dtoNull.place_placeKey).toBeNull();
+
+    const dtoEmpty = plainToInstance(CreatePlayerDto, { ...base, place_placeKey: '' });
+    expect(await validate(dtoEmpty)).toHaveLength(0);
+    expect(dtoEmpty.place_placeKey).toBeNull();
+
+    const dtoZero = plainToInstance(CreatePlayerDto, { ...base, place_placeKey: 0 });
+    expect((await validate(dtoZero)).some((e) => e.property === 'place_placeKey')).toBe(true);
+
+    const dtoAbc = plainToInstance(CreatePlayerDto, { ...base, place_placeKey: 'abc' });
+    expect((await validate(dtoAbc)).some((e) => e.property === 'place_placeKey')).toBe(true);
   });
 });

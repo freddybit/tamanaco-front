@@ -39,10 +39,10 @@ El módulo de Jugadores (`front-tamanaco/src/app/features/players/`) requiere ce
      - Estadísticas deportivas (partidos jugados/ganados/perdidos, sets, games).
      - Fotografía secundaria presentada limpiamente cuando exista.
    - 4 estados completos: **Loading** (skeleton de ficha), **Error** (accionable con *Reintentar* y volver), **Empty** (subsecciones sin datos), navegación clara y soporte de toasts.
-3. **Formulario sin `*` rojo y con etiqueta `(opcional)` (`form-field`, `select-field`, `player-create-form`)**:
-   - Eliminar el asterisco rojo (`*`) de `form-field` y `select-field` (y de etiquetas del formulario de jugador / `image-upload-field`).
-   - Mostrar la etiqueta discreta **`(opcional)`** únicamente en los campos NO obligatorios: Segundo Nombre, Segundo Apellido, Fecha de Nacimiento, Fotografía Principal y Fotografía Secundaria.
-   - Mantener intactas las validaciones `Validators.required` y mensajes de error claros/accesibles en campos obligatorios.
+3. **Formulario con `*` rojo en obligatorios (ajustado en revisión Gate 3) (`form-field`, `select-field`, `image-upload-field`, `player-create-form`)**:
+   - Restaurar el asterisco rojo (`*`) en campos obligatorios de `form-field` y `select-field` (retirando la etiqueta `(opcional)` en todo el formulario e `image-upload-field` para preservar la alineación de la UI).
+   - Hacer **opcional la Ubicación Geográfica** (`countryKey`, `stateKey`, `cityKey` / `Player.Place_placeKey` nullable en `sql/create.sql`, parche aditivo `sql/apply-player-optional-place-update.sql`, entidad/DTO/servicio backend y formulario frontend).
+   - Mantener intactas las validaciones `Validators.required` y mensajes de error claros/accesibles en los demás campos obligatorios.
 4. **Múltiples categorías de tenis por jugador (`FormArray`)**:
    - Reemplazar los controles únicos `rankingKey` y `tennisCategory_catKey` por un `FormArray` dinámico de pares **Ranking → Categoría** con cascada independiente por fila.
    - Botón **`+ Agregar categoría`** para añadir filas, botón eliminar disponible cuando haya más de una fila.
@@ -67,7 +67,9 @@ El módulo de Jugadores (`front-tamanaco/src/app/features/players/`) requiere ce
    - Verificar que `PlayersService.update` sincronice correctamente múltiples `tennisCategoriesKeys` sin pérdidas inesperadas y añadir/actualizar pruebas Jest y Vitest.
 
 ### Excluido (Out of Scope)
-- Cambios DDL, tablas, FKs o semillas en `sql/` (se mantienen **39 tablas, 56 FKs y 26 permisos RBAC**).
+- **Actualización solicitada en Gate 3 (2026-12-26)**:
+  1. Se restauraron los asteriscos rojos (`*`) en los campos obligatorios (retirando `(opcional)`) para evitar saltos en la UI de formularios.
+  2. Se hizo **opcional** la **Ubicación Geográfica** del jugador (`Player.Place_placeKey` nullable en `sql/create.sql` + parche aditivo no destructivo `sql/apply-player-optional-place-update.sql` aplicado en Neon dev; `api-tamanaco/` y `front-tamanaco/` actualizados). Se mantienen **39 tablas, 56 FKs y 26 permisos RBAC**.
 - Cambios de permisos para `STAFF` o `PLAYER` (`sql/insert-rbac.sql` intacto).
 - Pantallas CRUD completas independientes (editar/eliminar) para Clubes, Rankings y Categorías.
 - Cambios de diseño global, `<app-icon>` base, login o `auth-header` (resueltos previamente en **`SPEC-030`**).
@@ -91,7 +93,7 @@ El módulo de Jugadores (`front-tamanaco/src/app/features/players/`) requiere ce
 1. **RN-1 (3 KPIs por sexo)**: `manage-players` muestra únicamente: **Total de jugadores registrados**, **Hombres (Masculino)** y **Mujeres (Femenino)**. Se retira `"Clubes afiliados activos"`. El conteo por sexo normaliza mayúsculas/espacios (`'M'`, `'F'`).
 2. **RN-2 (Marca y enlaces en `details-player`)**: La ficha usa **`Tamanaco Asociación Deportiva`** (sin `"Club Tamanaco"`), muestra enlace `Editar jugador` solo con `players:update` y `Ver relación de cuenta` solo con `payments:read`. Conserva `RenderMode.Client`.
 3. **RN-3 (Todas las categorías en ficha)**: `details-player` lista todas las relaciones `playerTennisCategories` del jugador con nombre de ranking, categoría y posición (`#`).
-4. **RN-4 (Etiquetas sin `*` rojo)**: `form-field` y `select-field` no renderizan `*` rojo en campos obligatorios. Únicamente los campos no obligatorios muestran el indicador discreto `(opcional)`.
+4. **RN-4 (Etiquetas con `*` rojo y ubicación opcional — ajuste Gate 3)**: `form-field` y `select-field` renderizan `*` rojo únicamente cuando `required()` es `true` (sin etiqueta `(opcional)`). Los campos de **Ubicación Geográfica** (`País`, `Estado`, `Ciudad / Municipio` / `Player.Place_placeKey`) son opcionales en BD, backend y frontend.
 5. **RN-5 (Multi-categoría y anti-duplicados)**: El formulario permite 1 o más pares Ranking → Categoría (`FormArray`). No permite enviar la misma categoría dos veces; el botón eliminar solo aparece cuando hay más de 1 fila. Al editar un jugador se precargan todas sus categorías con sus rankings correspondientes.
 6. **RN-6 (Modales inline solo `ADMIN`)**: Los botones `+ Nuevo` junto a Club (`accounts:manage`), Ranking (`categories:create`) y Categoría (`categories:create`) se ocultan estrictamente si el usuario no posee el permiso. Al crear un registro, el formulario principal preserva intactos todos los campos ya diligenciados y auto-selecciona la nueva opción en el control/fila origen.
 7. **RN-7 (Preselección de ranking en modal de Categoría)**: Si el usuario abre el modal de nueva Categoría desde una fila que ya tiene un Ranking seleccionado, ese Ranking aparece preseleccionado en el modal.
@@ -111,10 +113,10 @@ El módulo de Jugadores (`front-tamanaco/src/app/features/players/`) requiere ce
 - **When** la página carga, recibe error o renderiza un jugador con múltiples categorías, contactos, clubes y foto secundaria
 - **Then** muestra skeleton al cargar, error accionable con *Reintentar* si falla, estados vacíos discretos en subsecciones sin datos, y al cargar presenta el hero con **`Tamanaco Asociación Deportiva`** (sin `"Club Tamanaco"`), acciones rápidas respetando RBAC (`Editar jugador`, `Ver relación de cuenta`, `Volver`), todas las categorías con ranking/posición, resumen financiero, estadísticas deportivas y foto secundaria.
 
-### Escenario 3: Formulario sin `*` rojo y con `(opcional)` solo en campos opcionales
+### Escenario 3: Formulario con `*` rojo en obligatorios y Ubicación Geográfica opcional
 - **Given** un usuario abre crear o editar jugador
-- **When** inspecciona los campos de `form-field`, `select-field` y `image-upload-field`
-- **Then** ningún campo obligatorio muestra un asterisco rojo (`*`), únicamente los campos opcionales (Segundo Nombre, Segundo Apellido, Fecha de Nacimiento, Fotografías) muestran la etiqueta discreta `(opcional)`, y enviar el formulario con obligatorios vacíos sigue marcando errores de validación.
+- **When** inspecciona los campos de `form-field`, `select-field` y `image-upload-field` y envía el formulario sin País/Estado/Ciudad
+- **Then** los campos obligatorios muestran `*` rojo, no aparece la etiqueta `(opcional)`, los campos de Ubicación Geográfica no tienen `*` y el formulario permite guardar/editar enviando `place_placeKey: null`.
 
 ### Escenario 4: Múltiples categorías en Crear y Editar jugador con anti-duplicados
 - **Given** un usuario en el formulario de jugador

@@ -40,7 +40,7 @@ CREATE TABLE Player (
      sex            VARCHAR(10) NOT NULL,
      photoOne       TEXT,
      photoTwo       TEXT,
-     Place_placeKey INT NOT NULL,
+     Place_placeKey INT,
      CONSTRAINT Player_PK PRIMARY KEY (profileKey)
 );
 

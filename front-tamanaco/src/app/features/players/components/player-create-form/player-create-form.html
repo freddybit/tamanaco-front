@@ -8,26 +8,26 @@
           id="firstName"
           label="Primer Nombre"
           [control]="getControl('firstName')"
+          [required]="true"
           placeholder="Ej. Carlos"
         />
         <form-field
           id="secondName"
           label="Segundo Nombre"
           [control]="getControl('secondName')"
-          [optional]="true"
           placeholder="Ej. Eduardo"
         />
         <form-field
           id="firstLastname"
           label="Primer Apellido"
           [control]="getControl('firstLastname')"
+          [required]="true"
           placeholder="Ej. Mendoza"
         />
         <form-field
           id="secondLastname"
           label="Segundo Apellido"
           [control]="getControl('secondLastname')"
-          [optional]="true"
           placeholder="Ej. Silva"
         />
         <form-field
@@ -35,13 +35,13 @@
           label="Fecha de Nacimiento"
           type="date"
           [control]="getControl('birthday')"
-          [optional]="true"
         />
         <select-field
           id="sex"
           label="Sexo"
           [control]="getControl('sex')"
           [options]="sexOptions"
+          [required]="true"
         />
       </div>
     </fieldset>
@@ -54,11 +54,13 @@
           label="Tipo"
           [control]="getControl('identityDocuments.type')"
           [options]="docTypeOptions"
+          [required]="true"
         />
         <form-field
           id="docNumber"
           label="Número de Identidad"
           [control]="getControl('identityDocuments.docNumber')"
+          [required]="true"
           placeholder="Ej. 20123456"
         />
       </div>
@@ -97,7 +99,6 @@
         <image-upload-field
           id="photoOne"
           label="Foto Principal (Perfil)"
-          [optional]="true"
           [initialPreview]="form.controls.photoOne.value"
           (fileSelected)="onPhotoSelected('photoOne', $event)"
           (fileRemoved)="onPhotoRemoved('photoOne')"
@@ -105,7 +106,6 @@
         <image-upload-field
           id="photoTwo"
           label="Foto Secundaria (Carnet)"
-          [optional]="true"
           [initialPreview]="form.controls.photoTwo.value"
           (fileSelected)="onPhotoSelected('photoTwo', $event)"
           (fileRemoved)="onPhotoRemoved('photoTwo')"
@@ -133,6 +133,7 @@
               label="Correo electrónico"
               type="email"
               [control]="getEmailControl($index, 'address')"
+              [required]="true"
               placeholder="carlos.mendoza@gmail.com"
             />
           </div>
@@ -168,18 +169,21 @@
               [id]="'phone-area-' + $index"
               label="País"
               [control]="getPhoneControl($index, 'areaCode')"
+              [required]="true"
               placeholder="+58"
             />
             <form-field
               [id]="'phone-op-' + $index"
               label="Prefijo"
               [control]="getPhoneControl($index, 'operatorCode')"
+              [required]="true"
               placeholder="414"
             />
             <form-field
               [id]="'phone-num-' + $index"
               label="Número"
               [control]="getPhoneControl($index, 'phoneNumber')"
+              [required]="true"
               placeholder="1234567"
             />
           </div>
@@ -215,6 +219,7 @@
               label="Club"
               [control]="getClubControl($index)"
               [options]="clubOptions()"
+              [required]="true"
               placeholder="Selecciona un club afiliado..."
             />
             @if (canCreateClub()) {
@@ -262,6 +267,7 @@
                 label="Ranking"
                 [control]="getCategoryRankingControl($index)"
                 [options]="rankingOptions()"
+                [required]="true"
                 placeholder="Selecciona ranking..."
               />
               @if (canCreateCatalogCategory()) {
@@ -283,6 +289,7 @@
                 label="Categoría Asignada"
                 [control]="getCategoryValueControl($index)"
                 [options]="getCategoryOptionsForRow($index)"
+                [required]="true"
                 placeholder="Selecciona categoría..."
               />
               @if (canCreateCatalogCategory()) {

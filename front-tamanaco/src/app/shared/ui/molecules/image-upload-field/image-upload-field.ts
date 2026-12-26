@@ -9,7 +9,6 @@ import { Component, input, output, signal } from '@angular/core';
 export class ImageUploadField {
   readonly id = input.required<string>();
   readonly label = input.required<string>();
-  readonly optional = input<boolean>(false);
   readonly initialPreview = input<string | null>(null);
 
   readonly fileSelected = output<File>();

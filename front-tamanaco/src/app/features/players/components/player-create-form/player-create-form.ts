@@ -151,11 +151,9 @@ export class PlayerCreateForm implements OnInit {
       }),
     ]),
 
-    countryKey: new FormControl<number | null>(1),
+    countryKey: new FormControl<number | null>(null),
     stateKey: new FormControl<number | null>(null),
-    place_placeKey: new FormControl<number | null>(null, {
-      validators: [Validators.required],
-    }),
+    place_placeKey: new FormControl<number | null>(null),
 
     photoOne: new FormControl<string | null>(null),
     photoTwo: new FormControl<string | null>(null),
@@ -264,18 +262,24 @@ export class PlayerCreateForm implements OnInit {
     const statePlace = cityPlace?.place;
     const countryPlace = statePlace?.place;
 
-    const countryId = countryPlace?.placeKey ?? statePlace?.place_placeKey ?? 1;
-    const stateId = statePlace?.placeKey ?? cityPlace?.place_placeKey ?? null;
-    const cityId = player.place_placeKey ?? null;
+    const hasPlace = player.place_placeKey != null;
+    const countryId = hasPlace ? (countryPlace?.placeKey ?? statePlace?.place_placeKey ?? null) : null;
+    const stateId = hasPlace ? (statePlace?.placeKey ?? cityPlace?.place_placeKey ?? null) : null;
+    const cityId = hasPlace ? player.place_placeKey! : null;
 
-    if (countryId) {
-      this.loadStates(Number(countryId));
-    }
-    if (stateId) {
-      this.placesService.getOptionsByParent(Number(stateId)).subscribe({
-        next: (cities) => this.cityOptions.set(cities),
-        error: (err) => console.error('Error cargando ciudades:', err),
-      });
+    if (!hasPlace) {
+      this.stateOptions.set([]);
+      this.cityOptions.set([]);
+    } else {
+      if (countryId) {
+        this.loadStates(Number(countryId));
+      }
+      if (stateId) {
+        this.placesService.getOptionsByParent(Number(stateId)).subscribe({
+          next: (cities) => this.cityOptions.set(cities),
+          error: (err) => console.error('Error cargando ciudades:', err),
+        });
+      }
     }
 
     this.rebuildCategoriesFromPlayer(player);
@@ -704,7 +708,7 @@ export class PlayerCreateForm implements OnInit {
       secondLastname: formValue.secondLastname,
       birthday: formValue.birthday ? (formValue.birthday as unknown as Date) : null,
       sex: formValue.sex,
-      place_placeKey: Number(formValue.place_placeKey),
+      place_placeKey: this.toNumberOrNull(formValue.place_placeKey),
       photoOne: formValue.photoOne,
       photoTwo: formValue.photoTwo,
       identityDocuments: formValue.identityDocuments,

@@ -1,10 +1,5 @@
 <div class="upload-container">
-  <label class="field-label" [for]="id()">
-    <span>{{ label() }}</span>
-    @if (optional()) {
-      <span class="optional-tag">(opcional)</span>
-    }
-  </label>
+  <label class="field-label" [for]="id()">{{ label() }}</label>
 
   <div
     class="dropzone"

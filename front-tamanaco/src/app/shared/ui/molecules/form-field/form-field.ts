@@ -14,6 +14,5 @@ export class FormField {
   readonly type = input<string>('text');
   readonly placeholder = input<string>('');
   readonly required = input<boolean>(false);
-  readonly optional = input<boolean>(false);
   readonly errorMessage = input<string>('');
 }

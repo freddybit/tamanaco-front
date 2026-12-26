@@ -23,10 +23,8 @@ label {
   color: var(--text-secondary);
 }
 
-.optional-tag {
-  font-size: 0.74rem;
-  font-weight: 500;
-  color: var(--text-muted);
+.required-mark {
+  color: var(--danger, #dc2626);
 }
 
 input {

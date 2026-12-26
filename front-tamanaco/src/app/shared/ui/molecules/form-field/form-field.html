@@ -1,8 +1,8 @@
 <div class="field-group">
   <label [for]="id()">
     <span>{{ label() }}</span>
-    @if (optional()) {
-      <span class="optional-tag">(opcional)</span>
+    @if (required()) {
+      <span class="required-mark">*</span>
     }
   </label>
   <input
