@@ -21,6 +21,38 @@
 
 ---
 
+## 2026-12-26 — [DESIGN-028] Cierre Gate 1 y Diseño Técnico del Gestor de Cuentas y Staff (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2; rama objetivo `feature/SPEC-028-accounts-and-staff-manager`)
+- **Spec / Diseño**: `docs/specs/SPEC-028-accounts-and-staff-manager/{spec,design}.md` (extiende `docs/adr/0001-rbac-jwt-architecture.md`; sin nuevo ADR)
+- **Cambios realizados**:
+  - **Gate 1 (`SPEC-028/spec.md`)**: marcado como aprobado por el usuario (2026-12-26).
+  - **Diseño (`SPEC-028/design.md`)**: arquitectura RBAC en doble barrera (UI + API con re-hidratación inmediata vía `JwtAuthGuard`), diagrama Mermaid de secuencia, confirmación de **0 cambios DDL** (39 tablas, 56 FKs, 26 permisos), contratos de los **8 endpoints** en `@Controller('accounts')` (incl. `GET /accounts/unlinked-players`, `PATCH /accounts/profiles/:profileKey/email`, `PATCH /accounts/profiles/:profileKey/password`, `DELETE /accounts/profiles/:profileKey` y endurecimiento contra rol `PLAYER` sin `playerKey`), DTOs `class-validator`, método `refreshSession()` en `AuthService` frontend, feature modular `front-tamanaco/src/app/features/accounts/` (`ManageAccounts` + `AccountActionModal` con 6 modos, presupuesto CSS `< 4 kB` / `< 8 kB`, branding `Liga de Tenis Tamanaco`) y matriz de pruebas mapeada a los 8 escenarios *Given/When/Then*.
+  - **Notion**: ficha `SPEC-028` (`44239948fd4481c38142c374619175d1`) actualizada a `Pendiente Gate 2`.
+- **Decisiones tomadas**: no crear nuevo ADR (extiende `ADR-0001`) y no modificar `sql/`, `api-tamanaco/` ni `front-tamanaco/` hasta recibir aprobación humana explícita de **Gate 2**.
+- **Verificación y SQA**: contratos contrastados contra `auth.module.ts`, `jwt-auth.guard.ts`, `permissions.guard.ts`, `accounts.controller.ts`, `accounts.service.ts`, `auth.repository.ts`, `accounts.service.spec.ts`, `payments-anti-idor.integration.spec.ts`, `auth.service.ts` (front), `auth.interceptor.ts`, `backoffice-sidebar.html`, `app.routes.ts`, `app.routes.server.ts`, `angular.json` y `manage-finances`.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** para crear rama `feature/SPEC-028-accounts-and-staff-manager` e iniciar Equipo 3 (Implementación + Verificadores paralelos) ↔ Equipo 4 (SQA).
+
+---
+
+## 2026-12-26 — [SPEC-028] Análisis de Requisitos: Gestor de Cuentas de Administradores, Staff y Activación de Jugadores (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de spec antes de Gate 1; rama objetivo `feature/SPEC-028-accounts-and-staff-manager`)
+- **Spec / Diseño**: `docs/specs/SPEC-028-accounts-and-staff-manager/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creada ficha `SPEC-028` (`https://app.notion.com/p/44239948fd4481c38142c374619175d1?pvs=204`) en *Requisitos y Prototipos por Módulo* (`Módulo: Cuentas`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`) y vinculada en *Prototipo Cuentas* (`TMN-1`, sección 6).
+  - **Git (`docs/specs/`)**: redactado contrato espejo `spec.md` con reglas `RN-1..RN-9`, matriz RBAC y 8 escenarios *Given/When/Then*.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - **Activación de jugadores (`PLAYER`)**: sí incluir pestaña/acción aparte (**Jugadores sin acceso**) para activar cuentas de jugadores existentes sin `Profile` (`GET /accounts/unlinked-players` + `POST /accounts/profiles`).
+  - **Mantenimiento de cuentas (0 cambios DDL)**: incluir reseteo de contraseña (`PATCH /accounts/profiles/:profileKey/password`), edición de correo (`PATCH /accounts/profiles/:profileKey/email`) y eliminación física de cuenta (`DELETE /accounts/profiles/:profileKey`), preservando al `Player` si está vinculado y limpiando el `Email` huérfano (`Player_profileKey IS NULL`) en cuentas Admin/Staff sin jugador.
+  - **Protección anti-lockout**: bloquear (`400 Bad Request`) la remoción de `ADMIN` y la eliminación de cuenta solo cuando sea el último `ADMIN` activo (`adminCount <= 1`); si existen ≥ 2 `ADMIN` y el usuario se auto-edita/elimina, la UI muestra advertencia reforzada y refresca/cierra sesión o redirige fuera de `/backoffice/accounts`.
+  - **Nombre visible (`displayName`)**: mantener la derivación actual sin alterar la tabla `Profile` (0 cambios DDL).
+  - **Aislamiento RBAC y branding**: reutilizar exclusivamente `accounts:read` y `accounts:manage` (solo `ADMIN`, 26 permisos en `sql/insert-rbac.sql`), bloquear `PLAYER` en cuentas sin `playerKey`, ocultar sección en `BackofficeSidebar` para `STAFF`, proteger `/backoffice/accounts` con `permissionGuard`, y usar identidad **`Liga de Tenis Tamanaco`**.
+- **Verificación y SQA**: ficha creada en Notion, `TMN-1` actualizado y contrato `spec.md` sincronizado bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** antes de pasar a Equipo 2 (`team-2-design`). Sin cambios en `sql/`, `api-tamanaco/` ni `front-tamanaco/`.
+
+---
+
 ## 2026-12-26 — [SPEC-027] Implementación, Verificación Paralela y SQA en Verde (Reportes Exclusivamente en PDF — Liga de Tenis Tamanaco)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
 - **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (creada desde `dev` `41ad31b`; **PR #10**: https://github.com/freddybit/tamanaco-tennis-management/pull/10; commits trazables: `6807e32`, `5827405`, `e31a364`, `df13e37`, `a6d6225`, `5b87950`)
