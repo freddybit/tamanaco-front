@@ -1,0 +1,5 @@
+:host { display: block; width: 100%; min-width: 0; }
+.is-female {
+  background: #fdf2f8;
+  color: #be185d;
+}

@@ -1,0 +1,75 @@
+<article class="ui-page">
+  <app-finances-nav />
+
+  <header class="ui-page-header">
+    <div>
+      <h1>Finanzas y Cuentas Corrientes</h1>
+      <p class="ui-page-subtitle">Control centralizado de saldos, morosidad, productos y pagos de Tamanaco Asociación Deportiva (USD).</p>
+    </div>
+  </header>
+
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadData()" />
+  }
+
+  @if (isLoading()) {
+    <app-skeleton variant="kpi" [count]="5" />
+    <app-skeleton variant="table" [rows]="6" [columns]="6" />
+  } @else {
+    @if (summary(); as s) {
+      <section class="ui-kpi-grid" aria-label="Indicadores financieros">
+        <div class="ui-kpi-card">
+          <div class="ui-kpi-icon is-danger"><app-icon name="alert-triangle" [size]="18" /></div>
+          <div>
+            <span class="ui-kpi-label">Total por cobrar</span>
+            <strong class="ui-kpi-value">{{ s.totalReceivable | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+          </div>
+        </div>
+        <div class="ui-kpi-card">
+          <div class="ui-kpi-icon is-success"><app-icon name="dollar-sign" [size]="18" /></div>
+          <div>
+            <span class="ui-kpi-label">Total recaudado</span>
+            <strong class="ui-kpi-value">{{ s.totalCollected | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+          </div>
+        </div>
+        <div class="ui-kpi-card">
+          <div class="ui-kpi-icon is-info"><app-icon name="wallet" [size]="18" /></div>
+          <div>
+            <span class="ui-kpi-label">Saldo a favor</span>
+            <strong class="ui-kpi-value">{{ s.totalCreditBalance | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+          </div>
+        </div>
+        <div class="ui-kpi-card">
+          <div class="ui-kpi-icon is-danger"><app-icon name="x-circle" [size]="18" /></div>
+          <div>
+            <span class="ui-kpi-label">Jugadores morosos</span>
+            <strong class="ui-kpi-value">{{ s.delinquentPlayersCount }}</strong>
+          </div>
+        </div>
+        <div class="ui-kpi-card">
+          <div class="ui-kpi-icon is-success"><app-icon name="check-circle" [size]="18" /></div>
+          <div>
+            <span class="ui-kpi-label">Jugadores al día</span>
+            <strong class="ui-kpi-value">{{ s.upToDatePlayersCount }}</strong>
+          </div>
+        </div>
+      </section>
+    }
+
+    <section class="filter-bar" role="group" aria-label="Filtrar por estado de morosidad">
+      <button type="button" class="filter-chip" [class.active]="statusFilter() === 'ALL'" (click)="setStatusFilter('ALL')">
+        Todos ({{ accounts().length }})
+      </button>
+      <button type="button" class="filter-chip" [class.active]="statusFilter() === 'Moroso'" (click)="setStatusFilter('Moroso')">
+        Morosos ({{ summary()?.delinquentPlayersCount ?? 0 }})
+      </button>
+      <button type="button" class="filter-chip" [class.active]="statusFilter() === 'Al día'" (click)="setStatusFilter('Al día')">
+        Al día ({{ summary()?.upToDatePlayersCount ?? 0 }})
+      </button>
+    </section>
+
+    <section>
+      <app-finances-player-table [accounts]="filteredAccounts()" />
+    </section>
+  }
+</article>

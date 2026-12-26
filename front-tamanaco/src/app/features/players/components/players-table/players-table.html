@@ -1,0 +1,134 @@
+<article class="ui-table-card">
+  <section class="ui-toolbar table-toolbar">
+    <div class="ui-search-box">
+      <app-icon name="search" [size]="16" />
+      <input
+        type="text"
+        placeholder="Buscar por nombre o cédula..."
+        [value]="table.getState().globalFilter ?? ''"
+        (input)="onSearch($event)"
+        aria-label="Buscar jugadores"
+      />
+    </div>
+    <div class="results-count">
+      <strong>{{ table.getPrePaginationRowModel().rows.length }}</strong>
+      jugadores encontrados
+    </div>
+  </section>
+
+  <div class="ui-table-scroll">
+    <table class="ui-table">
+      <caption class="sr-only">Jugadores registrados en Tamanaco Asociación Deportiva</caption>
+      <thead>
+        @for (headerGroup of table.getHeaderGroups(); track headerGroup.id) {
+          <tr>
+            @for (header of headerGroup.headers; track header.id) {
+              <th
+                scope="col"
+                [class.sortable]="header.column.getCanSort()"
+                (click)="header.column.getToggleSortingHandler()?.($event)"
+              >
+                @if (!header.isPlaceholder) {
+                  <ng-container *flexRender="header.column.columnDef.header; props: header.getContext(); let headerCell">
+                    {{ headerCell }}
+                  </ng-container>
+                  {{ sortIndicator(header.column.getIsSorted()) }}
+                }
+              </th>
+            }
+          </tr>
+        }
+      </thead>
+      <tbody>
+        @for (row of table.getRowModel().rows; track row.id) {
+          <tr class="clickable-row" (click)="detailsPlayer(row.original.profileKey)">
+            @for (cell of row.getVisibleCells(); track cell.id) {
+              <td>
+                @if (cell.column.id === 'firstName') {
+                  <div class="player-cell">
+                    @if (row.original.photoOne) {
+                      <img [src]="row.original.photoOne" [alt]="fullName(row.original)" class="mini-photo" />
+                    } @else {
+                      <span class="mini-avatar">{{ initials(row.original) }}</span>
+                    }
+                    <strong>{{ fullName(row.original) }}</strong>
+                  </div>
+                } @else if (cell.column.id === 'categories') {
+                  <div class="chips-cell">
+                    @for (cat of row.original.categories ?? []; track cat) {
+                      <span class="ui-badge ui-badge-info">{{ cat }}</span>
+                    } @empty {
+                      <span class="ui-muted">Sin categoría</span>
+                    }
+                  </div>
+                } @else if (cell.column.id === 'clubName') {
+                  <div class="chips-cell">
+                    @for (club of row.original.clubName ?? []; track club) {
+                      <span class="ui-badge ui-badge-neutral">{{ club }}</span>
+                    } @empty {
+                      <span class="ui-muted">Sin club</span>
+                    }
+                  </div>
+                } @else if (cell.column.id === 'actions') {
+                  <div class="actions-cell">
+                    <button type="button" title="Ver detalles" aria-label="Ver detalles" class="ui-btn ui-btn-secondary ui-btn-icon" (click)="$event.stopPropagation(); detailsPlayer(cell.row.original.profileKey)">
+                      <app-icon name="eye" [size]="16" />
+                    </button>
+                    <button type="button" title="Editar" aria-label="Editar jugador" class="ui-btn ui-btn-ghost ui-btn-icon" (click)="$event.stopPropagation(); editPlayer(cell.row.original.profileKey)">
+                      <app-icon name="pencil" [size]="16" />
+                    </button>
+                    <button type="button" title="Eliminar" aria-label="Eliminar jugador" class="ui-btn ui-btn-danger-outline ui-btn-icon" (click)="$event.stopPropagation(); requestDeletePlayer(cell.row.original)">
+                      <app-icon name="trash-2" [size]="16" />
+                    </button>
+                  </div>
+                } @else {
+                  <ng-container *flexRender="cell.column.columnDef.cell; props: cell.getContext(); let renderCell">
+                    {{ renderCell }}
+                  </ng-container>
+                }
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5">
+              <app-empty-state
+                icon="users"
+                title="No se encontraron jugadores"
+                description="Ajusta el término de búsqueda o registra un nuevo jugador."
+                actionLabel="Limpiar búsqueda"
+                actionIcon="refresh-cw"
+                [compact]="true"
+                (action)="table.setGlobalFilter('')"
+              />
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <footer class="pagination-bar">
+    <div>
+      Página <strong>{{ table.getState().pagination.pageIndex + 1 }}</strong> de
+      <strong>{{ table.getPageCount() || 1 }}</strong>
+      ({{ table.getPrePaginationRowModel().rows.length }} registros)
+    </div>
+    <div class="pagination-controls">
+      <select
+        [value]="table.getState().pagination.pageSize"
+        (change)="table.setPageSize(+$any($event.target).value)"
+        class="ui-select"
+        aria-label="Filas por página"
+      >
+        <option [value]="5">5 filas</option>
+        <option [value]="10">10 filas</option>
+        <option [value]="20">20 filas</option>
+      </select>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!table.getCanPreviousPage()" (click)="table.setPageIndex(0)">«</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!table.getCanPreviousPage()" (click)="table.previousPage()">Anterior</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!table.getCanNextPage()" (click)="table.nextPage()">Siguiente</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!table.getCanNextPage()" (click)="table.setPageIndex(table.getPageCount() - 1)">»</button>
+    </div>
+  </footer>
+</article>

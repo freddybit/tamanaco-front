@@ -1,0 +1,31 @@
+<article class="page-container ui-page">
+  <a routerLink="/backoffice/players" class="back-link" (click)="$event.preventDefault(); handleCancel()">
+    <app-icon name="arrow-left" [size]="16" />
+    <span>Volver a jugadores</span>
+  </a>
+  <section class="page-header">
+    <h1>{{ isEditMode() ? 'Editar Jugador' : 'Registrar Nuevo Jugador' }}</h1>
+    <p>
+      {{
+        isEditMode()
+          ? 'Actualiza los datos personales, contacto, clubes o categoría del jugador.'
+          : 'Completa la información requerida para dar de alta al jugador en el sistema.'
+      }}
+    </p>
+  </section>
+
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" [showRetry]="false" />
+  }
+
+  @if (isLoading()) {
+    <app-skeleton variant="form" [rows]="6" />
+  } @else if (!isEditMode() || editingPlayer()) {
+    <player-create-form
+      [initialPlayer]="editingPlayer()"
+      [submitLabel]="isSaving() ? 'Guardando...' : (isEditMode() ? 'Guardar Cambios' : 'Guardar Jugador')"
+      (formSubmit)="handlePlayerSubmit($event)"
+      (formCancel)="handleCancel()"
+    />
+  }
+</article>

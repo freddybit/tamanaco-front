@@ -1,0 +1,76 @@
+:host { display: block; width: 100%; min-width: 0; }
+
+.page-header {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-sm);
+}
+
+.roles-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4);
+}
+.matrix-card { padding: var(--space-4); }
+.matrix-header { display: flex; justify-content: space-between; align-items: center; }
+.matrix-desc { margin: var(--space-2) 0 var(--space-3); font-size: 0.82rem; color: var(--text-secondary); }
+.perm-list { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.perm-chip { font-size: 0.72rem; background: var(--bg-muted); color: var(--text-secondary); padding: 2px var(--space-2); border-radius: var(--radius-sm); }
+
+.tabs-bar { display: flex; gap: var(--space-2); border-bottom: 1px solid var(--border-color); }
+.tab-btn {
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+.filter-group { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip.active { background: var(--primary-hover); color: #fff; border-color: var(--primary-hover); }
+
+.col-actions { text-align: right; }
+.user-cell { display: flex; flex-direction: column; gap: 2px; }
+.self-badge {
+  display: inline-block;
+  margin-left: var(--space-1);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--info-bg);
+  color: var(--info);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.roles-cell { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.role-badge { display: inline-block; padding: 2px var(--space-2); border-radius: var(--radius-pill); font-size: 0.72rem; font-weight: 700; }
+.role-admin { background: var(--danger-bg); color: var(--danger-hover); }
+.role-staff { background: var(--info-bg); color: var(--info); }
+.role-player { background: var(--success-bg); color: var(--success); }
+
+.email-tag {
+  display: inline-block;
+  margin: 2px var(--space-1) 2px 0;
+  padding: 2px var(--space-2);
+  background: var(--bg-muted);
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+}
+
+.actions-cell { text-align: right; white-space: nowrap; display: flex; justify-content: flex-end; gap: var(--space-2); }

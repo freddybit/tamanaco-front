@@ -1,0 +1,222 @@
+<article class="ui-page detail-page">
+  <header class="detail-topbar">
+    <a routerLink="/backoffice/players" class="ui-btn ui-btn-secondary ui-btn-sm">
+      <app-icon name="arrow-left" [size]="15" />
+      <span>Volver</span>
+    </a>
+    @if (player(); as p) {
+      <div class="topbar-actions">
+        @if (p.account && authService.hasPermission('payments:read')) {
+          <a [routerLink]="['/backoffice/finances/accounts', p.account.accountKey]" class="ui-btn ui-btn-secondary ui-btn-sm">
+            <app-icon name="wallet" [size]="15" />
+            <span>Ver relación de cuenta</span>
+          </a>
+        }
+        @if (authService.hasPermission('players:update')) {
+          <a [routerLink]="['/backoffice/players', p.profileKey, 'edit']" class="ui-btn ui-btn-primary ui-btn-sm">
+            <app-icon name="pencil" [size]="15" />
+            <span>Editar jugador</span>
+          </a>
+        }
+      </div>
+    }
+  </header>
+
+  @if (isLoading()) {
+    <app-skeleton variant="detail" />
+  } @else if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadPlayer()" />
+  } @else if (player(); as p) {
+    <section class="profile-hero">
+      <div class="hero-main">
+        @if (p.photoOne) {
+          <img [src]="p.photoOne" [alt]="'Foto de ' + fullName()" class="hero-avatar" />
+        } @else {
+          <div class="hero-avatar avatar-fallback" aria-label="Sin fotografía">{{ initials() }}</div>
+        }
+        <div class="hero-meta">
+          <p class="eyebrow">Tamanaco Asociación Deportiva · Ficha de Jugador</p>
+          <h1>{{ fullName() }}</h1>
+          <div class="hero-tags">
+            <span class="hero-tag">
+              <app-icon name="credit-card" [size]="14" />
+              @if (p.identityDocument; as doc) {
+                {{ doc.type }}-{{ doc.docNumber }}
+              } @else {
+                Sin documento
+              }
+            </span>
+            @if (locationLabel()) {
+              <span class="hero-tag">
+                <app-icon name="map-pin" [size]="14" />
+                {{ locationLabel() }}
+              </span>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (latestStatus(); as statusName) {
+        <span
+          class="ui-badge hero-status"
+          [class.ui-badge-success]="statusName === 'Al día'"
+          [class.ui-badge-danger]="statusName === 'Moroso'"
+        >
+          <app-icon [name]="statusName === 'Moroso' ? 'alert-triangle' : 'check-circle'" [size]="14" />
+          {{ statusName }}
+        </span>
+      }
+    </section>
+
+    <div class="detail-layout">
+      <div class="detail-col">
+        <section class="ui-card detail-section">
+          <header class="section-head">
+            <app-icon name="trophy" [size]="17" />
+            <h2>Categorías de tenis</h2>
+            <span class="ui-badge ui-badge-info">{{ p.playerTennisCategories?.length ?? 0 }}</span>
+          </header>
+          @if (p.playerTennisCategories && p.playerTennisCategories.length > 0) {
+            <ul class="cat-list">
+              @for (ptc of p.playerTennisCategories; track ptc.plaTenCatKey) {
+                <li class="cat-item">
+                  <div>
+                    <strong>{{ ptc.tennisCategory?.categoryName || ('Categoría #' + ptc.tennisCategory_catKey) }}</strong>
+                    <span class="ui-muted">{{ ptc.tennisCategory?.ranking?.name || 'Ranking general' }}</span>
+                  </div>
+                  <span class="ui-badge ui-badge-info">#{{ ptc.rankingPosition }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="empty-inline">Este jugador aún no tiene categorías asignadas.</p>
+          }
+        </section>
+
+        <section class="ui-card detail-section">
+          <header class="section-head">
+            <app-icon name="user" [size]="17" />
+            <h2>Datos personales</h2>
+          </header>
+          <dl class="info-grid">
+            <div><dt>Sexo</dt><dd>{{ sexLabel() }}</dd></div>
+            <div><dt>Fecha de nacimiento</dt><dd>{{ p.birthday ? (p.birthday | date: 'dd/MM/yyyy' : 'UTC') : 'No registrada' }}</dd></div>
+            <div><dt>Documento</dt><dd>{{ p.identityDocument ? (p.identityDocument.type + '-' + p.identityDocument.docNumber) : 'No registrado' }}</dd></div>
+            <div><dt>Ubicación</dt><dd>{{ locationLabel() || 'No registrada' }}</dd></div>
+          </dl>
+        </section>
+
+        <section class="ui-card detail-section">
+          <header class="section-head">
+            <app-icon name="mail" [size]="17" />
+            <h2>Canales de contacto</h2>
+          </header>
+          <div class="contact-cols">
+            <div>
+              <h3>Correos electrónicos</h3>
+              @if (p.emails && p.emails.length > 0) {
+                <ul class="plain-list">
+                  @for (em of p.emails; track em.emailKey ?? $index) {
+                    <li><app-icon name="mail" [size]="14" /> <span>{{ em.address }}</span></li>
+                  }
+                </ul>
+              } @else {
+                <p class="empty-inline">Sin correos registrados.</p>
+              }
+            </div>
+            <div>
+              <h3>Teléfonos</h3>
+              @if (p.phones && p.phones.length > 0) {
+                <ul class="plain-list">
+                  @for (ph of p.phones; track ph.phoneKey ?? $index) {
+                    <li><app-icon name="phone" [size]="14" /> <span>{{ ph.areaCode }} {{ ph.operatorCode }}-{{ ph.phoneNumber }}</span></li>
+                  }
+                </ul>
+              } @else {
+                <p class="empty-inline">Sin teléfonos registrados.</p>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="ui-card detail-section">
+          <header class="section-head">
+            <app-icon name="building" [size]="17" />
+            <h2>Clubes afiliados</h2>
+          </header>
+          @if (p.playerClubs && p.playerClubs.length > 0) {
+            <div class="chips">
+              @for (pc of p.playerClubs; track pc.playerClubKey) {
+                <span class="ui-badge ui-badge-neutral club-chip">
+                  <app-icon name="building" [size]="13" />
+                  {{ pc.club?.clubName || ('Club #' + pc.Club_clubKey) }}
+                </span>
+              }
+            </div>
+          } @else {
+            <p class="empty-inline">Sin clubes afiliados asignados.</p>
+          }
+        </section>
+      </div>
+
+      <div class="detail-col">
+        <section class="ui-card detail-section">
+          <header class="section-head">
+            <app-icon name="wallet" [size]="17" />
+            <h2>Resumen financiero</h2>
+          </header>
+          @if (p.account; as acc) {
+            <div class="fin-highlight">
+              <span class="ui-kpi-label">Saldo actual ({{ acc.currency }})</span>
+              <strong class="fin-balance" [class.is-neg]="acc.balance < 0" [class.is-pos]="acc.balance > 0">
+                {{ acc.balance | currency: acc.currency : 'symbol' : '1.2-2' }}
+              </strong>
+            </div>
+            <dl class="info-grid compact">
+              <div><dt>Nro. de cuenta</dt><dd>#{{ acc.accountNumber }}</dd></div>
+              <div><dt>Estado</dt><dd>{{ acc.statusAccount }}</dd></div>
+              <div><dt>Límite de crédito</dt><dd>{{ acc.creditLimit | currency: acc.currency : 'symbol' : '1.2-2' }}</dd></div>
+            </dl>
+            @if (authService.hasPermission('payments:read')) {
+              <a [routerLink]="['/backoffice/finances/accounts', acc.accountKey]" class="ui-btn ui-btn-secondary ui-btn-sm full-link">
+                <span>Ver relación de cuenta</span>
+                <app-icon name="arrow-right" [size]="14" />
+              </a>
+            }
+          } @else {
+            <p class="empty-inline">Sin cuenta financiera asociada.</p>
+          }
+        </section>
+
+        <section class="ui-card detail-section">
+          <header class="section-head">
+            <app-icon name="layout-grid" [size]="17" />
+            <h2>Estadísticas deportivas</h2>
+          </header>
+          @if (p.stats; as st) {
+            <div class="stats-grid">
+              <div class="stat-tile"><strong>{{ st.matchesPlayed }}</strong><span>Jugados</span></div>
+              <div class="stat-tile is-win"><strong>{{ st.matchesWon }}</strong><span>Ganados</span></div>
+              <div class="stat-tile is-loss"><strong>{{ st.matchesLost }}</strong><span>Perdidos</span></div>
+              <div class="stat-tile"><strong>{{ winRate() }}%</strong><span>Efectividad</span></div>
+              <div class="stat-tile"><strong>{{ st.setsWon }}-{{ st.setsLost }}</strong><span>Sets</span></div>
+              <div class="stat-tile"><strong>{{ st.gamesWon }}-{{ st.gamesLost }}</strong><span>Games</span></div>
+            </div>
+          } @else {
+            <p class="empty-inline">Sin estadísticas registradas aún.</p>
+          }
+        </section>
+
+        @if (p.photoTwo) {
+          <section class="ui-card detail-section">
+            <header class="section-head">
+              <app-icon name="eye" [size]="17" />
+              <h2>Fotografía secundaria</h2>
+            </header>
+            <img [src]="p.photoTwo" [alt]="'Foto secundaria de ' + fullName()" class="secondary-photo" />
+          </section>
+        }
+      </div>
+    </div>
+  }
+</article>

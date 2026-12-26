@@ -1,0 +1,23 @@
+<nav class="finances-nav" aria-label="Secciones del módulo de finanzas">
+  <a
+    routerLink="/backoffice/finances"
+    routerLinkActive="active"
+    [routerLinkActiveOptions]="{ exact: true }"
+    class="nav-tab"
+  >
+    <app-icon name="credit-card" [size]="16" />
+    <span>Cuentas corrientes</span>
+  </a>
+  <a routerLink="/backoffice/finances/products" routerLinkActive="active" class="nav-tab">
+    <app-icon name="package" [size]="16" />
+    <span>Productos</span>
+  </a>
+  <a routerLink="/backoffice/finances/charges" routerLinkActive="active" class="nav-tab">
+    <app-icon name="file-text" [size]="16" />
+    <span>Historial de cargos</span>
+  </a>
+  <a routerLink="/backoffice/finances/payments" routerLinkActive="active" class="nav-tab">
+    <app-icon name="dollar-sign" [size]="16" />
+    <span>Historial de pagos</span>
+  </a>
+</nav>

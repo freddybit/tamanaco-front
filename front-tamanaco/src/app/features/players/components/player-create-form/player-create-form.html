@@ -1,0 +1,349 @@
+<form [formGroup]="form" (ngSubmit)="onSubmit()" class="form-layout">
+  <!-- COLUMNA IZQUIERDA: Datos Básicos e Identificación -->
+  <div class="form-column">
+    <fieldset class="form-section">
+      <legend>Información Personal</legend>
+      <div class="grid-subfields">
+        <form-field
+          id="firstName"
+          label="Primer Nombre"
+          [control]="getControl('firstName')"
+          [required]="true"
+          placeholder="Ej. Carlos"
+        />
+        <form-field
+          id="secondName"
+          label="Segundo Nombre"
+          [control]="getControl('secondName')"
+          placeholder="Ej. Eduardo"
+        />
+        <form-field
+          id="firstLastname"
+          label="Primer Apellido"
+          [control]="getControl('firstLastname')"
+          [required]="true"
+          placeholder="Ej. Mendoza"
+        />
+        <form-field
+          id="secondLastname"
+          label="Segundo Apellido"
+          [control]="getControl('secondLastname')"
+          placeholder="Ej. Silva"
+        />
+        <form-field
+          id="birthday"
+          label="Fecha de Nacimiento"
+          type="date"
+          [control]="getControl('birthday')"
+        />
+        <select-field
+          id="sex"
+          label="Sexo"
+          [control]="getControl('sex')"
+          [options]="sexOptions"
+          [required]="true"
+        />
+      </div>
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend>Documento de Identificación</legend>
+      <div class="grid-subfields">
+        <select-field
+          id="docType"
+          label="Tipo"
+          [control]="getControl('identityDocuments.type')"
+          [options]="docTypeOptions"
+          [required]="true"
+        />
+        <form-field
+          id="docNumber"
+          label="Número de Identidad"
+          [control]="getControl('identityDocuments.docNumber')"
+          [required]="true"
+          placeholder="Ej. 20123456"
+        />
+      </div>
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend>Ubicación Geográfica</legend>
+      <div class="grid-3">
+        <select-field
+          id="countryKey"
+          label="País"
+          [control]="getControl('countryKey')"
+          [options]="countryOptions()"
+          placeholder="Selecciona país..."
+        />
+        <select-field
+          id="stateKey"
+          label="Estado"
+          [control]="getControl('stateKey')"
+          [options]="stateOptions()"
+          placeholder="Selecciona estado..."
+        />
+        <select-field
+          id="cityKey"
+          label="Ciudad / Municipio"
+          [control]="getControl('place_placeKey')"
+          [options]="cityOptions()"
+          placeholder="Selecciona ciudad..."
+        />
+      </div>
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend>Fotografías del Jugador</legend>
+      <div class="grid-2">
+        <image-upload-field
+          id="photoOne"
+          label="Foto Principal (Perfil)"
+          [initialPreview]="form.controls.photoOne.value"
+          (fileSelected)="onPhotoSelected('photoOne', $event)"
+          (fileRemoved)="onPhotoRemoved('photoOne')"
+        />
+        <image-upload-field
+          id="photoTwo"
+          label="Foto Secundaria (Carnet)"
+          [initialPreview]="form.controls.photoTwo.value"
+          (fileSelected)="onPhotoSelected('photoTwo', $event)"
+          (fileRemoved)="onPhotoRemoved('photoTwo')"
+        />
+      </div>
+    </fieldset>
+  </div>
+
+  <!-- COLUMNA DERECHA: Contacto, Clubes y Categorías -->
+  <div class="form-column">
+    <fieldset class="form-section">
+      <div class="section-header">
+        <legend>Correos Electrónicos</legend>
+        <button type="button" class="btn-ghost" (click)="addEmail()">
+          <app-icon name="plus" [size]="14" />
+          <span>Agregar correo</span>
+        </button>
+      </div>
+
+      @for (item of emails.controls; track $index) {
+        <div class="dynamic-row">
+          <div class="flex-grow">
+            <form-field
+              [id]="'email-address-' + $index"
+              label="Correo electrónico"
+              type="email"
+              [control]="getEmailControl($index, 'address')"
+              [required]="true"
+              placeholder="carlos.mendoza@gmail.com"
+            />
+          </div>
+
+          @if (emails.length > 1) {
+            <button
+              type="button"
+              class="btn-icon-danger"
+              (click)="removeEmail($index)"
+              title="Eliminar correo"
+              aria-label="Eliminar correo"
+            >
+              <app-icon name="trash-2" [size]="16" />
+            </button>
+          }
+        </div>
+      }
+    </fieldset>
+
+    <fieldset class="form-section">
+      <div class="section-header">
+        <legend>Teléfonos de Contacto</legend>
+        <button type="button" class="btn-ghost" (click)="addPhone()">
+          <app-icon name="plus" [size]="14" />
+          <span>Agregar teléfono</span>
+        </button>
+      </div>
+
+      @for (item of phones.controls; track $index) {
+        <div class="dynamic-row">
+          <div class="phone-grid flex-grow">
+            <form-field
+              [id]="'phone-area-' + $index"
+              label="País"
+              [control]="getPhoneControl($index, 'areaCode')"
+              [required]="true"
+              placeholder="+58"
+            />
+            <form-field
+              [id]="'phone-op-' + $index"
+              label="Prefijo"
+              [control]="getPhoneControl($index, 'operatorCode')"
+              [required]="true"
+              placeholder="414"
+            />
+            <form-field
+              [id]="'phone-num-' + $index"
+              label="Número"
+              [control]="getPhoneControl($index, 'phoneNumber')"
+              [required]="true"
+              placeholder="1234567"
+            />
+          </div>
+          @if (phones.length > 1) {
+            <button
+              type="button"
+              class="btn-icon-danger"
+              (click)="removePhone($index)"
+              title="Eliminar teléfono"
+              aria-label="Eliminar teléfono"
+            >
+              <app-icon name="trash-2" [size]="16" />
+            </button>
+          }
+        </div>
+      }
+    </fieldset>
+
+    <fieldset class="form-section">
+      <div class="section-header">
+        <legend>Clubes Afiliados</legend>
+        <button type="button" class="btn-ghost" (click)="addClub()">
+          <app-icon name="plus" [size]="14" />
+          <span>Asignar club</span>
+        </button>
+      </div>
+
+      @for (club of clubs.controls; track $index) {
+        <div class="dynamic-row">
+          <div class="flex-grow field-with-action">
+            <select-field
+              [id]="'club-' + $index"
+              label="Club"
+              [control]="getClubControl($index)"
+              [options]="clubOptions()"
+              [required]="true"
+              placeholder="Selecciona un club afiliado..."
+            />
+            @if (canCreateClub()) {
+              <button
+                type="button"
+                class="btn-inline-add"
+                (click)="openClubModal($index)"
+                [attr.aria-label]="'Nuevo club para la fila ' + ($index + 1)"
+              >
+                <app-icon name="plus" [size]="13" />
+                <span>Nuevo club</span>
+              </button>
+            }
+          </div>
+          @if (clubs.length > 1) {
+            <button
+              type="button"
+              class="btn-icon-danger"
+              (click)="removeClub($index)"
+              title="Eliminar club"
+              aria-label="Eliminar club"
+            >
+              <app-icon name="trash-2" [size]="16" />
+            </button>
+          }
+        </div>
+      }
+    </fieldset>
+
+    <fieldset class="form-section">
+      <div class="section-header">
+        <legend>Categorías de Tenis</legend>
+        <button type="button" class="btn-ghost" (click)="addCategory()">
+          <app-icon name="plus" [size]="14" />
+          <span>Agregar categoría</span>
+        </button>
+      </div>
+
+      @for (catGroup of categories.controls; track $index) {
+        <div class="category-row-card">
+          <div class="grid-2 flex-grow">
+            <div class="field-with-action">
+              <select-field
+                [id]="'rankingKey-' + $index"
+                label="Ranking"
+                [control]="getCategoryRankingControl($index)"
+                [options]="rankingOptions()"
+                [required]="true"
+                placeholder="Selecciona ranking..."
+              />
+              @if (canCreateCatalogCategory()) {
+                <button
+                  type="button"
+                  class="btn-inline-add"
+                  (click)="openRankingModal($index)"
+                  [attr.aria-label]="'Nuevo ranking para la fila ' + ($index + 1)"
+                >
+                  <app-icon name="plus" [size]="13" />
+                  <span>Nuevo ranking</span>
+                </button>
+              }
+            </div>
+
+            <div class="field-with-action">
+              <select-field
+                [id]="'categoryKey-' + $index"
+                label="Categoría Asignada"
+                [control]="getCategoryValueControl($index)"
+                [options]="getCategoryOptionsForRow($index)"
+                [required]="true"
+                placeholder="Selecciona categoría..."
+              />
+              @if (canCreateCatalogCategory()) {
+                <button
+                  type="button"
+                  class="btn-inline-add"
+                  (click)="openCategoryModal($index)"
+                  [attr.aria-label]="'Nueva categoría para la fila ' + ($index + 1)"
+                >
+                  <app-icon name="plus" [size]="13" />
+                  <span>Nueva categoría</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (categories.length > 1) {
+            <button
+              type="button"
+              class="btn-icon-danger category-remove-btn"
+              (click)="removeCategory($index)"
+              title="Eliminar categoría"
+              aria-label="Eliminar categoría"
+            >
+              <app-icon name="trash-2" [size]="16" />
+            </button>
+          }
+        </div>
+      }
+
+      @if (hasDuplicateCategories()) {
+        <div class="duplicate-alert" role="alert">
+          No puedes asignar la misma categoría más de una vez al jugador.
+        </div>
+      }
+    </fieldset>
+  </div>
+
+  <footer class="form-actions">
+    <button type="button" class="btn-cancel" (click)="onCancel()">Cancelar</button>
+    <button
+      type="submit"
+      class="btn-submit"
+      [disabled]="form.invalid || hasDuplicateCategories()"
+    >
+      {{ submitLabel() }}
+    </button>
+  </footer>
+</form>
+
+<app-catalog-create-modal
+  [context]="activeCatalogModal()"
+  [countryOptions]="countryOptions()"
+  [rankingOptions]="rankingOptions()"
+  (closed)="closeCatalogModal()"
+  (created)="onCatalogCreated($event)"
+/>

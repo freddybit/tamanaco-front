@@ -1,0 +1,276 @@
+<article class="accounts-page ui-page">
+  <header class="page-header ui-page-header">
+    <div>
+      <h1>Gestión de Cuentas y Accesos</h1>
+      <p class="ui-page-subtitle">
+        Administración de cuentas ADMIN, equipo STAFF y activación de jugadores de Tamanaco Asociación Deportiva.
+      </p>
+    </div>
+    <div class="ui-header-actions">
+      <button type="button" class="ui-btn ui-btn-secondary" (click)="toggleRolesMatrix()">
+        <app-icon name="shield" [size]="16" />
+        <span>{{ showRolesMatrix() ? 'Ocultar matriz de roles' : 'Matriz de roles' }}</span>
+      </button>
+      @if (canManage()) {
+        <button type="button" class="ui-btn ui-btn-primary" (click)="openCreateStaffModal()">
+          <app-icon name="plus" [size]="16" />
+          <span>Nueva cuenta</span>
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadData()" />
+  }
+
+  @if (isLoading()) {
+    <app-skeleton variant="kpi" [count]="5" />
+    <app-skeleton variant="table" [rows]="6" [columns]="5" />
+  } @else {
+    <section class="ui-kpi-grid" aria-label="Indicadores de cuentas">
+      <div class="ui-kpi-card">
+        <div class="ui-kpi-icon"><app-icon name="users" [size]="18" /></div>
+        <div>
+          <span class="ui-kpi-label">Total cuentas</span>
+          <strong class="ui-kpi-value">{{ profiles().length }}</strong>
+        </div>
+      </div>
+      <div class="ui-kpi-card">
+        <div class="ui-kpi-icon is-danger"><app-icon name="shield" [size]="18" /></div>
+        <div>
+          <span class="ui-kpi-label">Administradores</span>
+          <strong class="ui-kpi-value">{{ adminCount() }}</strong>
+        </div>
+      </div>
+      <div class="ui-kpi-card">
+        <div class="ui-kpi-icon is-info"><app-icon name="user" [size]="18" /></div>
+        <div>
+          <span class="ui-kpi-label">Equipo Staff</span>
+          <strong class="ui-kpi-value">{{ staffCount() }}</strong>
+        </div>
+      </div>
+      <div class="ui-kpi-card">
+        <div class="ui-kpi-icon is-success"><app-icon name="check-circle" [size]="18" /></div>
+        <div>
+          <span class="ui-kpi-label">Jugadores con acceso</span>
+          <strong class="ui-kpi-value">{{ linkedPlayersCount() }}</strong>
+        </div>
+      </div>
+      <div class="ui-kpi-card">
+        <div class="ui-kpi-icon is-warning"><app-icon name="alert-triangle" [size]="18" /></div>
+        <div>
+          <span class="ui-kpi-label">Jugadores sin acceso</span>
+          <strong class="ui-kpi-value">{{ unlinkedPlayers().length }}</strong>
+        </div>
+      </div>
+    </section>
+
+    @if (showRolesMatrix()) {
+      <section class="roles-matrix" aria-label="Matriz de roles y permisos">
+        @for (role of roles(); track role.roleKey) {
+          <div class="ui-card matrix-card">
+            <div class="matrix-header">
+              <span [class]="roleBadgeClass(role.roleName)">{{ role.roleName }}</span>
+              <small class="ui-muted">{{ role.permissions.length }} permisos</small>
+            </div>
+            <p class="matrix-desc">{{ role.roleDescription || 'Sin descripción' }}</p>
+            <div class="perm-list">
+              @for (perm of role.permissions; track perm.permissionKey) {
+                <code class="perm-chip">{{ perm.slug }}</code>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    <nav class="tabs-bar" aria-label="Vistas del gestor de cuentas">
+      <button type="button" class="tab-btn" [class.active]="activeTab() === 'profiles'" (click)="setTab('profiles')">
+        Cuentas activas ({{ profiles().length }})
+      </button>
+      <button type="button" class="tab-btn" [class.active]="activeTab() === 'unlinked'" (click)="setTab('unlinked')">
+        Jugadores sin acceso ({{ unlinkedPlayers().length }})
+      </button>
+    </nav>
+
+    <section class="ui-toolbar">
+      <div class="ui-search-box">
+        <app-icon name="search" [size]="16" />
+        <input
+          type="search"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          [placeholder]="activeTab() === 'profiles' ? 'Buscar por nombre, correo o rol...' : 'Buscar por nombre, cédula o correo...'"
+          aria-label="Buscar"
+        />
+      </div>
+
+      @if (activeTab() === 'profiles') {
+        <div class="filter-group" role="group" aria-label="Filtrar por tipo">
+          <button type="button" class="chip" [class.active]="typeFilter() === 'ALL'" (click)="setTypeFilter('ALL')">Todos</button>
+          <button type="button" class="chip" [class.active]="typeFilter() === 'INTERNAL'" (click)="setTypeFilter('INTERNAL')">Admin y Staff</button>
+          <button type="button" class="chip" [class.active]="typeFilter() === 'PLAYER'" (click)="setTypeFilter('PLAYER')">Jugadores</button>
+        </div>
+        <div class="filter-group" role="group" aria-label="Filtrar por rol">
+          <button type="button" class="chip" [class.active]="roleFilter() === 'ALL'" (click)="setRoleFilter('ALL')">Todos los roles</button>
+          <button type="button" class="chip" [class.active]="roleFilter() === 'ADMIN'" (click)="setRoleFilter('ADMIN')">ADMIN</button>
+          <button type="button" class="chip" [class.active]="roleFilter() === 'STAFF'" (click)="setRoleFilter('STAFF')">STAFF</button>
+          <button type="button" class="chip" [class.active]="roleFilter() === 'PLAYER'" (click)="setRoleFilter('PLAYER')">PLAYER</button>
+        </div>
+      }
+    </section>
+
+    @if (activeTab() === 'profiles') {
+      <section class="ui-table-card">
+        <div class="ui-table-scroll">
+          <table class="ui-table">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Tipo</th>
+                <th>Roles</th>
+                <th>Creada</th>
+                @if (canManage()) {
+                  <th class="col-actions">Acciones</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (profile of filteredProfiles(); track profile.profileKey) {
+                <tr>
+                  <td>
+                    <div class="user-cell">
+                      <strong>
+                        {{ profile.displayName }}
+                        @if (isSelf(profile)) {
+                          <span class="self-badge">(Tú)</span>
+                        }
+                      </strong>
+                      <span class="ui-muted">{{ profile.email }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    @if (profile.playerKey != null) {
+                      <span class="ui-badge ui-badge-info">Jugador #{{ profile.playerKey }}</span>
+                    } @else {
+                      <span class="ui-badge ui-badge-neutral">Admin / Staff</span>
+                    }
+                  </td>
+                  <td>
+                    <div class="roles-cell">
+                      @for (role of profile.roles; track role) {
+                        <span [class]="roleBadgeClass(role)">{{ role }}</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="ui-muted">{{ profile.profileCreationDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+                  @if (canManage()) {
+                    <td class="actions-cell">
+                      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openEditRolesModal(profile)">Roles</button>
+                      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openEditEmailModal(profile)">Correo</button>
+                      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openResetPasswordModal(profile)">Clave</button>
+                      <button
+                        type="button"
+                        class="ui-btn ui-btn-danger-outline ui-btn-sm"
+                        [disabled]="isLastAdmin(profile)"
+                        [title]="isLastAdmin(profile) ? 'No se puede eliminar al último administrador del sistema' : 'Eliminar cuenta'"
+                        (click)="openDeleteModal(profile)"
+                      >
+                        <app-icon name="trash-2" [size]="14" />
+                        <span>Eliminar</span>
+                      </button>
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="canManage() ? 5 : 4">
+                    <app-empty-state
+                      icon="users"
+                      title="No se encontraron cuentas"
+                      description="Ajusta la búsqueda o los filtros aplicados."
+                      actionLabel="Limpiar filtros"
+                      actionIcon="refresh-cw"
+                      [compact]="true"
+                      (action)="resetFilters()"
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    } @else {
+      <section class="ui-table-card">
+        <div class="ui-table-scroll">
+          <table class="ui-table">
+            <thead>
+              <tr>
+                <th>Jugador</th>
+                <th>Cédula</th>
+                <th>Correo(s) registrado(s)</th>
+                @if (canManage()) {
+                  <th class="col-actions">Acción</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (player of filteredUnlinkedPlayers(); track player.playerKey) {
+                <tr>
+                  <td><strong>{{ player.fullName }}</strong></td>
+                  <td class="ui-muted">
+                    @if (player.identityDocument; as doc) {
+                      {{ doc.type }}-{{ doc.docNumber }}
+                    } @else {
+                      Sin documento
+                    }
+                  </td>
+                  <td class="ui-muted">
+                    @if (player.emails.length > 0) {
+                      @for (em of player.emails; track em.emailKey) {
+                        <span class="email-tag">{{ em.address }}</span>
+                      }
+                    } @else {
+                      Sin correo registrado
+                    }
+                  </td>
+                  @if (canManage()) {
+                    <td class="actions-cell">
+                      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="openActivatePlayerModal(player)">
+                        <app-icon name="key" [size]="14" />
+                        <span>Activar cuenta</span>
+                      </button>
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="canManage() ? 4 : 3">
+                    <app-empty-state
+                      icon="check-circle"
+                      title="Sin jugadores pendientes"
+                      description="Todos los jugadores registrados ya cuentan con acceso o no coinciden con la búsqueda."
+                      [compact]="true"
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+
+  @if (modalState(); as st) {
+    <app-account-action-modal
+      [state]="st"
+      [currentProfileKey]="currentProfileKey()"
+      [adminCount]="adminCount()"
+      (saved)="onModalSaved($event)"
+      (closed)="closeModal()"
+    />
+  }
+</article>

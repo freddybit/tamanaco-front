@@ -1,0 +1,881 @@
+# Bitácora del Proyecto — Tamanaco Tennis Management
+
+> Registro cronológico inmutable de todo lo realizado en el proyecto (**entradas más recientes arriba**).
+> **Regla obligatoria**: cada equipo/fase debe agregar una entrada aquí al cerrar trabajo, antes de abrir PR o pasar un Quality Gate.
+
+## Plantilla de Entrada
+```markdown
+## YYYY-MM-DD — [ID-SPEC o Tarea] Título breve
+- **Equipo / Fase**: (Análisis | Diseño | Implementación | Verificación | SQA | Despliegue)
+- **Rama / PR**: `dev` o `feature/<ID>-<slug>` (#PR)
+- **Spec / Diseño**: `docs/specs/<ID>-<slug>/spec.md` (o N/A)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: ...
+  - **Backend (`api-tamanaco/`)**: ...
+  - **Frontend (`front-tamanaco/`)**: ...
+  - **Infra / Agentes**: ...
+- **Decisiones tomadas**: ...
+- **Verificación y SQA**: (resultado de `verify-schema-sync`, builds, verificadores y tests)
+- **Pendientes / Bloqueos**: ...
+```
+
+---
+
+## 2026-12-26 — [SPEC-032] Preparación de Despliegue (Neon + Google Cloud Run + Vercel)
+- **Equipo / Fase**: Equipo 5 — Despliegue y CI/CD (`team-5-deploy`) — Pendiente Gate 3
+- **Rama / PR**: `feature/SPEC-032-deploy-cloud-run-vercel` (creada desde `dev` `2242c67` tras merges de PR #14 `SPEC-030` y PR #15 `SPEC-031`)
+- **Cambios realizados**:
+  - **Backend (`api-tamanaco/`)**:
+    - `src/app.controller.ts` + `src/app.module.ts`: endpoint público `GET /health` (`@Public()`) para probes de Cloud Run.
+    - `src/main.ts`: `CORS_ORIGIN` configurable (uno o varios orígenes separados por coma) y bind explícito en `0.0.0.0:PORT`.
+    - `Dockerfile`: actualizado a `node:22-alpine`, `npm ci --omit=dev`, usuario no-root `USER node` y `PORT=8080`.
+    - `.dockerignore`: excluidos `.env`, `.env.*`, `coverage` y `test`.
+  - **Frontend (`front-tamanaco/`)**:
+    - `src/environments/environment.prod.ts` + `fileReplacements` en `angular.json` (`configurations.production`).
+    - `vercel.json`: `buildCommand`, `outputDirectory: "dist/front-tamanaco/browser"` y rewrite SPA hacia `/index.csr.html`.
+  - **Documentación**: creada guía paso a paso `docs/DEPLOY_CLOUD_RUN_VERCEL.md` (Neon `prod`, `gcloud run deploy`, Vercel, smoke test y rollback).
+- **Verificación**:
+  - `nest build`: exit `0` | `dist/assets/logos/logo-tamanaco-sin-fuego.png`: presente (`True`) | Jest: **32/32 suites, 164/164 tests PASSED**.
+  - `tsc -p tsconfig.app.json --noEmit` + `ng build --configuration production`: exit `0`, 3 rutas SSR prerenderizadas, `fileReplacements` verificado en bundle (`True`).
+- **Pendientes / Bloqueos**: **Esperando aprobación de Gate 3** para push/PR hacia `dev` y que el usuario complete las credenciales reales en Neon, Cloud Run (`gcloud run deploy`) y Vercel (`environment.prod.ts` con la URL real).
+
+---
+
+## 2026-12-26 — [SPEC-031 Fix Gate 3] Asteriscos `*` Restaurados y Ubicación Geográfica Opcional
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos Ronda 3) y Equipo 4 (SQA Ronda 2) — Pendiente Gate 3
+- **Rama / PR**: `feature/SPEC-031-players-module-redesign-and-catalog-modals` (commit `30cbbbc`)
+- **Spec / Diseño**: `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/{spec,design}.md`
+- **Cambios realizados**:
+  - **BD (`sql/` + Neon dev)**: `Player.Place_placeKey` cambiado de `INT NOT NULL` a **`INT` (nullable)** en `sql/create.sql` (manteniendo `Player_Place_FK` en `sql/alter.sql`, **39 tablas, 56 FKs y 26 permisos RBAC**). Agregados `sql/apply-player-optional-place-update.sql` y `.agents/scripts/apply-player-optional-place-db.js` (idempotente, no destructivo) y **aplicado en Neon dev** (`player.place_placekey` → `is_nullable: 'YES'`).
+  - **Backend (`api-tamanaco/`)**: `Player.place_placeKey` y relación `@ManyToOne` `place` actualizados a `nullable: true`; `CreatePlayerDto.place_placeKey` opcional (`@IsOptional`, `@Transform` `""` → `null`, `@IsInt`, `@Min(1)`); `PlayersService.create/update` permiten `null` en `place_placeKey`; +3 pruebas unitarias/DTO en `players.service.spec.ts`.
+  - **Frontend (`front-tamanaco/`)**: restaurado `*` rojo (`required-mark`) y retirada la etiqueta `(opcional)` en `form-field`, `select-field`, `image-upload-field`, `catalog-create-modal` y `player-create-form`; `<option value="" [disabled]="required()">` en `select-field` para permitir limpiar selectores opcionales; `CreatePlayerPayload.place_placeKey?: number | null`; `countryKey`/`place_placeKey` opcionales en formulario y precarga en edición (`null` limpio).
+- **Verificación y SQA**:
+  - `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (39/39 tablas, 56/56 FKs, 0 errores).
+  - **Verificadores paralelos (`verify_implementation.py`) — Ronda 3**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) — Ronda 2**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**):
+    - Backend Jest: **`32/32` suites, `164/164` tests PASSED** | `nest build` exit `0`.
+    - Frontend `tsc` + `ng build --configuration production`: exit `0`, 3 rutas SSR prerenderizadas, 0 nuevas advertencias CSS.
+    - Frontend Vitest: **`43/45` suites, `101/103` tests PASSED** (`player-create-form.spec.ts` **6/6**; solo 2 scaffolds CLI preexistentes: `app.spec.ts`, `players-table.spec.ts`).
+- **Pendientes / Bloqueos**: **Esperando aprobación de Gate 3 (`SPEC-031`)** para push y apertura de PR. (Nota menor no bloqueante: considerar `[ngValue]="null"` en `select-field.html` si un `FormControl` inicia en `null` para mostrar placeholder explícito en lugar de vacío.)
+
+---
+
+## 2026-12-26 — [SPEC-031] Implementación, Verificación Paralela y SQA en Verde (Módulo de Jugadores, Multi-Categoría y Modales de Catálogos Inline)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico) — Pendiente Gate 3
+- **Rama / PR**: `feature/SPEC-031-players-module-redesign-and-catalog-modals` (apilada sobre `feature/SPEC-030-ui-ux-design-system-icons-and-login` **PR #14**: https://github.com/freddybit/tamanaco-tennis-management/pull/14)
+- **Commits**: `2daf207`, `1cea3e0`, `84745e0`, `6009d28`
+- **Spec / Diseño**: `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/{spec,design}.md`
+- **Cambios realizados**:
+  - **BD (`sql/`)**: sin cambios DDL (se mantienen **39 tablas, 56 FKs y 26 permisos RBAC**).
+  - **Backend (`api-tamanaco/` — `1cea3e0`, `6009d28`)**:
+    - Migración de `CreateClubDto`, `CreateRankingDto`, `CreateTennisCategoryDto` y `UpdateTennisCategoryDto` a clases `class-validator`/`class-transformer` con `@Transform` trim, `@MaxLength` alineado a DDL y rechazo explícito de `null` en `PATCH /tennis-categories/:id` (`@ValidateIf` + guard defensivo → `400 Bad Request`).
+    - Validación `ParseIntPipe` en `:id`, validación positiva `?rankingKey >= 1` (`400` para `0`/negativos), RBAC **`ADMIN`** intacto (`accounts:manage` en `POST /clubs`, `categories:create` en `POST /ranking` y `POST /tennis-categories`).
+    - **3 bugs reales corregidos**: `TennisCategoriesService.create()` ahora devuelve la entidad guardada con `catKey`; `TennisCategoriesController`/`Repository.findAll()` aplican filtro `?rankingKey=`; `TennisCategoryRepository.update()` implementado (antes stub vacío) y `PATCH` asigna la relación `ranking` actualizada.
+    - Nuevas suites: `club.service.spec.ts` y `catalogs-validation-rbac.integration.spec.ts` (HTTP con `ValidationPipe` + `PermissionsGuard` + `AuthUserDto`).
+  - **Frontend (`front-tamanaco/` — `84745e0`, `6009d28`)**:
+    - **`manage-players`**: eliminada tarjeta `"Clubes afiliados activos"`; ahora muestra los **3 KPIs** (**Total de jugadores registrados**, **Hombres (Masculino)**, **Mujeres (Femenino)**) y oculta KPIs/tabla cuando `errorMessage()` está activo.
+    - **`details-player`**: rediseño completo (`/backoffice/players/:id`, `RenderMode.Client`) con hero `Tamanaco Asociación Deportiva`, avatar/iniciales, cédula, estado financiero, acciones rápidas RBAC (`Editar jugador`, `Ver relación de cuenta`, `Volver`), datos personales, canales de contacto, clubes, **todas las categorías** con ranking/posición, resumen financiero, estadísticas deportivas (`winRate()`), foto secundaria y 4 estados. CSS ajustado bajo `4 kB`.
+    - **Moléculas y formulario sin `*` rojo (`form-field`, `select-field`, `image-upload-field`, `player-create-form`)**: eliminado asterisco rojo en obligatorios y agregada etiqueta discreta **`(opcional)`** únicamente en Segundo Nombre, Segundo Apellido, Fecha de Nacimiento y Fotografías (`initialPreview` conectado en edición).
+    - **Multi-categoría y modales inline (`player-create-form`, `catalog-create-modal`)**: `FormArray` dinámico Ranking → Categoría con caché independiente, botón eliminar cuando hay `> 1`, bloqueo anti-duplicados (`role="alert"`), precarga completa en edición y payload deduplicado `tennisCategoriesKeys: number[]`; botones inline **`+ Nuevo club`**, **`+ Nuevo ranking`** y **`+ Nueva categoría`** visibles solo para `ADMIN` abriendo `CatalogCreateModal` (reutiliza `<app-finance-modal>`, `takeUntilDestroyed()`, recarga catálogo y auto-selecciona sin perder progreso). Glifos `✕` reemplazados por `<app-icon name="trash-2" />`.
+    - Tipado `description?`/`type?` anulables en `TennisCategory`.
+  - **Notion**: ficha `SPEC-031` (`44239948-fd44-81c3-998d-c1dd34d7acd3`) actualizada a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Build producción + SSR (`ng build --configuration production`)**: exit 0, **`3` rutas SSR prerenderizadas**, **`0` nuevas advertencias CSS** (`details-player.css` y `player-create-form.css` `< 4.00 kB`; solo se mantienen `groups-board.css` `4.74 kB` y `stage-pipeline-map.css` `4.33 kB`).
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`) — Ronda 2**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**). *(Ronda 1 detectó 2 bloqueantes backend —`null` en `UpdateTennisCategoryDto` y tipo `AuthenticatedUser` en integration spec—, ambos corregidos en `6009d28`.)*
+  - **SQA (`run_sqa_pipeline.py`) — Ronda 1**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit` (front): exit 0 | `tsc --noEmit` (back): 0 errores en `SPEC-031` (1 preexistente en `accounts.service.spec.ts:448`).
+    - Jest Backend: **`32/32` suites, `161/161` tests PASSED**.
+    - Vitest Frontend: **`43/45` suites, `100/102` tests PASSED** (**100%** de suites de `SPEC-031` en verde; reducidos los fallos de scaffolds CLI preexistentes de `6` a `2`: `app.spec.ts`, `players-table.spec.ts`).
+    - Seguridad: 0 `.env`, 0 secretos, 0 SQL sin parametrizar, 0 sinks XSS, 0 `console.log` nuevos.
+- **Pendientes / Bloqueos**:
+  - **Esperando aprobación de Gate 3 (`SPEC-031`)** para push y apertura de PR (apilada sobre PR #14 de `SPEC-030`).
+  - Advertencias no bloqueantes heredadas: `DATABASE_URL_TEST` / Docker offline (E2E live-DB y navegador omitidos en esta corrida), falta `UNIQUE` en BD para nombres de catálogos (ventana TOCTOU teórica sin DDL), `23503` en `DELETE` de catálogos referenciados y `3` DTOs `interface` pendientes fuera de alcance (`create-place`, `create-player-club`, `create-verification`).
+
+---
+
+## 2026-12-26 — [DESIGN-031] Diseño Técnico del Módulo de Jugadores, Multi-Categoría y Modales de Catálogos (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` / en paralelo a revisión Gate 3 de `SPEC-030` (rama objetivo `feature/SPEC-031-players-module-redesign-and-catalog-modals`)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/spec.md` (Gate 1 aprobado)
+  - `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/design.md` (Pendiente Gate 2)
+- **Cambios realizados**:
+  - **Notion**: ficha `SPEC-031` (`44239948-fd44-81c3-998d-c1dd34d7acd3`) actualizada a `Pendiente Gate 2`.
+  - **Git (`docs/`)**: redactado `DESIGN-031` con arquitectura completa sin cambios en `sql/`, migración de `CreateClubDto`/`CreateRankingDto`/`CreateTennisCategoryDto`/`UpdateTennisCategoryDto` a `class-validator`, `ParseIntPipe`, validación `404`/`409`, corrección de 3 bugs reales detectados en `tennis-categories` (retorno sin `catKey` en `create()`, filtro `?rankingKey=` ignorado en `findAll()`, stub vacío en `update()`), 3 KPIs por sexo en `manage-players`, rediseño de `details-player`, moléculas sin `*` rojo con `(opcional)`, `FormArray` multi-categoría y `CatalogCreateModal` solo `ADMIN`.
+  - **BD / Backend / Frontend**: sin cambios de código en esta fase (pre-Gate 2).
+- **Pendientes / Bloqueos**: **Esperando aprobación de Gate 2 (`SPEC-031`)** y confirmación de **Gate 3 (`SPEC-030`)**.
+
+---
+
+## 2026-12-26 — [SPEC-030 Fix] Nuevo Logo Oficial Recortado, Favicon Multi-Resolución y Escala de `auth-header`/`login`
+- **Equipo / Fase**: Equipo 3 (Fix solicitado en Gate 3) — Pendiente re-aprobación de Gate 3
+- **Rama / PR**: `feature/SPEC-030-ui-ux-design-system-icons-and-login`
+- **Cambios realizados**:
+  - **Assets (`front-tamanaco/public/`)**: generado desde la imagen oficial adjuntada (`2000×1323` RGBA con márgenes vacíos, recortado al bounding box exacto `1279×1051` + `12px` de margen):
+    - `public/images/logos/tamanaco-logo.png`: **`960×789` RGBA** (`814 KB`, alta nitidez sin recortar la llama ni el aro).
+    - `public/images/logos/tamanaco-favicon.png`: **`192×192` RGBA** (`39 KB`, cobertura ~`92%`).
+    - `public/favicon.ico`: icono multi-resolución (**`16×16`**, **`32×32`**, **`48×48`** con PNG RGBA embebidos, `6.2 KB`).
+  - **`src/index.html`**: añadidos `<link rel="icon" type="image/png" sizes="192x192" href="/images/logos/tamanaco-favicon.png">` y `<link rel="apple-touch-icon" href="/images/logos/tamanaco-favicon.png">`.
+  - **`auth-header.css`**: altura de encabezado `84px` y logo ampliado a **`height: 64px; width: auto;`** (`50px` en móvil) con `drop-shadow` sutil y título `1.15rem`.
+  - **`login.css`**: contenedor `.brand-crest` ampliado de `104×104px` a **`width: min(260px, 82%)`** (`180px` en móvil) centrado en panel izquierdo (`max-width: 960px`) con `.brand-logo` al `100%` y CSS compacto (`< 4 kB`).
+- **Verificación y SQA**: verificación visual de los PNGs generados (sin cortes), `tsc --noEmit`, `ng build --configuration production`, tests de `auth-header`/`login` y re-ejecución de `verify_implementation.py`.
+- **Pendientes / Bloqueos**: **Esperando aprobación del login actualizado y Gate 3** para push/PR hacia `dev`.
+
+---
+
+## 2026-12-26 — [SPEC-030] Implementación, Verificación Paralela y SQA en Verde (Sistema de Diseño UI/UX, `<app-icon>`, Login y Auditoría de Vistas)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-030-ui-ux-design-system-icons-and-login` (creada desde `dev` `8477eb6`; commits: `f7d569b`, `03e9d92`)
+- **Spec / Diseño**: `docs/specs/SPEC-030-ui-ux-design-system-icons-and-login/{spec,design}.md`, `docs/adr/0007-frontend-design-system-and-inline-lucide-icons.md`
+- **Cambios realizados**:
+  - **BD (`sql/`) y Backend (`api-tamanaco/`)**: sin cambios (se mantienen **39 tablas, 56 FKs y 26 permisos RBAC**).
+  - **Frontend (`front-tamanaco/` — `03e9d92`)**:
+    - **Tokens y utilidades globales (`src/styles.css`)**: escala estricta de espaciado (`4px`/`8px`), 3 radios estructurales (`--radius-sm`/`--radius-md`/`--radius-lg` + `--radius-pill`), paleta semántica, foco `:focus-visible`, `:disabled`, y capa utilitaria `.ui-*` (incl. `.ui-table` con `thead sticky`), reduciendo `12` de `14` hojas CSS previamente `> 4 kB` por debajo de `4 kB` (`account-details.css` `7.37 kB` → `< 3 kB`, `player-self-profile.css` `6.50 kB` → `< 3 kB`).
+    - **Primitivas compartidas standalone (`shared/ui/` y `shared/services/`)**: `<app-icon>` (`icon-registry.ts` con **43 iconos Lucide inline**, renderizado declarativo con `@for`/`@switch`, 0 XSS, 0 dependencias npm, SSR-safe), `<app-skeleton>` (`kpi`/`table`/`cards`/`detail`/`form`), `<app-empty-state>` (icono + texto + CTA), `<app-error-state>` (`role="alert"` + *Reintentar*) y `ToastService` + `<app-toast-container>` (montado en `app.html`/`app.ts`, timers protegidos con `isPlatformBrowser`).
+    - **Eliminación de iconos estáticos y SVGs heterogéneos**: eliminados los 5 archivos `public/images/icons/{edit,eye,plus,trash,trophy}-icon.svg` y reemplazados todos los SVGs Material/sueltos (conservando solo los SVG de datos `bracket-tree-svg` y `stage-pipeline-map`).
+    - **Rediseño `/auth/login` y `auth-header`**: ruta corregida a `/images/logos/tamanaco-logo.png` (logo oficial con fuego), split-card institucional SSR-safe en `/auth/login` con `<app-icon>` (eliminando refs rotas `user.png`/`padlock.png`), toggle de contraseña y `<app-error-state [compact]="true">`.
+    - **Marca unificada y PDF-only**: unificación a **`Tamanaco Asociación Deportiva`** en `index.html`, headers, footers, sidebar, login, `accounts`, `players`, `finances`, `player-self-profile` y defaults `receptor` de pagos; verificación de 0 botones Excel/CSV en Finanzas; corrección de los 2 fallbacks residuales `estado-cuenta-*.pdf` → **`relacion-cuenta-*.pdf`** (`account-details.ts`, `player-self-profile.ts`).
+    - **Auditoría integral de vistas**: aplicadas mejoras de jerarquía, 4 estados, toasts y `thead sticky` en `accounts`, `players`, `finances`, `player-self-profile` y `tournaments`.
+  - **Notion**: ficha `SPEC-030` (`44239948-fd44-81c5-b5e2-fd55ec311dac`) actualizada a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Build producción + SSR (`ng build --configuration production`)**: exit 0, **`3` rutas SSR prerenderizadas** (`auth/login/index.html` validado: logo OK, marca OK, SVG OK, 0 marca antigua), bundle inicial **`848.86 kB`** (+5.6 kB vs `843.26 kB` previo). Solo 2 hojas CSS superan `4 kB` (`groups-board.css` `4.74 kB`, `stage-pipeline-map.css` `4.33 kB`), ambas muy por debajo del error `8 kB`.
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`) — Ronda 1**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) — Ronda 1**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0.
+    - Jest Backend: **`30/30` suites, `150/150` tests PASSED**.
+    - Vitest Frontend: **`38/44` suites, `88/94` tests PASSED** (**100%** de suites nuevas y actualizadas de `SPEC-030` en verde, incl. fallbacks `relacion-cuenta-100010.pdf`; 6 fallos preexistentes en scaffolds CLI no tocados).
+    - Seguridad: 0 `.env`, 0 secretos, 0 sinks XSS, 0 refs rotas a SVGs estáticos, 0 CSV/Excel en HTML, `lucide-angular` ausente de `package.json`.
+- **Advertencias no bloqueantes registradas**:
+  - `account-action-modal.html` aún conserva glifo textual `✕` y clases `.btn-*`/`.alert` (solo se unificó la marca).
+  - Signals `successMessage`/`actionMessage` redundantes tras `ToastService` en `manage-accounts`, `account-details`, `manage-payments` y `manage-products`.
+  - `account-details.html` presenta 2 `.ui-btn-primary` en la tarjeta resumen (`Generar cargo` y `Descargar Estado PDF`).
+  - `player-self-profile.html` pestaña `tournaments`: `<table class="ui-table">` sin `.ui-table-scroll`.
+  - `confirm()` sin guarda `typeof window !== 'undefined'` en handlers click de `finances/`.
+  - `logo-tamanaco-sin-fuego.png` conservado en `public/images/logos/` (sin refs en `src/`, usado en backend PDF).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de GATE 3** antes de hacer `git push`, abrir PR hacia `dev` o avanzar a `SPEC-031`.
+
+---
+
+## 2026-12-26 — [DESIGN-030] Cierre Gate 1 y Diseño Técnico de Sistema de Diseño UI/UX, `<app-icon>` y Login (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación previa a Gate 2; rama objetivo `feature/SPEC-030-ui-ux-design-system-icons-and-login`)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-030-ui-ux-design-system-icons-and-login/spec.md` (Gate 1 aprobado)
+  - `docs/specs/SPEC-030-ui-ux-design-system-icons-and-login/design.md` (Pendiente Gate 2)
+  - `docs/adr/0007-frontend-design-system-and-inline-lucide-icons.md` (`Propuesto`)
+  - `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/spec.md` (Gate 1 aprobado; en espera de cierre de `SPEC-030`)
+- **Cambios realizados**:
+  - **Notion**: ficha `SPEC-030` (`44239948-fd44-81c5-b5e2-fd55ec311dac`) actualizada a `Pendiente Gate 2`.
+  - **Git (`docs/`)**: redactados `ADR-0007` y `SPEC-030/design.md` con tokens globales (`4px`/`8px`, 3 radios), utilidades `.ui-*` para reducir los 14 CSS actualmente > `4 kB`, `<app-icon>` declarativo con `@switch` (41 iconos Lucide inline, 0 XSS, 0 dependencias npm, SSR-safe), componentes de 4 estados (`<app-skeleton>`, `<app-empty-state>`, `<app-error-state>`, `ToastService` + `<app-toast-container>`), rediseño split-card de `/login` y `auth-header` (`/images/logos/tamanaco-logo.png`), plan de unificación a **`Tamanaco Asociación Deportiva`** en 14 archivos, matriz de auditoría vista por vista y fallbacks `relacion-cuenta-*.pdf`.
+  - **BD / Backend / Frontend**: sin cambios de código en esta fase (pre-Gate 2).
+- **Verificación y SQA**: auditados tamaños reales de 36 hojas CSS (máx. actual `account-details.css` `7.37 kB`), `app.routes.ts` / `app.routes.server.ts`, y usos de `<svg>` / `Cargando...` / `empty` / `error-banner`.
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de GATE 2** para iniciar **Equipo 3 (Implementación + Verificadores) ↔ Equipo 4 (SQA)** sobre `SPEC-030`.
+
+---
+
+## 2026-12-26 — [SPEC-030 y SPEC-031] Análisis de Requisitos (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación previa a Gate 1; ramas objetivo `feature/SPEC-030-ui-ux-design-system-icons-and-login` y `feature/SPEC-031-players-module-redesign-and-catalog-modals`)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-030-ui-ux-design-system-icons-and-login/spec.md` (Notion: https://app.notion.com/p/44239948fd4481c5b5e2fd55ec311dac?pvs=204)
+  - `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/spec.md` (Notion: https://app.notion.com/p/44239948fd4481c3998dc1dd34d7acd3?pvs=204)
+- **Cambios realizados**:
+  - **Notion**: creadas las fichas `SPEC-030` y `SPEC-031` en *Requisitos y Prototipos por Módulo* (`Módulo: Cuentas`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`). *(Propiedad `Spec en Git` omitida por quirk MCP en nombres con espacios; ruta exacta incluida en el cuerpo de cada página).*
+  - **Git (`docs/specs/`)**: redactados ambos `spec.md` con alcance, RBAC, historias de usuario, reglas de negocio y 7 criterios de aceptación *Given/When/Then* cada uno.
+  - **BD / Backend / Frontend**: sin cambios de código en esta fase (pre-Gate 1).
+- **Decisiones tomadas** (confirmadas por el Product Owner):
+  - **`<app-icon>`**: registro propio de SVGs estilo Lucide inline (0 dependencias npm, 100% SSR-safe, impacto mínimo en bundle de `843 kB`).
+  - **RBAC modales inline (Club, Ranking, Categoría)**: solo **`ADMIN`** (`accounts:manage` para Club, `categories:create` para Ranking/Categoría); `sql/insert-rbac.sql` intacto (26 permisos, 39 tablas, 56 FKs); botones `+ Nuevo` ocultos para `STAFF`.
+  - **Marca institucional**: unificación global a **`Tamanaco Asociación Deportiva`** en todo el frontend, alineada con `SPEC-029`.
+  - **Secuencia de ejecución**: 2 ciclos independientes secuenciales (`SPEC-030` completo → `SPEC-031`).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de GATE 1** para iniciar **Equipo 2 — Diseño Técnico (`team-2-design`)** comenzando por `SPEC-030`.
+
+---
+
+## 2026-12-26 — [SPEC-029 Fix] Ajuste de Escala Tipográfica y Logo en PDF de Relación de Cuenta
+- **Equipo / Fase**: Equipo 3 (Fix puntual) — Pendiente Gate 3
+- **Rama / PR**: `fix/SPEC-029-pdf-typography-and-logo-scale` (creada desde `dev` `a4b93dd`)
+- **Spec / Diseño**: `docs/specs/SPEC-029-account-statement-pdf-refinements/{spec,design}.md`
+- **Cambios realizados**:
+  - **`api-tamanaco/src/payments/utils/pdf-layout.util.ts`**: logo ampliado de `66×66 pt` a **`96×96 pt`** (`topY = 14`), título **`RELACIÓN DE CUENTA`** / reporte ampliado de `15 pt` a **`24 pt`**, `periodText` `10 pt` (`topY + 50`), `Emitido` `8.8 pt` (`topY + 66`), divisor en `dividerY = topY + 100`. Conservado el ajuste manual local en `PDF_FOOTER_TEXT` (`"Tamanaco Asociación Deportiva · Gestión Torneos de Tenis"`).
+  - **`api-tamanaco/src/payments/services/statement-export.service.ts`**: tarjeta del titular ampliada de `46 pt` a **`58 pt`**, nombre del jugador ampliado de `11.5 pt` a **`19 pt`**, metadatos (`Cédula · Tel · Correo`) reubicados en `afterHeaderY + 36` (`8.5 pt`), `CUENTA NRO.` / `#<num>` centrados verticalmente (`13 pt`), y tarjeta KPI **`Saldo Final`** en **rojo (`PDF_COLORS.red`)** cuando `closingBalance < 0` (`Por pagar`) y en **azul (`PDF_COLORS.royal`)** cuando `closingBalance >= 0`.
+  - **Tests**: alineadas las 3 aserciones de footer (`statement-export.service.spec.ts` y `finances-export.service.spec.ts`) al texto local `"Gestión Torneos de Tenis"` y añadido test de color RGB en la tarjeta KPI `Saldo Final`.
+- **Verificación y SQA**: `nest build` exit 0 y Jest **`30/30` suites, `150/150` tests PASSED** (incl. PDF de 1 página).
+- **Pendientes / Bloqueos**: **Esperando aprobación de Gate 3** para push, PR y merge hacia `dev`.
+
+---
+
+## 2026-12-26 — [SPEC-029] Implementación, Verificación Paralela y SQA en Verde (Relación de Cuenta PDF y Encabezado/Footer Unificado)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-029-account-statement-pdf-refinements` (creada desde `dev` `77b6758`, mergeado `origin/dev` `20b845c`; **PR #12**: https://github.com/freddybit/tamanaco-tennis-management/pull/12; commits: `4450fc3`, `4387afb`, `e83ec10`)
+- **Spec / Diseño**: `docs/specs/SPEC-029-account-statement-pdf-refinements/{spec,design}.md` (extiende `docs/adr/0006-pdf-only-institutional-reporting-architecture.md`)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: sin cambios (se mantienen **39 tablas, 56 FKs y 26 permisos RBAC**).
+  - **Backend (`api-tamanaco/` — `4387afb`)**:
+    - `finance.interfaces.ts`: campos opcionales `phone?: string | null` y `email?: string | null` en `PlayerBriefDto`.
+    - `account.repository.ts`: relaciones `phones: true` y `emails: true` en `findDetailById` y `findDetailByPlayerKey`.
+    - `finance-mapper.util.ts`: helpers `formatPrimaryPhone` / `resolvePrimaryEmail` ordenados por PK y expuestos en `mapPlayerBrief`.
+    - `pdf-layout.util.ts`: `drawLeagueHeader` invertido (título/período/emisión a la izquierda, logo oficial `66×66 pt` arriba a la derecha, sin texto institucional `"Liga de Tenis Tamanaco"` ni `"Gestión de Torneos de Tenis Amateur"`), `drawLeagueFooters` unificado (`"Tamanaco Asociación Deportiva · Gestión de Torneos de Tenis · Página X de Y"`), y helpers `formatUsdtPlain`, `formatUsdtCard`, `formatOriginalCurrencyNoDollar`.
+    - `statement-export.service.ts`: título **`RELACIÓN DE CUENTA`** y filename `relacion-cuenta-<accountNumber>-<YYYY-MM-DD>.pdf`; tarjeta del titular con **teléfono y correo** (sin clubes ni datos internos); 4 KPIs en **`USDT`** sin `$` (Cargos rojo, Pagos verde, Saldo Final azul); orden **`Movimientos Cronológicos`** → **`Asignaciones`** → **`Pagos aplicados`**; eliminación de `#paymentKey` (solo `Método`) y columna `Referencia`; cero `$` en celdas con `(USDT)` en cabeceras (`Bs.`/`€` conservados en `VES`/`EUR`).
+    - Tests actualizados: `statement-export.service.spec.ts` (incl. `TextDecoder('windows-1252')` para decodificar `€` en streams PDFKit + unit test de `mapPlayerBrief`), `finances-export.service.spec.ts` y aserción de filename en `payments-anti-idor.integration.spec.ts`.
+  - **Frontend (`front-tamanaco/`)**: sin cambios.
+  - **Notion**: ficha `SPEC-029` (`https://app.notion.com/p/44239948fd44811d9a18ee0cbc97cf0b?pvs=204`) actualizada a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`) — Ronda 1**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) sobre `4387afb`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0.
+    - Jest Backend: **`29/29` suites, `139/139` tests PASSED** (incl. Escenarios 1–6 en `statement-export.service.spec.ts` / `finances-export.service.spec.ts` y Escenario 7 anti-IDOR/RBAC en `payments-anti-idor.integration.spec.ts`).
+    - Seguridad: 0 `.env`, 0 secretos, 0 SQL sin parametrizar, 0 sinks XSS, anti-IDOR y RBAC intactos.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/payments.e2e-spec.ts` no corrió contra PostgreSQL vivo (Escenario 7 validado vía `payments-anti-idor.integration.spec.ts`).
+  - Advertencias menores no bloqueantes registradas en `PROJECT_CONTEXT.md` (fallbacks `estado-cuenta-*.pdf` en frontend cuando falta `Content-Disposition`, `phone`/`email` pendientes en `PlayerBrief` frontend, `sanitizeDollarInConcept` en `ch.description`, mensaje `MAX_EXPORT_ROWS` y propiedad `color` sin usar en `describeBalance`, `relationLoadStrategy: 'query'` a futuro).
+  - **Gate 3 aprobado (2026-12-26)**: **PR #12** abierto hacia `dev`: https://github.com/freddybit/tamanaco-tennis-management/pull/12. Pendiente merge tras sincronizar con `origin/dev` (PR #11 `SPEC-028`).
+
+---
+
+## 2026-12-26 — [SPEC-029] Análisis de Requisitos y Diseño Técnico (Gate 1 y Gate 2 Aprobados)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `feature/SPEC-029-account-statement-pdf-refinements` (creada desde `dev` `77b6758`)
+- **Spec / Diseño**: `docs/specs/SPEC-029-account-statement-pdf-refinements/{spec,design}.md` (extiende `docs/adr/0006-pdf-only-institutional-reporting-architecture.md`; sin nuevo ADR)
+- **Cambios realizados**:
+  - **Notion**: ficha `SPEC-029` (`https://app.notion.com/p/44239948fd44811d9a18ee0cbc97cf0b?pvs=204`) en *Requisitos y Prototipos por Módulo* (`Módulo: Pagos`, `Prioridad: Alta`, `Estado: En Desarrollo y SQA`).
+  - **Git (`docs/specs/`)**: creados `spec.md` (`RN-1..RN-12`, 7 criterios *Given/When/Then*) y `design.md` (arquitectura Mermaid, geometría exacta `532pt` de tablas, helpers de formato sin `$`, cambios en `AccountRepository`/`mapPlayerBrief`/`pdf-layout.util.ts`/`StatementExportService` y estrategia de pruebas).
+- **Decisiones tomadas** (confirmadas por el Product Owner):
+  - **Encabezado y footer unificados** en los 3 PDFs financieros (sin `"Liga de Tenis Tamanaco"` ni `"Gestión de Torneos de Tenis Amateur"`, título/período/emisión a la izquierda, logo oficial `66×66 pt` arriba a la derecha, footer `"Tamanaco Asociación Deportiva · Gestión de Torneos de Tenis · Página X de Y"`).
+  - **KPIs de Relación de Cuenta** en **`USDT`** sin `$` (Cargos en rojo, Pagos en verde, Saldo Final en azul).
+  - **Tablas de Relación de Cuenta**: orden `Movimientos Cronológicos` → `Asignaciones` → `Pagos aplicados`, sin `$` (incluyendo `Recibido` en `USD` y `Aplicación / Destino` en `USDT`; conserva `Bs.`/`€`), cabeceras con `(USDT)`, sin `#paymentKey` (solo `Método`) y sin columna `Referencia`.
+  - **Tarjeta del jugador**: teléfono y correo en lugar de clubes; sin cambios en BD (39 tablas, 56 FKs, 26 permisos RBAC) ni en Frontend.
+- **Verificación y SQA**: contratos contrastados contra `finance.interfaces.ts`, `account.repository.ts`, `finance-mapper.util.ts`, `pdf-layout.util.ts`, `statement-export.service.ts` y `finances-export.service.ts`.
+- **Pendientes / Bloqueos**: Gate 1 y Gate 2 aprobados (2026-12-26); avanzando a Equipo 3 (Implementación + Verificadores) y Equipo 4 (SQA).
+
+---
+
+## 2026-12-26 — [SPEC-028] Implementación, Verificación Paralela y SQA en Verde (Gestor de Cuentas de Administradores, Staff y Activación de Jugadores)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-028-accounts-and-staff-manager` (creada desde `dev` `77b6758`; **PR #11**: https://github.com/freddybit/tamanaco-tennis-management/pull/11; commits trazables: `0b3f65f`, `12a7923`, `874ff86`, `50e67ff`)
+- **Spec / Diseño**: `docs/specs/SPEC-028-accounts-and-staff-manager/{spec,design}.md` (extiende `docs/adr/0001-rbac-jwt-architecture.md`)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: sin cambios DDL ni semillas (se mantienen **39 tablas, 56 FKs y 26 permisos RBAC** en `sql/insert-rbac.sql`).
+  - **Backend (`api-tamanaco/` — `12a7923`)**:
+    - Nuevas interfaces en `auth.interfaces.ts` (`UnlinkedPlayerDto`, `ResetPasswordResponseDto`, `DeleteAccountResponseDto`).
+    - Nuevos DTOs `class-validator`: `UpdateProfileEmailDto` (`@IsEmail()`, `@MaxLength(255)`) y `ResetProfilePasswordDto` (`@IsString()`, `@MinLength(8)`, `@MaxLength(72)`).
+    - `AuthRepository`: inyectado `@InjectRepository(Player)` y añadido `findUnlinkedPlayers()`.
+    - `AccountsService`: endurecido `createProfile`/`updateProfileRoles` (rechaza `400 Bad Request` rol `PLAYER` en cuenta sin `playerKey`); añadidos `listUnlinkedPlayers()`, `updateProfileEmail()` (normalización, no-op, re-apunte seguro de correo propio del jugador, `409 Conflict`), `resetProfilePassword()` (hash `bcryptjs`, nunca expone hash) y `deleteProfile()` (anti-lockout último `ADMIN`, preserva al `Player` y sus datos si está vinculado, elimina `Email` huérfano si `Player_profileKey IS NULL`).
+    - `AccountsController`: 8 endpoints bajo `@Controller('accounts')` protegidos con `accounts:read` / `accounts:manage` + `ParseIntPipe`.
+    - Pruebas: ampliados `accounts.service.spec.ts` y `test/auth-rbac.e2e-spec.ts`; creada suite de integración HTTP `accounts-rbac.integration.spec.ts` validando `401` sin token, `403` para `STAFF` y `PLAYER`, `200`/`201` para `ADMIN` y `400` DTOs/`forbidNonWhitelisted` en los **8 endpoints**.
+  - **Frontend (`front-tamanaco/` — `874ff86`)**:
+    - Nuevo modelo `src/app/shared/models/account.model.ts` y método `AuthService.refreshSession()`.
+    - Feature modular `src/app/features/accounts/`: `AccountsService` (8 métodos HTTP), `AccountActionModal` (6 modos in-place con `ReactiveFormsModule`, Signals, protección visual último `ADMIN`, confirmación reforzada en auto-modificación/auto-eliminación, CSS `3.71 kB` crudo) y `ManageAccounts` (5 KPIs, panel desplegable de matriz de roles, 2 pestañas **Cuentas activas** y **Jugadores sin acceso**, filtros combinados, indicador `(Tú)`, identidad **`Liga de Tenis Tamanaco`**, manejo de `refreshSession()`/`logout()` ante auto-modificación, CSS `5.34 kB` compilado).
+    - Ruta `/backoffice/accounts` (`RenderMode.Client`, `permissionGuard('accounts:read')`) en `app.routes.ts`.
+    - `BackofficeSidebar`: enlace `Cuentas` → `Gestor de cuentas` estrictamente oculto sin `accounts:read` (`STAFF`).
+    - Vitest: nuevos `accounts.service.spec.ts`, `manage-accounts.spec.ts` y ampliación de `backoffice-sidebar.spec.ts`.
+  - **Notion**: ficha `SPEC-028` (`44239948fd4481c38142c374619175d1`) movida a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`) — Ronda 1**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) sobre `874ff86`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0 | `ng build --configuration production`: exit 0 (3 rutas prerenderizadas; bundle inicial `843.26 kB`; `manage-accounts.css` `5.34 kB`, `account-action-modal.css` `< 4 kB` — todos `< 8 kB`).
+    - Jest Backend: **`30/30` suites, `148/148` tests PASSED**.
+    - Vitest Frontend (`accounts/` + `backoffice-sidebar`): **`3/3` suites, `9/9` tests PASSED**.
+    - Seguridad: 0 `.env`, 0 secretos, 0 SQL sin parametrizar, 0 sinks XSS, 8/8 endpoints `/accounts/**` protegidos por RBAC + `ParseIntPipe` + `ValidationPipe`.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/auth-rbac.e2e-spec.ts` no corrió contra PostgreSQL vivo en esta máquina (matriz HTTP RBAC validada vía Jest en `accounts-rbac.integration.spec.ts`).
+  - Advertencias menores no bloqueantes registradas en `PROJECT_CONTEXT.md` (TOCTOU teórico entre últimos 2 `ADMIN`, `result.affected`, `@MaxLength(255)` en `CreateProfileDto.email`, `refreshSession` ante 5xx, Prettier en `src/auth/**`, pipe `date` sin `'UTC'`, agrupar matriz de permisos por `perm.module`).
+  - **Gate 3 ejecutado (2026-12-26)**: **PR #11** abierto hacia `dev` (sin auto-merge): https://github.com/freddybit/tamanaco-tennis-management/pull/11. Pendiente revisión y merge del usuario hacia `dev`.
+
+---
+
+## 2026-12-26 — [DESIGN-028] Cierre Gate 1 y Diseño Técnico del Gestor de Cuentas y Staff (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2; rama objetivo `feature/SPEC-028-accounts-and-staff-manager`)
+- **Spec / Diseño**: `docs/specs/SPEC-028-accounts-and-staff-manager/{spec,design}.md` (extiende `docs/adr/0001-rbac-jwt-architecture.md`; sin nuevo ADR)
+- **Cambios realizados**:
+  - **Gate 1 (`SPEC-028/spec.md`)**: marcado como aprobado por el usuario (2026-12-26).
+  - **Diseño (`SPEC-028/design.md`)**: arquitectura RBAC en doble barrera (UI + API con re-hidratación inmediata vía `JwtAuthGuard`), diagrama Mermaid de secuencia, confirmación de **0 cambios DDL** (39 tablas, 56 FKs, 26 permisos), contratos de los **8 endpoints** en `@Controller('accounts')` (incl. `GET /accounts/unlinked-players`, `PATCH /accounts/profiles/:profileKey/email`, `PATCH /accounts/profiles/:profileKey/password`, `DELETE /accounts/profiles/:profileKey` y endurecimiento contra rol `PLAYER` sin `playerKey`), DTOs `class-validator`, método `refreshSession()` en `AuthService` frontend, feature modular `front-tamanaco/src/app/features/accounts/` (`ManageAccounts` + `AccountActionModal` con 6 modos, presupuesto CSS `< 4 kB` / `< 8 kB`, branding `Liga de Tenis Tamanaco`) y matriz de pruebas mapeada a los 8 escenarios *Given/When/Then*.
+  - **Notion**: ficha `SPEC-028` (`44239948fd4481c38142c374619175d1`) actualizada a `Pendiente Gate 2`.
+- **Decisiones tomadas**: no crear nuevo ADR (extiende `ADR-0001`) y no modificar `sql/`, `api-tamanaco/` ni `front-tamanaco/` hasta recibir aprobación humana explícita de **Gate 2**.
+- **Verificación y SQA**: contratos contrastados contra `auth.module.ts`, `jwt-auth.guard.ts`, `permissions.guard.ts`, `accounts.controller.ts`, `accounts.service.ts`, `auth.repository.ts`, `accounts.service.spec.ts`, `payments-anti-idor.integration.spec.ts`, `auth.service.ts` (front), `auth.interceptor.ts`, `backoffice-sidebar.html`, `app.routes.ts`, `app.routes.server.ts`, `angular.json` y `manage-finances`.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** para crear rama `feature/SPEC-028-accounts-and-staff-manager` e iniciar Equipo 3 (Implementación + Verificadores paralelos) ↔ Equipo 4 (SQA).
+
+---
+
+## 2026-12-26 — [SPEC-028] Análisis de Requisitos: Gestor de Cuentas de Administradores, Staff y Activación de Jugadores (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de spec antes de Gate 1; rama objetivo `feature/SPEC-028-accounts-and-staff-manager`)
+- **Spec / Diseño**: `docs/specs/SPEC-028-accounts-and-staff-manager/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creada ficha `SPEC-028` (`https://app.notion.com/p/44239948fd4481c38142c374619175d1?pvs=204`) en *Requisitos y Prototipos por Módulo* (`Módulo: Cuentas`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`) y vinculada en *Prototipo Cuentas* (`TMN-1`, sección 6).
+  - **Git (`docs/specs/`)**: redactado contrato espejo `spec.md` con reglas `RN-1..RN-9`, matriz RBAC y 8 escenarios *Given/When/Then*.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - **Activación de jugadores (`PLAYER`)**: sí incluir pestaña/acción aparte (**Jugadores sin acceso**) para activar cuentas de jugadores existentes sin `Profile` (`GET /accounts/unlinked-players` + `POST /accounts/profiles`).
+  - **Mantenimiento de cuentas (0 cambios DDL)**: incluir reseteo de contraseña (`PATCH /accounts/profiles/:profileKey/password`), edición de correo (`PATCH /accounts/profiles/:profileKey/email`) y eliminación física de cuenta (`DELETE /accounts/profiles/:profileKey`), preservando al `Player` si está vinculado y limpiando el `Email` huérfano (`Player_profileKey IS NULL`) en cuentas Admin/Staff sin jugador.
+  - **Protección anti-lockout**: bloquear (`400 Bad Request`) la remoción de `ADMIN` y la eliminación de cuenta solo cuando sea el último `ADMIN` activo (`adminCount <= 1`); si existen ≥ 2 `ADMIN` y el usuario se auto-edita/elimina, la UI muestra advertencia reforzada y refresca/cierra sesión o redirige fuera de `/backoffice/accounts`.
+  - **Nombre visible (`displayName`)**: mantener la derivación actual sin alterar la tabla `Profile` (0 cambios DDL).
+  - **Aislamiento RBAC y branding**: reutilizar exclusivamente `accounts:read` y `accounts:manage` (solo `ADMIN`, 26 permisos en `sql/insert-rbac.sql`), bloquear `PLAYER` en cuentas sin `playerKey`, ocultar sección en `BackofficeSidebar` para `STAFF`, proteger `/backoffice/accounts` con `permissionGuard`, y usar identidad **`Liga de Tenis Tamanaco`**.
+- **Verificación y SQA**: ficha creada en Notion, `TMN-1` actualizado y contrato `spec.md` sincronizado bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** antes de pasar a Equipo 2 (`team-2-design`). Sin cambios en `sql/`, `api-tamanaco/` ni `front-tamanaco/`.
+
+---
+
+## 2026-12-26 — [SPEC-027] Implementación, Verificación Paralela y SQA en Verde (Reportes Exclusivamente en PDF — Liga de Tenis Tamanaco)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (creada desde `dev` `41ad31b`; **PR #10**: https://github.com/freddybit/tamanaco-tennis-management/pull/10; commits trazables: `6807e32`, `5827405`, `e31a364`, `df13e37`, `a6d6225`, `5b87950`)
+- **Spec / Diseño**: `docs/specs/SPEC-027-pdf-only-league-reports-and-statement-redesign/{spec,design}.md`, `docs/adr/0006-pdf-only-institutional-reporting-architecture.md`
+- **Cambios realizados**:
+  - **BD (`sql/`)**: sin cambios (39 tablas, 56 FKs, 26 permisos RBAC).
+  - **Backend (`api-tamanaco/` — `e31a364`, `a6d6225`)**:
+    - Copiado logo oficial circular sin flama a `src/assets/logos/logo-tamanaco-sin-fuego.png` y configurado `"assets": ["assets/**/*"]` en `nest-cli.json` (verificado en `dist/`).
+    - Desinstalado `exceljs` (-151 paquetes) y eliminados `csv.util.ts` y `csv.util.spec.ts`.
+    - DTOs `charges-query.dto.ts`, `payments-query.dto.ts`, `statement-query.dto.ts` restringidos a `@IsOptional() @IsIn(['pdf'])` (`400 Bad Request` para `csv`/`xlsx`); `SelfAccountQueryDto` y anti-IDOR intactos.
+    - Nuevo motor editorial `src/payments/utils/pdf-layout.util.ts` (`drawLeagueHeader` con logo `52×52 pt` y `LIGA DE TENIS TAMANACO`, `drawKpiRow`, `drawPdfTable` con cabeceras repetibles/zebra/totales/altura dinámica, y `drawLeagueFooters` fijando `margins.bottom = 0` + `lineBreak: false` para evitar páginas extra en blanco).
+    - Rediseñados `StatementExportService` (Portrait, tarjeta titular sin estado/morosidad/`Club Tamanaco`, 4 KPIs limpios y 3 tablas reales: Cargos, Pagos multi-divisa `SPEC-026` y Movimientos) y `FinancesExportService` (Landscape: Reporte de Cargos y Reporte de Pagos + `Detalle de Imputaciones`).
+    - Pruebas Jest actualizadas (`statement-export.service.spec.ts` y `finances-export.service.spec.ts` con extractor `zlib` y conteo exacto `/Type /Page`, `payments-anti-idor.integration.spec.ts` y `test/payments.e2e-spec.ts`).
+  - **Frontend (`front-tamanaco/` — `df13e37`, `a6d6225`)**:
+    - Nuevo helper `period-presets.util.ts` (*Mes actual*, *Últimos 30 días*, *Año actual*, *Histórico completo*) + `period-presets.util.spec.ts`.
+    - `FinancesService`: 4 exportaciones fijadas a `format=pdf`.
+    - `AccountDetails`: barra de selección de período + atajos (`aria-pressed`) y botón único **Descargar Estado PDF**; receptor por defecto `Liga de Tenis Tamanaco`.
+    - `PlayerSelfProfile`: atajos de período, solo **Descargar PDF** (sin CSV) y textos `Liga de Tenis Tamanaco`.
+    - `ManageCharges` y `ManagePayments`: botón único **Exportar PDF** (sin CSV/Excel) y receptor por defecto `Liga de Tenis Tamanaco`. `ManageFinances`: subtítulo actualizado a `Liga de Tenis Tamanaco`.
+    - Vitest actualizado en `finances.service.spec.ts`, `account-details.spec.ts`, `player-self-profile.spec.ts`, `manage-charges.spec.ts` y `manage-payments.spec.ts`.
+  - **Notion**: ficha `SPEC-027` (`44239948fd448132bb23f06a185b3ba1`) movida a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`)**: Ronda 1 detectó un bug crítico real (`DB: PASS`, `Frontend: PASS`, `Backend: FAIL` porque `drawLeagueFooters` agregaba una página extra en blanco por cada página al no desactivar `margins.bottom`/`lineBreak`) → corregido en `a6d6225` con aserciones de `/Type /Page` → **Ronda 2: `overall_status: PASS` (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, `0` bloqueantes)**.
+  - **SQA (`run_sqa_pipeline.py`) sobre `a6d6225`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, `0` defectos):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 (`dist/assets/logos/logo-tamanaco-sin-fuego.png` presente) | `tsc --noEmit`: exit 0 | `ng build --configuration production`: exit 0 (3 rutas prerenderizadas; bundle inicial `793.63 kB`; `account-details.css` `6.16 kB`, `player-self-profile.css` `5.44 kB`).
+    - Jest Backend: **`29/29` suites, `138/138` tests PASSED**.
+    - Vitest Frontend (`finances/`): **`13/13` suites, `31/31` tests PASSED**.
+    - Seguridad: 0 `.env`, 0 secretos, 0 SQL inseguro, 0 sinks XSS, 0 referencias restantes a `exceljs`/`csv.util`.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/payments.e2e-spec.ts` no corrió contra PostgreSQL vivo localmente.
+  - **Gate 3 aprobado y mergeado (2026-12-26)**: **PR #10** (https://github.com/freddybit/tamanaco-tennis-management/pull/10) abierto y mergeado hacia `dev`.
+
+---
+
+## 2026-12-26 — [DESIGN-027] Cierre Gate 1 y Diseño Técnico + ADR-0006 de Reportes Solo PDF Liga de Tenis Tamanaco (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (desde `dev` `41ad31b`)
+- **Spec / Diseño**: `docs/specs/SPEC-027-pdf-only-league-reports-and-statement-redesign/{spec,design}.md`, `docs/adr/0006-pdf-only-institutional-reporting-architecture.md`
+- **Cambios realizados**:
+  - **Gate 1 (`SPEC-027/spec.md`)**: marcado como aprobado por el usuario (2026-12-26).
+  - **ADR-0006**: documentada la arquitectura exclusivamente en PDF (`pdfkit@0.17.2` + `pdf-layout.util.ts`), eliminación de `exceljs` y `csv.util.ts`, embebido de `logo-tamanaco-sin-fuego.png` vía `nest-cli.json` (`assets`), separación de privacidad en el PDF del jugador y verificación automatizada descomprimiendo streams PDF con `zlib.inflateSync`.
+  - **Diseño (`SPEC-027/design.md`)**: contratos solo-PDF en los 4 endpoints (`format=csv`/`xlsx` → `400 Bad Request`, sin cambios BD: 39 tablas/56 FKs/26 permisos), diseño tabular editorial para Estado de Cuenta (4 KPIs limpios + 3 tablas reales), Reporte de Cargos PDF y Reporte de Pagos PDF (Landscape), helper `period-presets.util.ts`, selector de período con atajos en `AccountDetails` y `PlayerSelfProfile`, branding `Liga de Tenis Tamanaco` y estrategia de pruebas mapeada a los 7 escenarios *Given/When/Then*.
+  - **Notion**: ficha `SPEC-027` (`44239948fd448132bb23f06a185b3ba1`) actualizada a `Pendiente Gate 2`.
+- **Decisiones tomadas**: no modificar `sql/`, `api-tamanaco/` ni `front-tamanaco/` hasta recibir aprobación explícita de **Gate 2**.
+- **Verificación y SQA**: contratos contrastados contra `nest-cli.json`, `package.json`, `charges-query.dto.ts`, `payments-query.dto.ts`, `statement-query.dto.ts`, controladores, `finances.service.ts`, `manage-charges`, `manage-payments`, `account-details` y `player-self-profile`.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** para iniciar Equipo 3 (Implementación + Verificadores) ↔ Equipo 4 (SQA).
+
+---
+
+## 2026-12-26 — [SPEC-027] Análisis de Requisitos: Reportes Exclusivamente en PDF y Rediseño Institucional Liga de Tenis Tamanaco (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (creada desde `dev` `41ad31b`)
+- **Spec / Diseño**: `docs/specs/SPEC-027-pdf-only-league-reports-and-statement-redesign/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creada ficha `SPEC-027` (`https://app.notion.com/p/44239948fd448132bb23f06a185b3ba1?pvs=204`) en *Requisitos y Prototipos por Módulo* (`Módulo: Pagos`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`).
+  - **Git (`docs/specs/`)**: redactado contrato espejo `spec.md` con reglas `RN-1..RN-8` y 7 escenarios *Given/When/Then*.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - **Solo formato PDF**: eliminar Excel (`.xlsx`) y CSV (`.csv`) en endpoints, dependencias (`exceljs`, `csv.util.ts`) y botones del frontend; Historial de Cargos e Historial de Pagos también exportan en PDF.
+  - **Branding y logo oficial**: **`Liga de Tenis Tamanaco`** (no `Club Tamanaco`) con sello circular sin flama (`logo-tamanaco-sin-fuego.png`) en los 3 PDFs y actualización de textos en pantallas de Finanzas/Perfil (incluyendo receptor por defecto en pagos).
+  - **Estado de cuenta limpio y seleccionable por período**: selector `Desde`/`Hasta` + atajos rápidos en `AccountDetails` y `PlayerSelfProfile`; ocultar del PDF datos internos (`Activa/Suspendida/Cerrada`, `Al día/Moroso`, `Límite de Crédito`, `Crédito Disponible`); resumen limpio de 4 indicadores (`Saldo Anterior`, `Cargos del Período`, `Pagos del Período`, `Saldo Final` con etiqueta humana); y tablas reales con cabeceras repetibles y totales para Cargos, Pagos (multi-divisa `SPEC-026`) y Movimientos.
+- **Verificación y SQA**: ficha creada en Notion y contrato `spec.md` sincronizado bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** antes de pasar a Equipo 2 (`team-2-design`). Sin cambios en `sql/`, `api-tamanaco/` ni `front-tamanaco/`.
+
+---
+
+## 2026-12-26 — [SPEC-026] Implementación, Verificación Paralela y SQA en Verde (Registro Multi-divisa de Pagos con Conversión a USD)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-026-multicurrency-payment-conversion` (creada desde `dev` `6b69a7d`; **PR #9**: https://github.com/freddybit/tamanaco-tennis-management/pull/9; commits trazables: `e293c88`, `fa1d47a`, `10f7f51`, `c98c7ce`, `fb05b47`, `f3732c5`)
+- **Spec / Diseño**: `docs/specs/SPEC-026-multicurrency-payment-entry-and-usd-conversion/{spec,design}.md`, `docs/adr/0005-multicurrency-payment-conversion-and-additive-migration.md`
+- **Cambios realizados**:
+  - **BD (`sql/` & `.agents/scripts/` — `fa1d47a`)**: `sql/create.sql` (`Payment.originalAmount NUMERIC(12,2) NOT NULL`, `Payment.bolivarExchange` ampliada a `NUMERIC(12,4) NOT NULL`), nuevos `sql/apply-multicurrency-payments-update.sql` y `.agents/scripts/apply-multicurrency-payments-db.js` (migración aditiva e idempotente sin `drop.sql` con backfill `WHERE originalamount IS NULL`). Se mantienen 39 tablas, 56 FKs y 26 permisos.
+  - **Backend (`api-tamanaco/` — `10f7f51`, `fb05b47`)**: `payment.entity.ts` 1:1 con DDL; `money.util.ts` (`toRateUnits`, `fromRateUnits`, `roundRate`, `roundHalfUpDiv`, `convertPaymentToUsd` con aritmética exacta `BigInt`: `USD` tasa fija `1`, `VES` dividiendo `originalAmount / rate`, `EUR` multiplicando `originalAmount * rate`, rango `>= $0.01` y `<= $99,999,999.99`); `CreatePaymentDto`/`UpdatePaymentDto` (`originalAmount` reemplaza `paymentAmount` vía `forbidNonWhitelisted`, `bolivarExchange` opcional hasta 4 dec.); `PaymentsService` (`create` autoritativo, `update` normalizando `badge`, `400` al cambiar a `VES`/`EUR` sin tasa, auto-fijación `1` al pasar a `USD`, reversión y re-imputación atómica); `finance-mapper.util.ts` (`originalAmount`, `roundRate`, `vesEquivalent` exacto); `finances-accounts.service.ts` (descripciones de movimientos enriquecidas); `csv.util.ts` (`decimals?: number` configurable); `finances-export.service.ts` (CSV/XLSX con `Monto Recibido`, `Divisa`, `Tasa` a 4 dec. y `Monto Contable (USD)`); `statement-export.service.ts` (PDF/CSV con monto original, tasa 4 dec. y abonado USD); pruebas actualizadas en `money.util.spec.ts`, `payments.service.spec.ts`, `finances-export.service.spec.ts`, `finances-accounts.service.spec.ts`, `statement-export.service.spec.ts` y `test/payments.e2e-spec.ts`.
+  - **Frontend (`front-tamanaco/` — `c98c7ce`, `fb05b47`)**: `finance.model.ts`, nueva utilidad `currency-conversion.util.ts` (`previewUsdConversion` con `BigInt` espejo del backend, formateadores y etiquetas dinámicas), evolución de `AccountDetails`, `ManagePayments` y `PlayerSelfProfile` (selector divisa primero, tasa bloqueada en `1` para `USD` y editable hasta 4 dec. en `VES`/`EUR`, preservación de tasa `1.0000` al editar `EUR`, vista previa USD en vivo, alerta `< $0.01 USD`, imputación manual validada contra el USD convertido, y tablas con `Monto Recibido` + `Tasa` + `Monto Contable (USD)`); nuevos tests Vitest `currency-conversion.util.spec.ts` y `account-details.spec.ts`, más actualización de `finances.service.spec.ts`, `manage-payments.spec.ts` y `player-self-profile.spec.ts`.
+  - **Notion**: ficha `SPEC-026` (`TMN-31`) movida a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`)**: Ronda 1 detectó 2 bloqueantes reales (`DB: PASS`, `Backend: FAIL` por tasas redondeadas a 2 dec. en `csv.util.ts`, `Frontend: FAIL` por `isConvertedAmountTooLow` aplicado a `accountSettingsForm` y `chargeForm` en `account-details.html`) → corregidos en `fb05b47` → **Ronda 2: `overall_status: PASS` (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, `0` bloqueantes)**.
+  - **SQA (`run_sqa_pipeline.py`) sobre `fb05b47`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, `0` defectos):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0 | `ng build --configuration production`: exit 0 (3 rutas prerenderizadas; bundle inicial `792.10 kB`; `account-details.css` `6.16 kB`, `player-self-profile.css` `5.44 kB` — todos `< 8 kB`).
+    - Jest Backend: **`30/30` suites, `143/143` tests PASSED**.
+    - Vitest Frontend (`finances/`): **`12/12` suites, `28/28` tests PASSED**.
+    - Seguridad: 0 `.env`, 0 secretos, SQL parametrizado, DTOs cerrados anti-IDOR, anti-CSV-injection, 0 sinks XSS.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/payments.e2e-spec.ts` y la doble corrida de `apply-multicurrency-payments-db.js --target=test` no pudieron ejecutarse contra PostgreSQL vivo en esta máquina.
+  - **Gate 3 ejecutado (2026-12-26)**:
+    - **Neon dev migrado e idempotente (x2)**: `MULTICURRENCY_PAYMENTS_UPDATE_OK: { total_payments: 3, null_original_amounts: 0 }` (`payment.originalamount: numeric(12,2) nullable=NO`, `payment.bolivarexchange: numeric(12,4) nullable=NO`, `payment.paymentamount: numeric(10,2) nullable=NO`).
+    - **PR #9 abierto hacia `dev`** (sin auto-merge): https://github.com/freddybit/tamanaco-tennis-management/pull/9. Pendiente revisión y merge del usuario hacia `dev`.
+
+---
+
+## 2026-12-26 — [DESIGN-026] Merge PR #8, Cierre Gate 1 y Diseño Técnico + ADR-0005 de Pagos Multi-divisa (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `feature/SPEC-026-multicurrency-payment-conversion` (creada desde `dev` `6b69a7d`, tras merge de **PR #8** `SPEC-023..025`)
+- **Spec / Diseño**: `docs/specs/SPEC-026-multicurrency-payment-entry-and-usd-conversion/{spec,design}.md`, `docs/adr/0005-multicurrency-payment-conversion-and-additive-migration.md`
+- **Cambios realizados**:
+  - **Git / PR #8**: mergeado PR #8 (`SPEC-023..025`) hacia `dev` (`6b69a7d`), sincronizado `dev` local y creada rama `feature/SPEC-026-multicurrency-payment-conversion`.
+  - **Gate 1 (`SPEC-026/spec.md`)**: aprobado con las 3 precisiones de contrato (`originalAmount` reemplaza `paymentAmount` en body vía `forbidNonWhitelisted`, tasa `1` fija/opcional en `USD` y `400` al cambiar `badge` a `VES`/`EUR` sin tasa en `PATCH`, `vesEquivalent` exacto desde `originalAmount` y evolución de columnas en CSV/Excel/PDF).
+  - **ADR-0005**: documentada la decisión de persistir `originalAmount NUMERIC(12,2) NOT NULL`, ampliar `bolivarExchange` a `NUMERIC(12,4) NOT NULL`, ejecutar conversión autoritativa en servidor con aritmética exacta `BigInt` (`roundHalfUpDiv`), mantener el libro mayor en `USD` y aplicar migración aditiva e idempotente sin `drop.sql`.
+  - **Diseño (`SPEC-026/design.md`)**: plan de migración `sql/apply-multicurrency-payments-update.sql` + `.agents/scripts/apply-multicurrency-payments-db.js` para Neon dev, entidad TypeORM, `roundRate`/`convertPaymentToUsd` en `money.util.ts`, DTOs, reglas de `PaymentsService`, actualización de exportaciones (`SPEC-023`) y estado de cuenta (`SPEC-024`), utilidad/formularios/previews en `AccountDetails`/`ManagePayments`/`PlayerSelfProfile` (presupuesto `account-details.css < 7.8 kB`) y matriz de pruebas mapeada a los 7 escenarios *Given/When/Then*.
+  - **Notion**: ficha `SPEC-026` (`TMN-31`) actualizada a `Pendiente Gate 2` con enlaces a `spec.md`, `design.md` y `ADR-0005`.
+- **Decisiones tomadas**: no modificar `sql/`, `api-tamanaco/` ni `front-tamanaco/` hasta recibir aprobación humana explícita de **Gate 2**.
+- **Verificación y SQA**: merge PR #8 confirmado en `dev` (`6b69a7d`); contratos contrastados contra `sql/create.sql`, `payment.entity.ts`, `money.util.ts`, `payments.service.ts`, `finance-mapper.util.ts`, `finances-export.service.ts`, `statement-export.service.ts`, `finances-accounts.service.ts`, `finance.model.ts` y tamaños actuales de CSS (`account-details.css` `7.37 kB`).
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** para iniciar Equipo 3 (Implementación + Verificadores paralelos) ↔ Equipo 4 (SQA).
+
+---
+
+## 2026-12-26 — [SPEC-023..025] Implementación, Verificación Paralela y SQA en Verde (Exportaciones y Estado de Cuenta Anti-IDOR)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-023-025-payments-exports-and-statement` (commits trazables desde `dev`: `9d18ed7`, `2bf0a4f`, `6caf2cd`, `68971cb`, `9b9ce81`; pendiente PR hacia `dev` — Gate 3)
+- **Spec / Diseño**: `docs/specs/SPEC-023-.../{spec,design}.md`, `docs/specs/SPEC-024-.../{spec,design}.md`, `docs/specs/SPEC-025-.../{spec,design}.md`, `docs/adr/0004-finance-exports-and-anti-idor-statement-architecture.md`
+- **Cambios realizados**:
+  - **BD (`sql/`)**: sin cambios DDL (39 tablas, 56 FKs, 26 permisos reutilizando `payments:read` y `payments:read_self`).
+  - **Backend (`api-tamanaco/` — `2bf0a4f`, `6caf2cd`, `9b9ce81`)**:
+    - Dependencias: `exceljs`, `pdfkit@0.17.2` (build CJS estable compatible con Jest y Node 22) y `@types/pdfkit`.
+    - CORS en `src/main.ts`: `exposedHeaders: ['Content-Disposition']`.
+    - `SPEC-023`: `date-range.util.ts`, `csv.util.ts` (BOM UTF-8, RFC-4180, mitigación CWE-1236, nombres sanitizados), `charges-query.dto.ts`, `payments-query.dto.ts`, enriquecimiento de `finance.interfaces.ts`/`finance-mapper.util.ts` (`originType`, `originLabel`, `isDoublesSplit`, `vesEquivalent`, `accountNumber`), `charge.repository.ts`/`payment.repository.ts` (`participation.double`, filtros `singles`/`doubles`, `countByFilters`), `FinancesExportService` (`MAX_EXPORT_ROWS = 10_000`, Excel `Cargos`+`Resumen` excluyendo anulados del neto, `Pagos`+`Detalle de Imputaciones`), y `@Get('export')` declarado antes de `@Get(':id')` en `ChargesController` y `PaymentsController`.
+    - `SPEC-024`: `statement-query.dto.ts` (`SelfAccountQueryDto` vacío, `StatementQueryDto`, `StatementExportQueryDto` con `ValidationPipe(forbidNonWhitelisted)`), `buildAccountStatement`/`getMyStatement`/`getAccountStatementById` en `FinancesAccountsService` (saldo corrido exacto en centavos, `CANCELLED` sin efecto en saldo, `openingBalance`/`closingBalance`), `StatementExportService` (`pdfkit` institucional con altura dinámica `doc.heightOfString` y CSV seguro), rutas `my-account/statement`, `my-account/statement/export` y `accounts/:accountKey/statement/export`, suite de integración HTTP anti-IDOR `payments-anti-idor.integration.spec.ts` y ampliación E2E `test/payments.e2e-spec.ts` (`PLAYER A` vs `PLAYER B`).
+  - **Frontend (`front-tamanaco/` — `68971cb`, `9b9ce81`)**:
+    - `finance.model.ts`, `finances.service.ts` (`getCharges`, `exportCharges`, `exportPayments`, `getMyStatement`, `exportMyStatement`, `exportAccountStatement` como `Blob`), `download-blob.util.ts` (SSR-safe con fallback `FileReader` para `jsdom`), `finance-labels.util.ts`.
+    - Ruta `/backoffice/finances/charges` (`RenderMode.Client`, `permissionGuard('payments:read')`), 4ta pestaña en `FinancesNav` y `BackofficeSidebar`, nueva página `ManageCharges`, filtro `accountKey` + exportación + equivalente `Bs.` en `ManagePayments`, barra de descargas PDF/CSV/Excel en `AccountDetails`, y ampliación de `PlayerSelfProfile` (`/my-profile`: 4 pestañas incl. `Mis Torneos` sin regresión, filtro fechas con saldo inicial/cierre, descargas autenticadas PDF/CSV).
+    - Pruebas Vitest: `download-blob.util.spec.ts`, `manage-charges.spec.ts`, `manage-payments.spec.ts`, actualización de `finances.service.spec.ts` y `player-self-profile.spec.ts`.
+  - **Notion**: fichas `SPEC-023`, `SPEC-024` y `SPEC-025` actualizadas a `Listo para Despliegue` (`SPEC-026` intacta como bloque posterior pendiente Gate 1).
+- **Verificación y SQA**:
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`)**: Ronda 1 **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, `0` bloqueantes) + 3 mejoras de pulido aplicadas en `9b9ce81` (altura dinámica PDF, `#accountNumber` en `ManageCharges`, `vesEquivalent != null`).
+  - **SQA (`run_sqa_pipeline.py`) sobre `9b9ce81`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, `0` defectos):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0 | `ng build --configuration production`: exit 0 (3 rutas prerenderizadas; bundle inicial `788.57 kB`; `account-details.css` `6.16 kB`, `player-self-profile.css` `5.44 kB` — todos `< 8 kB`).
+    - Jest Backend: **`30/30` suites, `133/133` tests PASSED** (incl. `payments-anti-idor.integration.spec.ts`).
+    - Vitest Frontend: **`10/10` suites, `21/21` tests PASSED** en `finances/` (`27/33` suites, `58/64` tests en corrida completa; 6 fallos preexistentes en scaffolds CLI no tocados).
+    - Seguridad: 0 `.env`, 0 secretos, SQL parametrizado, DTOs cerrados anti-IDOR, anti-CSV-injection, `Cache-Control: no-store`, 0 sinks XSS.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/payments.e2e-spec.ts` no corrió contra PostgreSQL real en esta máquina (matriz anti-IDOR HTTP validada en Jest vía `payments-anti-idor.integration.spec.ts`).
+  - **Gate 3**: esperando aprobación humana para push, PR y merge de `feature/SPEC-023-025-payments-exports-and-statement` hacia `dev`. Bloque posterior `SPEC-026` (registro multi-divisa con `originalAmount`) listo en `docs/specs/SPEC-026-.../spec.md`.
+
+---
+
+## 2026-12-26 — [DESIGN-023..025] Diseño Técnico y ADR-0004 de Exportaciones y Estado de Cuenta Propio Anti-IDOR (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2; `SPEC-026` reservada para bloque posterior)
+- **Spec / Diseño**: `docs/specs/SPEC-023-backoffice-charges-and-payments-exports/design.md`, `docs/specs/SPEC-024-player-self-statement-and-anti-idor-isolation/design.md`, `docs/specs/SPEC-025-frontend-finances-exports-and-self-statement-ui/design.md`, `docs/adr/0004-finance-exports-and-anti-idor-statement-architecture.md`
+- **Cambios realizados**:
+  - **ADR-0004**: documentadas las decisiones clave (generación server-side con `exceljs`, `pdfkit` + `@types/pdfkit` y helper nativo `csv.util.ts` con UTF-8 BOM y neutralización contra *CSV Formula Injection*; aislamiento **anti-IDOR en doble capa** combinando `ValidationPipe(forbidNonWhitelisted: true)` con RBAC + derivación exclusiva de `@CurrentUser()`; límite `MAX_EXPORT_ROWS = 10_000`; normalización inclusiva de fechas `date-range.util.ts`; `exposedHeaders: ['Content-Disposition']` en CORS; descargas `Blob` autenticadas en Angular y control de presupuesto CSS `< 8 kB`).
+  - **Diseño `SPEC-023`**: DTOs `ChargesQueryDto`/`ChargesExportQueryDto`/`PaymentsQueryDto`/`PaymentsExportQueryDto`, origen `Producto`/`Torneo Singles`/`Torneo Dobles (50/50)` vía `participation.double`, `countByFilters`, `FinancesExportService` (hojas `Cargos`+`Resumen` excluyendo anulados del neto, y `Pagos`+`Detalle de Imputaciones` con `vesEquivalent`) y rutas `@Get('export')` declaradas antes de `@Get(':id')`.
+  - **Diseño `SPEC-024`**: `SelfAccountQueryDto` vacío, `StatementQueryDto`, `StatementExportQueryDto`, algoritmo `buildAccountStatement` en centavos exactos (`openingBalance`/`runningBalance`/`closingBalance` con `CANCELLED` sin efecto en saldo), `StatementExportService` (PDF institucional con `pdfkit` y CSV seguro), rutas `my-account/statement`, `my-account/statement/export`, `accounts/:accountKey/statement/export` y plan E2E anti-IDOR (`PLAYER A` vs `PLAYER B` + `ADMIN` + `STAFF`).
+  - **Diseño `SPEC-025`**: ruta `/backoffice/finances/charges` (`RenderMode.Client`, `permissionGuard('payments:read')`), 4ta pestaña en `FinancesNav` y `BackofficeSidebar`, `ManageCharges`, filtro `accountKey` + exportación en `ManagePayments`, descargas PDF/CSV/Excel en `AccountDetails` (`account-details.css < 7.8 kB`), ampliación de `PlayerSelfProfile` (`/my-profile`, 4 pestañas + filtro fechas + PDF/CSV), `download-blob.util.ts` y pruebas Vitest.
+  - **Specs & Notion**: Gate 1 marcado como aprobado en `SPEC-023..025/spec.md`; las 3 fichas actualizadas a `Pendiente Gate 2` en Notion (`SPEC-026` intacta como bloque posterior).
+- **Decisiones tomadas**: ejecutar la implementación en 1 rama feature (`feature/SPEC-023-025-payments-exports-and-statement`) desde `dev` con commits trazables por spec (`SPEC-023` → `SPEC-024` → `SPEC-025`), seguido de Verificadores paralelos (`verify_implementation.py`) y SQA (`run_sqa_pipeline.py`).
+- **Verificación y SQA**: contratos verificados contra `main.ts`, `payments.module.ts`, `money.util.ts`, `participation.entity.ts`, `app.routes.ts`, `app.routes.server.ts`, `auth.interceptor.ts`, `backoffice-sidebar.html` y tamaños actuales de CSS (`account-details.css` 7.37 kB, `player-self-profile.css` 4.83 kB).
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** antes de iniciar Equipo 3 (Implementación + Verificadores + SQA).
+
+---
+
+## 2026-12-26 — [SPEC-026] Análisis de Requisitos de Registro Multi-divisa de Pagos con Conversión a USD (Bloque Posterior — Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de spec antes de Gate 1; bloque posterior separado a `SPEC-023..025`)
+- **Spec / Diseño**: `docs/specs/SPEC-026-multicurrency-payment-entry-and-usd-conversion/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creada ficha `SPEC-026` en *Requisitos y Prototipos por Módulo* (`Módulo: Pagos`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`) y vinculada en *Prototipo Pagos* (`TMN-2`) como bloque posterior independiente.
+  - **Git (`docs/specs/`)**: redactado contrato espejo `spec.md` sin alterar `SPEC-023`, `SPEC-024` ni `SPEC-025`.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - **Conversión a USD**: `USD` tasa fija `1` (`USD = originalAmount`) | `VES` tasa en Bs/USD (`USD = round(originalAmount / bolivarExchange, 2)`) | `EUR` tasa en USD/EUR (`USD = round(originalAmount * bolivarExchange, 2)`). Libro mayor permanece en `USD`.
+  - **BD**: agregar `Payment.originalAmount NUMERIC(12,2) NOT NULL`, ampliar `Payment.bolivarExchange` a `NUMERIC(12,4) NOT NULL`, y aplicar migración aditiva e idempotente (sin `drop.sql`) con backfill seguro en Neon dev.
+  - **Secuenciación**: bloque separado posterior a `SPEC-023..025` (rama objetivo `feature/SPEC-026-multicurrency-payment-conversion`).
+- **Verificación y SQA**: ficha creada en Notion, `TMN-2` actualizado y contrato `spec.md` sincronizado bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** (para iniciar Diseño de `SPEC-023..025` primero, dejando `SPEC-026` lista para su bloque posterior). Sin cambios en `sql/`, `api-tamanaco/` ni `front-tamanaco/`.
+
+---
+
+## 2026-12-26 — [SPEC-023..025] Análisis de Requisitos de Exportaciones y Estado de Cuenta Propio Anti-IDOR (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de specs antes de Gate 1)
+- **Spec / Diseño**: `docs/specs/SPEC-023-backoffice-charges-and-payments-exports/spec.md`, `docs/specs/SPEC-024-player-self-statement-and-anti-idor-isolation/spec.md`, `docs/specs/SPEC-025-frontend-finances-exports-and-self-statement-ui/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creadas 3 fichas (`SPEC-023`..`SPEC-025`) en *Requisitos y Prototipos por Módulo* (`Módulo: Pagos`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`) y ampliada la ficha maestra *Prototipo Pagos* (`TMN-2`) con las 5 decisiones confirmadas y enlaces nativos a las 3 nuevas specs.
+  - **Git (`docs/specs/`)**: redactados los 3 contratos espejo `spec.md` con reglas de negocio, matriz anti-IDOR, permisos RBAC y criterios de aceptación *Given / When / Then*.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - **Formatos**: Backoffice (Cargos y Pagos): **CSV + Excel (`.xlsx`)** | Estado de cuenta del jugador (propio y `AccountDetails`): **PDF + CSV**.
+  - **Ubicación UI Backoffice**: nueva 4ta pestaña y vista global **Historial de cargos** (`/backoffice/finances/charges`), filtro por jugador/cuenta (`accountKey`) y exportación en **Historial de pagos** (`/backoffice/finances/payments`), y descarga de estado de cuenta PDF/CSV en `AccountDetails`.
+  - **Columnas, moneda/tasa e imputaciones**: Cargos distingue `Producto` / `Torneo Singles` / `Torneo Dobles (50/50)` con totales excluyendo anulados en Excel; Pagos incluye `Monto (USD)`, `Divisa (badge)`, `Tasa (Bs/USD)`, `Equivalente (Bs.)` si `badge === 'VES'`, resumen legible de imputaciones y segunda hoja `Detalle de Imputaciones` en Excel. CSV con UTF-8 BOM, RFC-4180 y mitigación contra *CSV Formula Injection*.
+  - **Estado de cuenta propio (`/my-profile`) y seguridad anti-IDOR**: resumen completo, movimientos cronológicos con saldo corrido (`openingBalance`/`closingBalance`), cargos (incluyendo `CANCELLED` claramente marcado), pagos aplicados, filtro opcional por fechas y descargas autenticadas vía `HttpClient` (`Blob` + `Bearer`). Derivación exclusiva de `playerKey`/`accountKey` desde `@CurrentUser()` en `/finances/my-account/**`, bloqueo `403 Forbidden` para `PLAYER` en endpoints administrativos y pruebas unitarias/E2E anti-IDOR obligatorias.
+  - **RBAC y límites**: reutiliza `payments:read` (`ADMIN`/`STAFF`) y `payments:read_self` (`PLAYER`) sin nuevos permisos en `sql/insert-rbac.sql` (26 permisos); límite máximo de **10.000 filas** por exportación; 0 resultados descarga archivo válido con encabezados (`200 OK`).
+- **Verificación y SQA**: 3/3 fichas creadas en Notion (`SPEC-023..025`), ficha maestra `TMN-2` actualizada y 3/3 contratos `spec.md` sincronizados bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** sobre `SPEC-023`, `SPEC-024` y `SPEC-025` antes de pasar a Equipo 2 (Diseño Técnico + ADR). Sin cambios en `sql/`, `api-tamanaco/` ni `front-tamanaco/`.
+
+---
+
+## 2026-12-25 — [SPEC-019] Sincronización No Destructiva del Esquema de Torneos en Neon dev
+- **Equipo / Fase**: Equipo 5 / Ops — Sincronización de BD dev
+- **Rama / PR**: `fix/SPEC-019-neon-schema-sync` (desde `dev` `21b05ac`; pendiente PR hacia `dev`)
+- **Spec / Diseño**: `docs/specs/SPEC-019-tournaments-schema-inscriptions-and-finance-charges/design.md`
+- **Cambios realizados**:
+  - **BD (`sql/` + `.agents/scripts/`)**: creados [sql/apply-tournaments-update.sql](sql/apply-tournaments-update.sql) y [.agents/scripts/apply-tournaments-db.js](.agents/scripts/apply-tournaments-db.js) para aplicar de forma aditiva e idempotente (sin `drop.sql` ni pérdida de datos) el delta de `SPEC-019` (`Tournament.status/modality/defaultFee`, índices parciales de `Participation`, nuevas columnas de `TournamentStage`/`StageParticipation`/`Match`/`PlayerMatch`, tabla `TournamentStageLink`, reemplazo de `Charge_Participation_UQ` por `Charge_Participation_Account_UQ`, `PaymentMethod_TypeMethod_UQ`, `MatchStatus_StatusName_UQ`, checks y 5 FKs nuevas) más `sql/insert-match-statuses.sql` y `sql/insert-rbac.sql`.
+  - **Neon dev**: migración aplicada **2 veces** (idempotencia confirmada), conservando registros existentes (`tournament`: 2, `charge`: 1).
+  - **Backend (`api-tamanaco/`)**: corregidos 2 bugs de ejecución en vivo detectados al poblar datos demo:
+    1. `StageEngineService.generate()` y `confirmStage()` ahora usan `queryRunner.manager.update(...)` para `status` en lugar de `save(stage)` con `SubStages` obsoletos, evitando que TypeORM `cascade: true` ponga `tournamentstage_tournamentstagekey = NULL` en `Grupo A`/`Grupo B`.
+    2. `TournamentsSelfService.getMyTournaments()` ahora filtra parejas de Dobles con subquery `EXISTS` sobre `playerdouble` para devolver la pareja completa en `myLabel` (`"Carlos Mendoza / Valentina Herrera"`).
+  - **Datos demo (Neon dev)**: script local idempotente `.agents/scripts/seed-tournaments-demo.js` (no versionado) creó 5 jugadores adicionales (incl. `Diego Navarro` con cargo real de `$80.00` y límite `$50.00` → `Moroso`) y dejó 5 torneos listos para pruebas (`GROUPS_TO_KNOCKOUT`, `SINGLE_ELIMINATION` con 2 BYEs, `DOUBLES` `$45.01` split `$22.51/$22.50`, `DOUBLE_ELIMINATION` y `SWISS`).
+- **Decisiones tomadas**: resolver el error `42703` (`column ...status does not exist` en `AccountRepository.findDetailById` al hacer join `charge → participation → tournament`) sincronizando el esquema Neon dev con el DDL oficial, y corregir ambos bugs de TypeORM con pruebas de regresión.
+- **Verificación y SQA**:
+  - Neon dev tras migración (x2): **39 tablas, 56 FKs, 7 `matchstatus`, 26 `permission`** (`ADMIN`: 26, `STAFF`: 15, `PLAYER`: 3).
+  - `node .agents/scripts/verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+  - Consulta SQL de verificación `Account → Charge → Participation → Tournament` (`accountkey = 1`) ejecutada sin errores (`QUERY_OK`).
+  - `nest build`: exit 0 | Jest Backend: **`25/25` suites, `107/107` tests PASSED**.
+  - Verificación en vivo sobre Neon: Torneo `#1` regenerado con `Grupo A` y `Grupo B` conservando `parentStageKey = 1` (`10/12` partidos jugados, líderes `Carlos Mendoza` y `Sebastián Vargas` con `9 pts`), y `getMyTournaments()` de Carlos Mendoza devuelve `3` torneos con etiqueta completa `"Carlos Mendoza / Valentina Herrera"` en Dobles.
+- **Pendientes / Bloqueos**: confirmar PR y merge de `fix/SPEC-019-neon-schema-sync` hacia `dev`.
+
+---
+
+## 2026-12-25 — [SPEC-019..022] Implementación, Verificación Paralela y SQA en Verde (Módulo de Torneos)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos) y Equipo 4 (SQA estático y dinámico)
+- **Rama / PR**: `feature/SPEC-019-022-tournaments-engine` (8 commits desde `dev` `87455f6`: `816d62c`, `c96db4b`, `a9497c8`, `168881b`, `48f2f2c`, `98af3be`, `9586bca`, `53ac1ca`; pendiente PR hacia `dev` — Gate 3)
+- **Spec / Diseño**: `docs/specs/SPEC-019-.../{spec,design}.md`, `docs/specs/SPEC-020-.../{spec,design}.md`, `docs/specs/SPEC-021-.../{spec,design}.md`, `docs/specs/SPEC-022-.../{spec,design}.md`, `docs/adr/0003-tournaments-dag-engine-and-bracket-architecture.md`
+- **Cambios realizados**:
+  - **BD (`sql/`)**: `sql/drop.sql`, `sql/create.sql`, `sql/alter.sql`, nuevo `sql/insert-match-statuses.sql` (7 estados de partido + `MatchStatus_StatusName_UQ`), `sql/insert-rbac.sql` (`tournaments:read_self` → **26 permisos**: `ADMIN`=26, `STAFF`=15, `PLAYER`=3), `.agents/scripts/init-test-db.js`. Esquema consolidado en **39 tablas, 56 FKs**, `Charge_Participation_Account_UQ` (soporte 50/50 en Dobles) e índices únicos parciales `Participation_TourPlayer_UQ` / `Participation_TourDouble_UQ`.
+  - **Backend (`api-tamanaco/`)**: `PaymentsModule` exporta `FinancesLedgerService` con soporte de Dobles en `ChargesService`/`AccountRepository`; `TournamentsModule` completo (`TournamentsController`/`Service`/`Repository`, `ParticipationsController`/`Service` con cargo automático 100% Singles / 50/50 centavo-exacto Dobles, lock `accountKey ASC` y alerta `PLAYER_DELINQUENT`, motor DAG `StagesController`/`StagesService`/`StageEngineService`/`SeedingService`/`TemplateGeneratorService`, `dag-validator.util.ts` DFS anti-ciclos, `bracket-generator.util.ts`, `MatchesController`/`MatchesService`, `StandingsService` con H2H y desempate manual, `ProgressionService` con guardas mismo-torneo/anti-autoenlace, `TournamentsSelfService` en `GET /tournaments/my-tournaments`, y `test/tournaments.e2e-spec.ts`).
+  - **Frontend (`front-tamanaco/`)**: `models/tournament.model.ts`, `utils/tournament-labels.util.ts`, `utils/bracket-layout.util.ts`, `services/tournaments.service.ts` ampliado, `ManageTournaments` (filtros + categoría + modal CRUD), `TournamentWorkspace` (`/backoffice/tournaments/:id`, `RenderMode.Client`, 4 pestañas), `InscriptionModal` (preview 50/50 + alerta `Moroso`), `StagePipelineMap` (DAG con flechas SVG), `GroupsBoard` (tablas, matriz cruzada Round-Robin, desempate manual y `effect` con `untracked`), `BracketTreeSvg` (zoom, conectores SVG, `readOnly`), `MatchResultModal` (sets, tie-break, `superTieBreak`, WO/retiro), `ReactiveFormsModule` en los 4 formularios principales, y pestaña **Mis Torneos** en solo lectura dentro de `PlayerSelfProfile`.
+  - **Notion**: fichas `TMN-4` y `SPEC-019..022` actualizadas a `Listo para Despliegue`.
+- **Decisiones tomadas**: resolver los hallazgos bloqueantes en 3 rondas de verificadores (`98af3be` para `RecordStatusMatch`, `pessimistic_write` separado de `relations`, rollback post-commit, payload `setKey`, reactividad `GroupsBoard` y orden de `playerStatus`; `9586bca` para 6 ítems Backend + 6 Frontend incluyendo formularios reactivos, flechas SVG DAG y matriz de grupos; `53ac1ca` para guardas mismo-torneo y anti-autoenlace en `stages.service.ts` y `progression.service.ts`).
+- **Verificación y SQA**:
+  - **Verificadores paralelos (`verify_implementation.py`)**: Ronda 3 finalizó `DB: PASS`, `Frontend: PASS` y el único hallazgo Backend quedó corregido y validado en `53ac1ca`.
+  - **SQA (`run_sqa_pipeline.py`) sobre `53ac1ca`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, `0` defectos):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0 | `ng build --configuration production`: exit 0 (3 rutas prerenderizadas; warnings no bloqueantes de bundle inicial `760.03 kB` y estilos `>4kB`/`<8kB` en `groups-board` `4.74 kB`, `manage-tournaments` `4.29 kB`, `stage-pipeline-map` `4.33 kB`).
+    - Jest Backend: **`25/25` suites, `107/107` tests PASSED**.
+    - Vitest Frontend: **`16/16` suites, `40/40` tests PASSED** (confirmación dirigida 5/5 suites en el run de SQA).
+    - Seguridad: 0 secretos/`.env` en diff, 0 SQL sin parametrizar, 0 sinks XSS, 30 endpoints protegidos con `@RequirePermissions` + `ParseIntPipe`.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop offline localmente** (`localhost:5433` cerrado): no se ejecutó `init-test-db.js` ni `test/tournaments.e2e-spec.ts` contra PostgreSQL real en esta corrida.
+  - **Activación en Neon dev** (manual): aplicar delta DDL de Torneos (`Tournament`, `TournamentStage`, `TournamentStageLink`, `StageParticipation`, `Match`, `PlayerMatch`, `MatchStatus_StatusName_UQ`, `Charge_Participation_Account_UQ` e índices parciales de `Participation` — sin ejecutar `drop.sql`), correr `sql/insert-match-statuses.sql` y re-ejecutar `sql/insert-rbac.sql`.
+  - **Deuda técnica menor**: ver §6 de `docs/PROJECT_CONTEXT.md`.
+  - **Gate 3**: esperando confirmación del usuario para push, PR y merge de `feature/SPEC-019-022-tournaments-engine` hacia `dev`.
+
+---
+
+## 2026-12-25 — [DESIGN-019..022] Diseño Técnico y ADR-0003 del Módulo de Torneos (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2)
+- **Spec / Diseño**: `docs/specs/SPEC-019-.../design.md`, `docs/specs/SPEC-020-.../design.md`, `docs/specs/SPEC-021-.../design.md`, `docs/specs/SPEC-022-.../design.md`, `docs/adr/0003-tournaments-dag-engine-and-bracket-architecture.md`
+- **Cambios realizados**:
+  - **ADR-0003**: documentadas las decisiones clave del módulo de Torneos (modelo DAG unificado con `TournamentStage` recursiva + `TournamentStageLink` + punteros `Match.nextWinnerMatchKey`/`nextLoserMatchKey` + `stageConfig` JSONB; 3 modos `AUTO`/`SEMI_MANUAL`/`MANUAL` + DFS anti-ciclos; split financiero 50/50 en Dobles con `Charge_Participation_Account_UQ` + `FinancesLedgerService` exportado + lock ordenado `accountKey ASC`; renderizador nativo **Bracket SVG** reutilizable entre backoffice y `/my-profile`).
+  - **Diseño `SPEC-019`**: esquema resultante de **39 tablas** (`+1`: `TournamentStageLink`), **56 FKs** (`+5`), `MatchStatus_StatusName_UQ` + semilla idempotente `sql/insert-match-statuses.sql`, permiso `tournaments:read_self` en `sql/insert-rbac.sql` (**26 permisos** totales: `ADMIN`=26, `STAFF`=15, `PLAYER`=3), ajuste de compatibilidad en `ChargesService`/`AccountRepository`/`PaymentsModule` y CRUD + inscripciones Singles/Dobles con cargo automático y alerta `Moroso` no bloqueante.
+  - **Diseño `SPEC-020`**: `StageConfigDto` tipado, 16 endpoints en `StagesController`, validación DAG DFS anti-ciclos, algoritmos de distribución serpentina Round-Robin (1/2 vueltas), bracket estándar potencia de 2 con *byes* óptimos, 3er puesto, doble eliminación/consolación y rondas Suizas, más entradas directas (`RANKING_BYE`/`WILDCARD`) y `swap`.
+  - **Diseño `SPEC-021`**: `MatchesController`, `StandingsService` (criterios configurables + mini-tabla H2H + mejores 2dos/3ros normalizados + `isTied`), `ProgressionService` (propagación/reversión transaccional con guarda `409` si el partido siguiente ya se jugó) y `GET /tournaments/my-tournaments` declarado antes de `/:id` para evitar colisión de ruta.
+  - **Diseño `SPEC-022`**: ruta `/backoffice/tournaments/:id` (`RenderMode.Client`), `TournamentWorkspace` (4 pestañas), `InscriptionModal` (preview 50/50 + alerta `Moroso`), `StagePipelineMap` (DAG SVG), `GroupsBoard` (tablas/matriz/swap/configurador de desempates), `BracketTreeSvg` + `bracket-layout.util.ts` (zoom/pan, conectores ganador/consolación, `readOnly` reutilizado en `/my-profile` → **Mis Torneos**), `MatchResultModal` y presupuestos CSS `<4kB`.
+  - **Specs & Notion**: Gate 1 marcado como aprobado en los 4 `spec.md`; las 5 fichas (`TMN-4` y `SPEC-019..022`) actualizadas a `Pendiente Gate 2` en Notion.
+- **Decisiones tomadas**: ejecutar la implementación en 1 rama feature (`feature/SPEC-019-022-tournaments-engine`) desde `dev` con commits trazables por spec (`SPEC-019` → `SPEC-020` → `SPEC-021` → `SPEC-022`), seguido de Verificadores paralelos (`verify_implementation.py`) y SQA (`run_sqa_pipeline.py`).
+- **Verificación y SQA**: contratos verificados contra `sql/create.sql`, `sql/alter.sql`, `sql/drop.sql`, `verify-schema-sync.js`, `Charge`, `FinancesLedgerService`, `ChargesService`, `AccountRepository`, `PaymentsModule`, `app.routes.ts` y `app.routes.server.ts`.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** antes de iniciar Equipo 3 (Implementación + Verificadores + SQA).
+
+---
+
+## 2026-12-25 — [SPEC-019..022] Análisis de Requisitos del Módulo de Torneos (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de specs antes de Gate 1; PR #5 de UI/overflow ya mergeado en `87455f6`)
+- **Spec / Diseño**: `docs/specs/SPEC-019-tournaments-schema-inscriptions-and-finance-charges/spec.md`, `docs/specs/SPEC-020-tournament-engine-stages-groups-brackets-and-byes/spec.md`, `docs/specs/SPEC-021-match-scoring-standings-and-auto-progression/spec.md`, `docs/specs/SPEC-022-frontend-tournaments-workspace-and-bracket-ui/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creadas 4 fichas (`SPEC-019`..`SPEC-022`) en *Requisitos y Prototipos por Módulo* (`Módulo: Torneos`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`) y actualizada la ficha maestra *Prototipo Torneos* (`TMN-4`) con las 6 decisiones confirmadas y enlaces nativos a las 4 specs.
+  - **Git (`docs/specs/`)**: redactados los 4 contratos espejo `spec.md` con reglas de negocio, permisos RBAC y criterios de aceptación *Given / When / Then*.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - **Alcance**: incluir carga de resultados (`Set`, tie-break, super tie-break, WO, retiro, `RecordStatusMatch`) y avance automático en llaves/tablas; diferir canchas (`PitchMatch`) y recálculo de `Stats` globales al bloque posterior de Partidos.
+  - **Motor universal DAG**: fases encadenables en grafo acíclico dirigido con 3 modos independientes por fase (`AUTO`, `SEMI_MANUAL`, `MANUAL`). Plantillas día 1: Grupos Round-Robin (1/2 vueltas), Eliminación Directa (+ 3er puesto opcional), Consolación / Doble Eliminación, Sistema Suizo, Qualy → Cuadro Principal y Personalizado / Libre.
+  - **Siembra, *Byes* y saltos de fase**: ranking base desde `PlayerTennisCategory.rankingPosition` (Dobles: suma/promedio o manual) con *override* total para *seeds*, *wildcards* y entradas directas a cualquier fase/ronda.
+  - **Grupos y desempates**: 100% configurables por el organizador en `stageConfig` (`JSONB`): puntos, orden de desempates, H2H, resolución manual, cupos por grupo y mejores 2dos/3ros.
+  - **Inscripciones e integración con Finanzas**: cargo **automático** vía `FinancesLedgerService` (`100%` en Singles; **50/50 exacto en centavos en Dobles**, centavo sobrante al Jugador 1, reemplazando `Charge_Participation_UQ` por `Charge_Participation_Account_UQ`); alerta visual **no bloqueante** para jugadores `Moroso`.
+  - **UI y RBAC**: Workspace visual (`/backoffice/tournaments/:id`) con Mapa de Fases (Pipeline/DAG), Tablas/Matrices de Grupos y Árbol de Llaves **Bracket SVG** interactivo (zoom/pan). Nuevo permiso `tournaments:read_self` (26 permisos totales en `sql/insert-rbac.sql`) para vista **Mis Torneos** en solo lectura dentro de `/my-profile` para `PLAYER`.
+- **Verificación y SQA**: 4/4 fichas creadas en Notion, ficha maestra `TMN-4` actualizada y 4/4 contratos `spec.md` sincronizados bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** sobre `SPEC-019`, `SPEC-020`, `SPEC-021` y `SPEC-022` antes de pasar a Equipo 2 (Diseño Técnico + ADR). (Nota menor: la propiedad `"Spec en Git"` en Notion sigue omitida al crear vía MCP por validación de nombre con espacios; la ruta exacta consta en el cuerpo de cada ficha.)
+
+---
+
+## 2026-12-25 — [UI-OVERFLOW] Corrección de Desbordamiento Visual y Responsivo en Frontend
+- **Equipo / Fase**: Equipo 3 — Implementación Frontend (`front-tamanaco/`)
+- **Rama / PR**: `feat/finances-ui-modals-ux`
+- **Spec / Diseño**: Corrección visual sobre la unificación UI de `feat/finances-ui-modals-ux`
+- **Cambios realizados**:
+  - **Shell global y Auth** (`styles.css`, `backoffice-layout.css`, `backoffice-sidebar.css`, `backoffice-footer.css`, `auth-layout.css`, `auth-header.css`, `auth-footer.css`, `login.css`):
+    - Aplicado `overflow-x: clip` en `html`, `body`, `.layout-container` y `.content` (sin `overflow-x: hidden`) para preservar `position: sticky` en `#sidebar` y evitar scrollbars horizontales/anidados.
+    - Corregido `#sidebar.close` en escritorio (ocultando texto, `.user-btn`, chevron y submenús para centrar íconos) y la especificidad móvil `@media (max-width: 800px)` (`#sidebar, #sidebar.close`) para que la barra inferior ocupe `100%` y permita desplegar `.sub-menu.show` (`overflow: visible`); `#sidebar` en escritorio ahora usa `overflow-y: auto; flex-shrink: 0;`.
+    - `auth-layout.css` y `login.css` migrados a flex-column eliminando el `min-height: calc(100vh - 122px)` rígido.
+  - **Moléculas y módulo Jugadores** (`form-field.css`, `select-field.css`, `image-upload-field.css`, `player-create-form.css`, `create-players.css`, `manage-players.css`, `players-table.css`, `details-player.css`):
+    - Añadido `:host { display: block; width: 100%; min-width: 0; max-width: 100%; }` y `min-width: 0; max-width: 100%;` en controles/selects (con `text-overflow: ellipsis`).
+    - En `player-create-form.css`: `min-inline-size: 0` en `<fieldset class="form-section">`, `minmax(0, 1fr)` en `.form-layout`, definición de las clases faltantes `.grid-2` y `.grid-3`, y `.phone-grid` responsivo.
+    - En `image-upload-field.css`: unificado hover/acento a índigo (`#eef2ff` / `--primary`) y contención `min-width: 0`.
+    - En tablas/perfiles: `.search-box` flexible (`min-width: 0`), `overflow-wrap: anywhere` en `dd`/`li` y `.secondary-photo` fluida.
+  - **Finanzas y Torneos** (`finance-modal.css`, `finances-nav.css`, `finances-player-table.css`, `manage-finances.css`, `account-details.css`, `manage-products.css`, `manage-payments.css`, `product-create-form.css`, `create-product.css`, `player-self-profile.css`, `manage-tournaments.css`):
+    - Modales `FinanceModal` acotados con `min(..., 100%)` y `.modal-body` con `overflow-x: hidden; overflow-y: auto;`.
+    - Contención `min-width: 0; max-width: 100%;` en contenedores, `<label>`, `<select>`, `<input>`, `.alloc-row` con `flex-wrap: wrap`, `minmax(min(Xpx, 100%), 1fr)` en todos los grids y `white-space: nowrap` en píldoras/montos.
+- **Decisiones tomadas**: no extraer CSS global para silenciar los 3 warnings `anyComponentStyle` (`>4kB`, todos `<8kB`: `details-player.css` 4.33 kB, `backoffice-sidebar.css` 4.43 kB, `account-details.css` 6.16 kB) evitando colisiones de especificidad entre vistas.
+- **Verificación y SQA**: `tsc -p tsconfig.app.json --noEmit` (0 errores), `ng build --configuration production` (exit 0, 3 rutas prerenderizadas; warning preexistente de bundle inicial 648.69 kB y 3 warnings de estilo `>4kB`/`<8kB`), Vitest **`12/12` suites, `34/34` tests PASSED**.
+- **Pendientes / Bloqueos**: Pendiente revisión visual del usuario y confirmación para push + PR de `feat/finances-ui-modals-ux` hacia `dev`.
+
+---
+
+## 2026-12-25 — [UI-FINANCES] Modales y Mejora Visual UI/UX del Módulo de Finanzas
+- **Equipo / Fase**: Equipo 3 — Implementación Frontend (`front-tamanaco/`)
+- **Rama / PR**: `feat/finances-ui-modals-ux` (creada desde `dev`)
+- **Spec / Diseño**: Evolución UX de `SPEC-018`
+- **Cambios realizados**:
+  - **Nuevos componentes y utilidades (`front-tamanaco/src/app/features/finances/`)**:
+    - `components/finance-modal/`: modal reutilizable (`open`, `title`, `subtitle`, `size`, `closed`) con backdrop blur, animación suave, cierre por `Escape` o clic fuera.
+    - `components/finances-nav/`: sub-navegación segmentada (`Cuentas corrientes`, `Productos`, `Historial de pagos`) con paleta oficial Club Tamanaco (`--deep-color`, `--btn-color`, `--background-color`).
+    - `utils/finance-labels.util.ts`: etiquetas en español (`Pendiente`, `Abonado`, `Pagado`, `Anulado`, `Activa`, `Suspendida`, `Cerrada`), iniciales de avatar y porcentaje de progreso para cargos parciales.
+  - **Modales in-place (sin redirecciones)**:
+    - `ManageProducts`: **Nuevo producto** y **Editar** ahora abren `FinanceModal` con `ProductCreateForm` directamente sobre la tabla (rutas `/products/new` y `/:id/edit` siguen operativas como fallback).
+    - `AccountDetails`: los formularios **Generar cargo**, **Registrar / Editar pago** y **Ajustar cuenta** pasaron a `FinanceModal`; se agregó cálculo en vivo de equivalente en `Bs.` cuando `badge === 'VES'` y resumen en vivo de imputación manual / saldo a favor.
+    - `ManagePayments`: **Registrar pago** ahora abre `FinanceModal` con validación, guarda `isSubmitting` y preview en vivo en `Bs.`.
+  - **Pulido visual**: paleta unificada Royal Navy/Blue en `ManageFinances` (KPIs con íconos SVG y hover), `FinancesPlayerTable` (avatar de iniciales, píldoras de saldo, punto indicador de estado), `AccountDetails` y `PlayerSelfProfile` (hero con gradiente, banner de salud financiera, etiquetas en español y barras de progreso).
+  - **Unificación visual global (Auth, Layout, Jugadores y Torneos)**:
+    - `styles.css`: tokens unificados Club Tamanaco (`--primary`, `--primary-hover`, `--text-main`, `--text-muted`, `--border-color`, `--bg-surface`, `--bg-app`, `--radius-sm/md`).
+    - `backoffice-layout`, `backoffice-sidebar`, `backoffice-footer` (reemplazado scaffold `works!`), `auth-header` y `auth-footer` modernizados con estética cohesiva y responsiva.
+    - `Login`: tarjeta responsiva con fondo radial suave, inputs con focus ring azul y botón primario con gradiente Royal Navy → Royal Blue.
+    - `Players` (`ManagePlayers` con KPIs + RBAC `players:create`, `PlayersTable` con avatares/fotos + chips + acciones tintadas, `DetailsPlayer` con hero gradient + mini-tarjetas de estadísticas + enlace destacado a finanzas, `CreatePlayers`/`PlayerCreateForm`/`FormField`/`SelectField` sin acentos verdes heredados).
+    - `Tournaments` (`TournamentsService` + `ManageTournaments` conectado a `GET /tournaments` eliminando restos rotos de plantilla `roles-section` / `/admin/roles/create`).
+  - **Pruebas**: agregado `manage-products.spec.ts` verificando creación y edición vía modal.
+- **Verificación y SQA**: `tsc -p tsconfig.app.json --noEmit` (0 errores), `ng build --configuration development` (0 errores, 0 warnings, 3 rutas prerenderizadas), Vitest **`12/12` suites, `34/34` tests PASSED**.
+- **Pendientes / Bloqueos**: Pendiente revisión del usuario para abrir y mergear PR de `feat/finances-ui-modals-ux` hacia `dev`.
+
+---
+
+## 2026-12-25 — [SPEC-016..018] Implementación, Verificación Paralela y SQA en Verde (Módulo de Pagos / Finanzas)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) + Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-016-018-payments-module` (commits trazados: `250ac64`, `96b54c0`, `c262d90`, `6d2345d`, `da4f649` + cierre documental)
+- **Spec / Diseño**: `docs/specs/SPEC-016-.../{spec,design}.md`, `docs/specs/SPEC-017-.../{spec,design}.md`, `docs/specs/SPEC-018-.../{spec,design}.md`, `docs/adr/0002-payments-ledger-allocations-and-delinquency.md`
+- **Cambios realizados**:
+  - **BD (`sql/` & Infra)**:
+    - `sql/create.sql`: agregado `CONSTRAINT PaymentMethod_TypeMethod_UQ UNIQUE (typeMethod)` alineado 1:1 en `payment-method.entity.ts`.
+    - `sql/insert-payment-methods.sql`: semilla idempotente (`Zelle`, `Pago Móvil`, `Efectivo USD`, `Transferencia Bancaria`).
+    - `sql/insert-rbac.sql`: agregado permiso `payments:read_self` (total: **25 permisos**, asignado a `ADMIN` y `PLAYER`).
+    - `.agents/scripts/init-test-db.js`: actualizado para ejecutar `sql/insert-payment-methods.sql` y comentario de cabecera sincronizado.
+  - **Backend (`api-tamanaco/`)**:
+    - `SPEC-016` (`96b54c0`): `money.util.ts` (centavos), `pg-error.util.ts`, `finance.interfaces.ts`, `finance-mapper.util.ts`, `FinancesLedgerService`, CRUD validado `Product` (`/products`) y `PaymentMethod` (`/payment-methods`) con guarda `409` anti-cascada, y `FinancesAccountsController` bajo `/finances` (`summary`, `my-account`, `accounts`, `accounts/player/:playerKey`, `accounts/:accountKey/available-participations`, `PATCH accounts/:accountKey`) sin colisión con `/accounts` RBAC.
+    - `SPEC-017` (`c262d90`, `da4f649`): `ChargesController`/`ChargesService` (arco XOR `Product` con precio sobreescribible vs `Participation` 1:1 + validación de titularidad, auto-aplicación FIFO de saldo a favor, `PATCH`/`DELETE` atómicos) y refactor `PaymentsController`/`PaymentsService` (DTOs `class-validator`, `ParseIntPipe`, USD + `badge` + `bolivarExchange`, imputación híbrida manual/FIFO, `PATCH`/`DELETE` con reversión atómica, fallback `lastPaymentDate = createdAt` y transición automática `Al día` ↔ `Moroso`).
+    - Endurecimiento (`da4f649`): mapeo PG `22003`→`400`, guardas contra `null` explícito en `Update*`, verificación de existencia dentro del lock en `remove`.
+    - Pruebas Backend: 7 nuevas suites unitarias (`money.util`, `product`, `payment-method`, `finances-accounts`, `finances-ledger`, `charges`, `payments`) y nueva suite E2E `api-tamanaco/test/payments.e2e-spec.ts`.
+  - **Frontend (`front-tamanaco/`)**:
+    - `SPEC-018` (`6d2345d`, `da4f649`): `finance.model.ts`, `FinancesService`, evolución de `AuthService`/`authGuard`/`guestGuard`/`playerSelfGuard`/`Login` para redirigir `PLAYER` a `/my-profile` (`RenderMode.Client`) manteniendo `/backoffice/**` bloqueado; deuda técnica resuelta en `FinancesPlayerTable` (`@angular/router`, `FlexRenderDirective`, `@empty` en filas); 4 vistas backoffice (`ManageFinances`, `AccountDetails`, `ManageProducts`/`CreateProduct`/`ProductCreateForm`, `ManagePayments`) en `app.routes.ts` (`permissionGuard`) y `BackofficeSidebar` (`STAFF` solo lectura, enlace desde `DetailsPlayer`); vista aislada `PlayerSelfProfile` con cargos pendientes y completados propios.
+    - Pruebas Frontend Vitest: actualizadas `auth.service`, `login`, `auth.guard`, `backoffice-sidebar`; nuevas/actualizadas `finances.service`, `finances-player-table`, `player-self-profile`, `manage-finances`, `create-product`, `product-create-form`.
+  - **Notion**: las 3 fichas (`SPEC-016`, `SPEC-017`, `SPEC-018`) y *Prototipo Pagos* movidas a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores Paralelos Solo-Lectura**: Ronda 1 (`DB: PASS`, `Backend: PASS`, `Frontend: FAIL` — 1 bloqueante de validación `key=0` en `chargeForm`) → corregido + endurecimiento (`da4f649`) → **Ronda 2: `PASS` global (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, `0` bloqueantes)**.
+  - **SQA Estático + Dinámico**: **`PASS` global (`Static: PASS`, `Dynamic: PASS`, `0` defectos)** — `nest build`: 0, `verify-schema-sync`: `38/38` tablas y `51/51` FKs (`0` errores), `tsc --noEmit`: 0, `ng build --configuration development`: 0 (3 rutas prerenderizadas, 0 warnings `NG8116`), Backend Jest `15/15` suites `73/73` tests, Frontend Vitest `11/11` suites `32/32` tests.
+- **Pendientes / Bloqueos**: Docker Desktop apagado en host local (`localhost:5433` cerrado), por lo que `test/payments.e2e-spec.ts` queda listo para correr en CI o al levantar `docker-compose.test.yml`. Para activar en **Neon dev**: aplicar `CONSTRAINT PaymentMethod_TypeMethod_UQ UNIQUE (typeMethod)`, ejecutar `sql/insert-payment-methods.sql` y re-ejecutar `sql/insert-rbac.sql` (para insertar `payments:read_self` y asignarlo a `ADMIN`/`PLAYER`).
+
+---
+
+## 2026-12-25 — [DESIGN-016..018] Diseño Técnico y ADR-0002 del Módulo de Pagos / Finanzas (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2)
+- **Spec / Diseño**: `docs/specs/SPEC-016-finance-catalogs-seeds-and-accounts/design.md`, `docs/specs/SPEC-017-charges-payments-allocations-and-delinquency/design.md`, `docs/specs/SPEC-018-frontend-finances-and-player-charges/design.md`, `docs/adr/0002-payments-ledger-allocations-and-delinquency.md`
+- **Cambios realizados**:
+  - **ADR-0002**: documentada la arquitectura del libro mayor financiero centralizado (`FinancesLedgerService` con `QueryRunner`, `pessimistic_write` sobre `Account`, aritmética en centavos `money.util.ts`, recálculo autoritativo de `Account.balance` y `PlayerStatus`, fallback `account.createdAt` para `lastPaymentDate NOT NULL`, prefijo `/finances` sin colisión con `/accounts` de RBAC y mapeo `pg-error.util.ts`).
+  - **Diseño `SPEC-016`**: constraint `PaymentMethod_TypeMethod_UQ`, semilla idempotente `sql/insert-payment-methods.sql`, permiso `payments:read_self` en `sql/insert-rbac.sql` (25 permisos), actualización de `init-test-db.js`, CRUD validado de `Product`/`PaymentMethod` (con guarda `409` anti-cascada accidental) y `FinancesAccountsController` (`/finances/summary`, `/finances/my-account`, `/finances/accounts`, `/finances/accounts/player/:playerKey`, `/finances/accounts/:accountKey/available-participations`, `/finances/accounts/:accountKey`).
+  - **Diseño `SPEC-017`**: `ChargesController`/`ChargesService` (arco XOR, precio sobreescribible, auto-aplicación FIFO de saldo a favor, cancelación/eliminación atómica) y refactor de `PaymentsController`/`PaymentsService` (`class-validator`, `ParseIntPipe`, imputación híbrida manual/FIFO, `PATCH`/`DELETE` con reversión atómica y recálculo de `Account`/`PlayerStatus`), más diagramas Mermaid de ambos flujos.
+  - **Diseño `SPEC-018`**: rutas `/backoffice/finances/**` (`permissionGuard`, `STAFF` solo lectura) + `/my-profile` (`playerSelfGuard`, `RenderMode.Client`), evolución compatible de `AuthService`/`authGuard`/`guestGuard`/`Login` para `PLAYER` (con impacto explícito en `auth.service.spec.ts`, `login.spec.ts` y `auth.guard.spec.ts`), corrección de `FinancesPlayerTable`, componentes standalone con Signals, menú **Finanzas** en `BackofficeSidebar` y enlace desde `DetailsPlayer`.
+  - **Specs & Notion**: Gate 1 marcado como aprobado en los 3 `spec.md`; las 3 fichas (`SPEC-016`, `SPEC-017`, `SPEC-018`) y *Prototipo Pagos* actualizadas a `Pendiente Gate 2` en Notion.
+- **Decisiones tomadas**: ejecutar la implementación en 1 rama feature (`feature/SPEC-016-018-payments-module`) desde `dev` con commits convencionales trazables por spec (`SPEC-016` → `SPEC-017` → `SPEC-018`), seguido de Verificadores paralelos (`verify_implementation.py`) y SQA (`run_sqa_pipeline.py`).
+- **Verificación y SQA**: contratos verificados contra `sql/create.sql`, `sql/alter.sql`, `verify-schema-sync.js`, `init-test-db.js`, `auth.service.ts`, `auth.guard.ts`, `guest.guard.ts`, `permission.guard.ts` y `details-player.html`.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** antes de iniciar Equipo 3 (Implementación).
+
+---
+
+## 2026-12-25 — [SPEC-016..018] Análisis de Requisitos del Módulo de Pagos / Finanzas (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de specs antes de Gate 1)
+- **Spec / Diseño**: `docs/specs/SPEC-016-finance-catalogs-seeds-and-accounts/spec.md`, `docs/specs/SPEC-017-charges-payments-allocations-and-delinquency/spec.md`, `docs/specs/SPEC-018-frontend-finances-and-player-charges/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creadas 3 fichas (`SPEC-016`, `SPEC-017`, `SPEC-018`) en *Requisitos y Prototipos por Módulo* (`Módulo: Pagos`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`) y actualizada la ficha maestra *Prototipo Pagos* (`TMN-2`) con las decisiones confirmadas y enlaces a las 3 specs.
+  - **Git (`docs/specs/`)**: redactados los 3 contratos espejo `spec.md` tras auditar `api-tamanaco/src/payments/`, `front-tamanaco/src/app/features/finances/` y `sql/create.sql`.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - Saldo y morosidad (**Opción A**): `balance = SUM(pagos) - SUM(cargos no cancelados)`; pasa a `Moroso` si `balance < -creditLimit` y vuelve a `Al día` si `balance >= -creditLimit`. `statusAccount`: `ACTIVE` | `SUSPENDED` | `CLOSED`.
+  - Catálogo `Product` reutilizable con precio base (`productPrice`) **sobreescribible** en cada cargo (`chargeAmount > 0`) según cancha/club o marca; arco XOR `Product`/`Participation` (`UNIQUE` 1:1); estados de `Charge`: `PENDING`, `PARTIAL`, `PAID`, `CANCELLED`.
+  - Imputación híbrida (**Opción A**): manual explícita (`allocations`) o **FIFO** automática; excedente queda como saldo a favor y se auto-aplica a cargos futuros; `PATCH`/`DELETE` de cargo o pago revierte atómicamente `PaymentAllocation` y recalcula `Charge`, `Account.balance` y `PlayerStatus`.
+  - Moneda: `Account`/`Charge`/`Payment.paymentAmount` operan siempre en `USD`; `Payment.badge` representa la **divisa del pago** (`USD`, `VES`, `EUR`); `Payment.bolivarExchange` es la tasa ingresada por el `ADMIN`. Semilla SQL idempotente `sql/insert-payment-methods.sql` con `UNIQUE (typeMethod)`.
+  - Pantallas y RBAC: 4 vistas en `/backoffice/finances/**` (`ADMIN` CRUD completo, `STAFF` solo lectura) bajo prefijo backend `/finances` (sin colisión con `/accounts` de RBAC), más permiso `payments:read_self` y vista de perfil propio `/my-profile` para `PLAYER` con sus cargos pendientes y completados.
+- **Verificación y SQA**: 3/3 fichas creadas en Notion, ficha maestra `Prototipo Pagos` actualizada y 3/3 contratos `spec.md` sincronizados bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** sobre `SPEC-016`, `SPEC-017` y `SPEC-018` antes de pasar a Equipo 2 (Diseño). (Nota menor: la propiedad de texto `Spec en Git` en Notion no pudo fijarse vía MCP por una validación de nombre con espacios; la ruta exacta quedó registrada en el cuerpo de cada ficha.)
+
+---
+
+## 2026-12-25 — [SPEC-013..015] Implementación, Verificación Paralela y SQA en Verde (RBAC Básico — Módulo Cuentas)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) + Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-013-015-rbac-basic` (commits trazados por spec: `SPEC-013`, `SPEC-014`, `SPEC-015` + endurecimiento de verificadores y corrección SQA)
+- **Spec / Diseño**: `docs/specs/SPEC-013-.../{spec,design}.md`, `docs/specs/SPEC-014-.../{spec,design}.md`, `docs/specs/SPEC-015-.../{spec,design}.md`, `docs/adr/0001-rbac-jwt-architecture.md`
+- **Cambios realizados**:
+  - **BD (`sql/` & Infra)**:
+    - `sql/create.sql`: agregados 3 constraints `UNIQUE` (`Profile_Email_UQ`, `Role_Name_UQ`, `Permission_Slug_UQ`) alineados 1:1 en TypeORM (`profile.entity.ts`, `role.entity.ts`, `permission.entity.ts`).
+    - `sql/insert-rbac.sql`: semilla idempotente (`ON CONFLICT DO NOTHING`) con **3 roles iniciales** (`ADMIN`, `STAFF`, `PLAYER`), **24 permisos** por módulo y asignaciones `RolePermission` (24 para `ADMIN`, 15 para `STAFF`, 1 `players:read_self` para `PLAYER`).
+    - `.agents/scripts/init-test-db.js`: actualizado para ejecutar `sql/insert-rbac.sql`; `.agents/workflows/verify_implementation.py`: parametrizado para leer `{design_path}` en los 3 verificadores.
+  - **Backend (`api-tamanaco/`)**:
+    - `SPEC-013` (`485a95d`): nuevo `AuthModule` con `bcryptjs`, `@nestjs/jwt` (`8h` configurable vía `JWT_EXPIRES_IN`, `JWT_SECRET` obligatorio), `AuthBootstrapService` idempotente leyendo `ADMIN_EMAIL`/`ADMIN_PASSWORD` desde `.env`, `POST /auth/login` (correo electrónico o cédula `IdentityDocument.docNumber`) y `GET /auth/me`; `AppModule` con SSL condicional por hostname (`localhost`/`127.0.0.1`); `api-tamanaco/.env.example`.
+    - `SPEC-014` (`40d042c`, `944a155`, `b8342ef`): `JwtAuthGuard` y `PermissionsGuard` registrados globalmente (`APP_GUARD`), decoradores `@Public()`, `@RequirePermissions()`, `@RequireAnyPermission()` y `@CurrentUser()`; matriz de permisos aplicada a los **8 controladores existentes** (`players`, `payments`, `products`, `tournaments`, `tennis-categories`, `ranking`, `clubs`, `place`) con regla de autoservicio `players:read_self` en `GET /players/:id`; y `AccountsController`/`AccountsService` (`GET /accounts/profiles`, `GET /accounts/roles`, `POST /accounts/profiles` en modo Admin/Staff sin `Player` o activación de `Player` existente, `PUT /accounts/profiles/:id/roles` con protección anti-lockout).
+    - Pruebas backend: `auth.service.spec.ts`, `auth-bootstrap.service.spec.ts`, `jwt-auth.guard.spec.ts`, `permissions.guard.spec.ts`, `accounts.service.spec.ts`, actualización de `players.controller.spec.ts`, actualización de `test/players.e2e-spec.ts` y nueva suite `test/auth-rbac.e2e-spec.ts`.
+  - **Frontend (`front-tamanaco/`)**:
+    - `SPEC-015` (`5db8bd2`, `944a155`, `b8342ef`): `auth.model.ts`, `AuthService` con Signals y persistencia `localStorage` SSR-safe (`isPlatformBrowser`), `authInterceptor` funcional (match estricto de origen API, header `Bearer` y manejo `401` preservando `returnUrl`), guards `authGuard`/`authChildGuard`/`guestGuard`/`permissionGuard` protegiendo `/auth/login` y `/backoffice/**`, `Login` reactivo (**Correo o Cédula** + **Contraseña**, sanitización de `returnUrl`, bloqueo a `PLAYER`), `BackofficeSidebar` dinámico con nombre/rol real, logout funcional y visibilidad por permisos.
+    - Pruebas frontend Vitest: `auth.service.spec.ts`, `auth.interceptor.spec.ts`, `auth.guard.spec.ts`, `login.spec.ts`, `backoffice-sidebar.spec.ts`.
+  - **Notion**: las 3 fichas (`SPEC-013`, `SPEC-014`, `SPEC-015`) movidas a `Listo para Despliegue`.
+- **Decisiones tomadas**: ADR-0001 aceptado (`bcryptjs` + `@nestjs/jwt` + `APP_GUARD` con revalidación en BD + `localStorage` SSR-safe); snapshot de cambios locales previos de `payments`/`finances` preservado en commit aislado `0512a5b` antes de los commits RBAC.
+- **Verificación y SQA**:
+  - **Verificadores Paralelos Solo-Lectura**: **Ronda 1: `PASS` global (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, `0` bloqueantes)** + endurecimiento aplicado sobre warnings no bloqueantes.
+  - **SQA Estático + Dinámico**: Ronda 1 detectó 1 defecto en `accounts.service.ts:297` (línea sobrante de `hashPassword` en `updateProfileRoles`) → corregido (`b8342ef`) → **Ronda 2: `PASS` global (`Static: PASS`, `Dynamic: PASS`, `nest build`: 0, `verify-schema-sync`: 38/38 y 51/51, `tsc --noEmit`: 0, `ng build --configuration development`: 0 con 3 rutas prerenderizadas, Backend Jest `8/8` suites `45/45` tests, Frontend Vitest Auth `5/5` suites `19/19` tests)**.
+- **Pendientes / Bloqueos**: Docker Desktop apagado en host local (las suites E2E `test/auth-rbac.e2e-spec.ts` y `test/players.e2e-spec.ts` están listas para correr en CI o al levantar `docker-compose.test.yml`). Para activar en entorno dev (Neon): aplicar los 3 constraints `UNIQUE` y `sql/insert-rbac.sql`, y definir `JWT_SECRET`, `ADMIN_EMAIL` y `ADMIN_PASSWORD` en `api-tamanaco/.env`.
+
+---
+
+## 2026-12-25 — [DESIGN-013..015] Diseño Técnico y ADR-0001 de RBAC Básico (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2)
+- **Spec / Diseño**: `docs/specs/SPEC-013-.../design.md`, `docs/specs/SPEC-014-.../design.md`, `docs/specs/SPEC-015-.../design.md`, `docs/adr/0001-rbac-jwt-architecture.md`
+- **Cambios realizados**:
+  - **ADR-0001**: documentada la arquitectura JWT Bearer (`8h`) + `bcryptjs` + `APP_GUARD` *secure-by-default* con revalidación en BD + `sql/insert-rbac.sql` + bootstrap Admin desde `.env` + Angular 21 Signals SSR-safe.
+  - **Diseño `SPEC-013`**: 3 constraints `UNIQUE` en `sql/create.sql` (`Profile.Email_EmailKey`, `Role.roleName`, `Permission.slug`), semilla idempotente `sql/insert-rbac.sql` (3 roles: `ADMIN`, `STAFF`, `PLAYER` + 24 permisos), actualización de `init-test-db.js` y `AppModule` SSL condicional para `localhost`, `AuthModule` con `POST /auth/login` (correo o cédula) y `GET /auth/me`.
+  - **Diseño `SPEC-014`**: `JwtAuthGuard`, `PermissionsGuard`, `@Public()`, `@RequirePermissions()`, `@RequireAnyPermission()`, `@CurrentUser()`, matriz completa de permisos aplicada a los 8 controladores existentes + API `AccountsController` (`GET /accounts/profiles`, `GET /accounts/roles`, `POST /accounts/profiles` en modo Admin/Staff sin `Player` o activación de `Player`, `PUT /accounts/profiles/:id/roles` con protección anti-lockout).
+  - **Diseño `SPEC-015`**: `AuthService` con Signals y `localStorage` SSR-safe, `authInterceptor`, `authGuard`/`guestGuard`/`permissionGuard`, `Login` reactivo (Correo o Cédula) con sanitización de `returnUrl` y bloqueo a `PLAYER`, y `BackofficeSidebar` dinámico con logout real y visibilidad por permisos.
+  - **Notion**: las 3 fichas actualizadas a estado `Pendiente Gate 2`.
+- **Decisiones tomadas**: ejecutar en 1 rama feature (`feature/SPEC-013-015-rbac-basic`) con commits convencionales trazables por spec (`SPEC-013` → `SPEC-014` → `SPEC-015`), seguido de Verificadores paralelos y SQA.
+- **Verificación y SQA**: contratos verificados contra los 8 controladores actuales de `api-tamanaco`, `verify-schema-sync.js`, `app.routes.ts` y `backoffice-sidebar`.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** antes de iniciar Equipo 3 (Implementación).
+
+---
+
+## 2026-12-25 — [SPEC-013..015] Análisis de Requisitos de RBAC Básico (Módulo Cuentas — Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de specs antes de Gate 1)
+- **Spec / Diseño**: `docs/specs/SPEC-013-rbac-schema-seeds-and-auth-backend/spec.md`, `docs/specs/SPEC-014-rbac-guards-permissions-and-accounts-api/spec.md`, `docs/specs/SPEC-015-frontend-auth-session-interceptor-and-guards/spec.md`
+- **Cambios realizados**:
+  - **Notion**: creadas 3 fichas (`SPEC-013`, `SPEC-014`, `SPEC-015`) en *Requisitos y Prototipos por Módulo* (`Módulo: Cuentas`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`).
+  - **Git (`docs/specs/`)**: redactados los 3 contratos espejo `spec.md` con reglas de negocio, matriz de roles/permisos, vinculación `Profile ↔ Player` / Admin sin `Player` y criterios *Given / When / Then*.
+- **Decisiones tomadas** (confirmadas con Product Owner):
+  - Login por **correo electrónico** (`Email.address`) o **cédula** (`IdentityDocument.docNumber` para jugadores con `Profile` vinculado).
+  - **3 roles iniciales**: `ADMIN` (acceso total + `backoffice:access`), `STAFF` (`backoffice:access`, CRUD operativo en jugadores/torneos/partidos y solo lectura en pagos/categorías, sin gestión de cuentas) y `PLAYER` (solo su propia información vía `players:read_self` y `GET /auth/me`, sin acceso al backoffice), sobre catálogo extensible de 24 permisos por módulo.
+  - **JWT Access Token** (`Authorization: Bearer`, expiración `8h` configurable) almacenado en `localStorage` (SSR-safe), sin refresh token en esta fase.
+  - Semilla SQL idempotente `sql/insert-rbac.sql` + **Bootstrap idempotente en NestJS** leyendo `ADMIN_EMAIL` / `ADMIN_PASSWORD` desde `.env` (sin secretos en Git).
+  - Agregar 3 restricciones `UNIQUE` en `sql/create.sql`: `Profile(Email_EmailKey)`, `Role(roleName)` y `Permission(slug)`.
+  - API de gestión de cuentas (`POST /accounts/profiles`, `GET /accounts/profiles`, `GET /accounts/roles`, `PUT /accounts/profiles/:id/roles`) incluida en Backend; pantalla CRUD de cuentas en Frontend diferida a una iteración posterior.
+- **Verificación y SQA**: 3/3 fichas creadas en Notion y 3/3 contratos `spec.md` sincronizados bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** sobre `SPEC-013`, `SPEC-014` y `SPEC-015` antes de pasar a Equipo 2 (Diseño).
+
+---
+
+## 2026-12-25 — [SPEC-001..012] Implementación, Verificación Paralela y SQA en Verde (Módulo Jugadores — 2 Bloques)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) + Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `fix/SPEC-001-012-players-fixes` (17 commits trazados, 1 por cada `SPEC-XXX` + dependencias `SYNC-001` + correcciones de Verificadores y SQA)
+- **Spec / Diseño**: `docs/specs/DESIGN-BLOCK-1-players-backend.md`, `docs/specs/DESIGN-BLOCK-2-players-frontend.md`, `docs/specs/SPEC-001`..`SPEC-012`
+- **Cambios realizados**:
+  - **Bloque 1 Backend (`SPEC-001` a `SPEC-006`)**:
+    - `SPEC-001` (`151fa24`): `PlayerTennisCategory` tipado con `rankingPosition: 0`, `lastUpdate: new Date()` y deduplicación.
+    - `SPEC-002` (`01f9d7c`): creación atómica de `Account` (1:1) y `PlayerStatus` inicial (`Al día`) en `POST /players`.
+    - `SPEC-003` (`7846830`, `d9acbf4`): clases DTO con `class-validator` (`@IsDate()` en `birthday`), `ValidationPipe` movido antes de `app.listen()` en `main.ts`, mapeo PG `23505`→`409` y `23503`/`23502`/`22P02`→`400`.
+    - `SPEC-004` (`f68351b`, `d9acbf4`): `PATCH /players/:id` transaccional (`sex`, rechazo de `null` en campos `NOT NULL`, sincronización de relaciones preservando `rankingPosition` y retorno de `findById(id)`).
+    - `SPEC-005` (`78284a8`): `DELETE /players/:id` devuelve `404` si no existe.
+    - `SPEC-006` (`0ae5a17`): `GET /players/details` incluye `playerStatus.status` y `account`; `GET /players/:id` incluye `account`, `place.place.place` y `tennisCategory.ranking`.
+  - **Bloque 2 Frontend (`SPEC-007` a `SPEC-012`)**:
+    - `SPEC-011` (`f80fb03`, `f524b3d`): `Player` model alineado a relaciones reales del backend, `@empty` en bucle de filas de `PlayersTable`, `pageSize: 10`.
+    - `SPEC-010` (`9413a79`): eliminado `import { Router } from 'express'`, `playersCount`/`clubsCount` únicos con `computed()`, estados de carga y error con reintento.
+    - `SPEC-008` (`c0f293b`): `withComponentInputBinding()` en `app.config.ts` y carga real desde API en `DetailsPlayer`.
+    - `SPEC-007` (`27da7dc`, `addb37a`): `DetailsPlayer` protegido contra `null`, foto real con avatar fallback y ficha completa (incluyendo jerarquía de ubicación y ranking).
+    - `SPEC-009` (`c7627d1`, `addb37a`): acciones Editar/Eliminar conectadas (typo `"Elimar"` corregido), modo edición con precarga de cascadas en `CreatePlayers`/`PlayerCreateForm`, `Validators.required`+`maxLength` en `phones[*].areaCode` y eliminada ruta errónea `tournaments/new -> CreatePlayers`.
+    - `SPEC-012` (`8044490`): `backoffice/**` con `RenderMode.Client` en `app.routes.server.ts` (`ng build` en verde).
+  - **Pruebas y workflows**: calibrados `max_tokens` y `dev..HEAD` en `verify_implementation.py` y `run_sqa_pipeline.py`; agregadas suites `players.service.spec.ts`, `player.repository.spec.ts`, `players.controller.spec.ts` y `test/players.e2e-spec.ts` (`6bfdc23`).
+  - **Notion**: las 12 fichas movidas a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores Paralelos Solo-Lectura**: Ronda 1 detectó 4 bloqueantes (`@IsDate`, `null` en `PATCH`, `email.model.ts` unstaged, `areaCode` required) → corregidos → **Ronda 2: `PASS` global (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`)**.
+  - **SQA Estático + Dinámico**: Ronda 1 `Static: PASS`, `Dynamic: FAIL` (brechas de tests) → agregadas 3 suites + E2E → **Ronda 2: `PASS` global (`Static: PASS`, `Dynamic: PASS`, `3/3` suites, `19/19` tests, `nest build`: 0, `tsc`: 0, `ng build`: 0, `verify-schema-sync`: 38/38 y 51/51)**.
+- **Pendientes / Bloqueos**: Docker Desktop apagado en host local (pruebas E2E `test/players.e2e-spec.ts` listas para correr al levantar `docker-compose.test.yml` o en GitHub Actions CI). Siguiente paso acordado: plan de **RBAC básico**.
+
+---
+
+## 2026-12-25 — [DESIGN-BLOCK-1 & 2] Diseño Técnico de Corrección de Jugadores (`SPEC-001` a `SPEC-012`) — Pendiente Gate 2
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación de diseño antes de Gate 2)
+- **Spec / Diseño**: `docs/specs/DESIGN-BLOCK-1-players-backend.md` y `docs/specs/DESIGN-BLOCK-2-players-frontend.md`
+- **Cambios realizados**:
+  - **Diseño Bloque 1 (`SPEC-001..006`)**: flujo transaccional de `POST`/`PATCH /players`, DTOs `class-validator`, corrección de `ValidationPipe` antes de `app.listen()` en `main.ts`, mapeo `23505`→`409`/`23503`→`400`, alta automática de `Account` y `PlayerStatus`, `DELETE` con `404` y carga de `playerStatus`/`account`.
+  - **Diseño Bloque 2 (`SPEC-007..012`)**: activación de `withComponentInputBinding()` en `app.config.ts`, alineación 1:1 de `Player` model, corrección de `@empty`/`pageSize`, `ManagePlayers` sin `express` y clubes únicos con `computed()`, `DetailsPlayer` completo sin crash, modo edición/eliminación y `RenderMode.Client` para `backoffice/**`.
+  - **Notion**: las 12 fichas actualizadas a estado `Pendiente Gate 2`.
+- **Decisiones tomadas**: ejecutar en 2 bloques ordenados (Backend → Frontend) manteniendo 1 commit convencional trazado por cada `SPEC-XXX`.
+- **Verificación y SQA**: diseños verificados contra `main.ts`, `app.config.ts`, `sql/create.sql` y componentes actuales.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** antes de iniciar Equipo 3 (Implementación).
+
+---
+
+## 2026-12-25 — [SPEC-001..012] Especificación individual por fallo del Módulo de Jugadores (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación de specs antes de Gate 1)
+- **Spec / Diseño**: `docs/specs/SPEC-001-.../spec.md` hasta `docs/specs/SPEC-012-.../spec.md` + fichas en Notion
+- **Cambios realizados**:
+  - **Notion**: creadas 12 fichas individuales (`SPEC-001` a `SPEC-012`) en la BD *Requisitos y Prototipos por Módulo* (`Módulo: Cuentas`, `Estado: Pendiente Gate 1`) y vinculadas desde la ficha maestra de `Cuentas`.
+  - **Git (`docs/specs/`)**: creados los 12 contratos técnicos espejo `spec.md` con objetivos, reglas de negocio, criterios *Given/When/Then*, alcance y enlaces a Notion.
+- **Decisiones tomadas**: aislar 1 requisito por cada fallo (6 backend + 6 frontend) para canalizar y aislar pruebas/rollbacks de cada corrección; al terminar los 12 fixes, iniciar el plan de **RBAC básico**.
+- **Verificación y SQA**: 12/12 fichas creadas en Notion y 12/12 archivos `spec.md` creados y enlazados bidireccionalmente.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 1** sobre `SPEC-001` a `SPEC-012` antes de pasar a Equipo 2 (Diseño).
+
+---
+
+## 2026-12-25 — [NOTION-001] Creación de Centro de Requisitos en Notion (5 Módulos) y Auditoría del Módulo de Jugadores
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos + Auditoría de Prototipo
+- **Rama / PR**: `dev`
+- **Spec / Diseño**: Centro Notion (`https://app.notion.com/p/44139948fd4481d8b4b1c749e1d315ff?pvs=204`)
+- **Cambios realizados**:
+  - **Notion**: creada página privada *Tamanaco Tennis Management — Centro de Requisitos*, base de datos inline *Requisitos y Prototipos por Módulo* (`Cuentas`, `Pagos`, `Categorías`, `Torneos`, `Partidos`), plantilla reutilizable *Plantilla de Requisito (Prototipo de Módulo)* y las 5 fichas iniciales de prototipo.
+  - **Auditoría Módulo Jugadores (Back + Front)**: documentados 12 fallos concretos (6 backend, 6 frontend) en la ficha del prototipo de `Cuentas`.
+  - **Contexto**: guardados los IDs/URLs de Notion y los 5 módulos funcionales en `docs/PROJECT_CONTEXT.md`.
+- **Decisiones tomadas**: estructurar el producto en 5 prototipos funcionales (`Cuentas`, `Pagos`, `Categorías`, `Torneos`, `Partidos`) empezando por consolidar `Cuentas` (Jugadores + base de Administradores).
+- **Verificación y SQA**: auditoría de código sobre `api-tamanaco/src/players/` y `front-tamanaco/src/app/features/players/`; páginas y base de datos creadas y verificadas en Notion.
+- **Pendientes / Bloqueos**: definir con el usuario el alcance exacto de `SPEC-001` (Prototipo de Cuentas) para pasar Gate 1.
+
+---
+
+## 2026-12-25 — [SETUP-002] Arquitectura de 5 Equipos de Agentes SDLC, Contexto y Bitácora
+- **Equipo / Fase**: Arquitectura / Setup de Agentes
+- **Rama / PR**: `dev` (pendiente de commit)
+- **Spec / Diseño**: Plan aprobado de arquitectura multi-agente en Antigravity
+- **Cambios realizados**:
+  - **Reglas jerárquicas**: creados `AGENTS.md`, `sql/AGENTS.md`, `api-tamanaco/AGENTS.md` y `front-tamanaco/AGENTS.md`.
+  - **Memoria persistente y plantillas**: creados `docs/PROJECT_CONTEXT.md`, `docs/BITACORA.md`, `docs/specs/_TEMPLATE_SPEC.md`, `docs/specs/_TEMPLATE_DESIGN.md` y `docs/adr/_TEMPLATE_ADR.md`.
+  - **Skills SDLC**: creadas las 7 skills en `.agents/skills/` (`orchestrator-sdlc`, `team-1-requirements`, `team-2-design`, `team-3-implement`, `team-3-verify`, `team-4-sqa`, `team-5-deploy`).
+  - **Automatización y Workflows**: creados `.agents/scripts/verify-schema-sync.js`, `.agents/scripts/init-test-db.js`, `.agents/workflows/verify_implementation.py` y `.agents/workflows/run_sqa_pipeline.py`.
+  - **Infraestructura SQA y CI**: creados `docker-compose.test.yml` y `.github/workflows/ci.yml`.
+- **Decisiones tomadas**:
+  - Arquitectura nativa del workspace (`.agents/` + `AGENTS.md`) + `run_workflow` Python para ciclos paralelos/autónomos.
+  - Requisitos híbridos: Notion + `docs/specs/` en Git; plugins oficiales de Notion y GitHub instalados.
+  - 3 Quality Gates humanos (Requisitos, Diseño, Despliegue); ciclo autónomo en Implementación ↔ Verificadores solo-lectura ↔ SQA.
+- **Verificación y SQA**:
+  - `node .agents/scripts/verify-schema-sync.js`: PASS (`38/38` tablas, `38/38` en `drop.sql`, `51/51` FKs, `0` errores).
+  - `node --check .agents/scripts/init-test-db.js`: PASS.
+  - Validación de frontmatter en las 7 skills (`.agents/skills/*/SKILL.md`) y tamaño de los 4 `AGENTS.md` (`1.6–2.4 KB`): PASS.
+  - Validación sintáctica Python (`ast.parse`) de `verify_implementation.py` y `run_sqa_pipeline.py`: PASS.
+  - Validación YAML de `docker-compose.test.yml` y `.github/workflows/ci.yml`: PASS.
+- **Pendientes / Bloqueos**: configurar cuenta/workspace de Notion para la primera feature piloto.
+
+---
+
+## 2026-12-25 — [SYNC-001] Auditoría ER vs BD, Refactor DDL y Sincronización 1:1 (PostgreSQL + TypeORM + Angular)
+- **Equipo / Fase**: Base de Datos + Implementación + Verificación
+- **Rama / PR**: `dev`
+- **Spec / Diseño**: Comparación contra `docs/tamanaco_er.pdf` y decisiones confirmadas con el usuario
+- **Cambios realizados**:
+  - **BD (`sql/create.sql`, `sql/alter.sql`)**:
+    - Consolidado `sql/create.sql` + `sql/alter.sql` como fuente única de verdad.
+    - Refactorizado `Email`: reemplazados `username`, `atSymbol`, `domainName` por `address VARCHAR(255) NOT NULL UNIQUE` y `Player_profileKey` nullable (soporta perfiles admin/staff sin jugador).
+    - Estandarizadas PKs simples en tablas con clave subrogada (`PlayerTennisCategory`, `RecordStatusMatch`) y agregadas restricciones `UNIQUE` en pares de FK asociativos (`PlayerClub`, `PlayerDouble`, `StageParticipation`, `PaymentAllocation`, `PlayerTennisCategory`, `RolePermission`, `ProfileRole`).
+    - Agregadas restricciones `UNIQUE` 1:1 en `Account.Player_profileKey`, `Profile.Player_profileKey`, `Stats.Player_profileKey`, `Stats.Participation_parKey` y `Charge.Participation_parKey`.
+    - Agregados arcos exclusivos `CHECK` (XOR) en `Charge` (`Product` vs `Participation`) y `Stats` (`Player` vs `Participation`).
+    - Centralizadas las 6 FKs inline de `StageParticipation`, `RolePermission` y `ProfileRole` dentro de `sql/alter.sql` (51 FKs totales).
+    - Aplicados `drop.sql` → `create.sql` → `alter.sql` → `insert-place.sql` → `insert-status.sql` en Neon PostgreSQL con resincronización de secuencias.
+  - **Backend (`api-tamanaco/`)**:
+    - Creadas y registradas las 15 entidades TypeORM faltantes (`Account`, `Charge`, `PaymentAllocation`, `Pitch`, `Match`, `MatchStatus`, `RecordStatusMatch`, `Set`, `PlayerMatch`, `PitchMatch`, `Profile`, `Role`, `Permission`, `RolePermission`, `ProfileRole`).
+    - Sincronizadas las 23 entidades existentes y actualizados DTOs/servicios/repositorios afectados (`Email`, `Payment`, `Product`, `Player`, `Stats`).
+  - **Frontend (`front-tamanaco/`)**:
+    - Actualizados `email.model.ts`, `player.model.ts` y `player-create-form` para usar `address` (`type="email"`) y `place_placeKey` obligatorio.
+- **Decisiones tomadas**:
+  - Mantener `drop.sql` / `create.sql` / `alter.sql` / `insert-*.sql` en la versión actual (sin migraciones incrementales aún).
+- **Verificación y SQA**:
+  - `nest build`: PASS (0 errores).
+  - Auditoría metadatos TypeORM vs DDL: **38/38 tablas**, **51/51 FKs**, **0 diferencias**.
+  - `tsc -p tsconfig.app.json --noEmit` en `front-tamanaco`: PASS (0 errores).
+  - Neon PostgreSQL verificado: 38 tablas, 51 FKs, 13 UNIQUE, 4 arcos CHECK, 363 lugares, 2 estados.
+- **Pendientes / Bloqueos**: resolver deuda preexistente de prerenderizado SSR en rutas `:id` y corregir import de `Router` en `FinancesPlayerTable`.

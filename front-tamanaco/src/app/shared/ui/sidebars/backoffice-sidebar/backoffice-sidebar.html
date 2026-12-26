@@ -1,0 +1,102 @@
+<aside id="sidebar" #sidebar class="close" aria-label="Menú principal">
+  <ul>
+    <li class="sidebar-top">
+      <button
+        #btnrow
+        id="toggle-btn"
+        type="button"
+        aria-label="Expandir o contraer menú"
+        (click)="toggleSideBar(sidebar, btnrow)"
+      >
+        <app-icon class="toggle-chevron" name="chevron-right" [size]="18" />
+      </button>
+    </li>
+
+    <li>
+      <button #btnhome type="button" class="dropdown-btn" (click)="toggleSubMenu(sidebar, submenuhome, btnhome)" [class.active-btn]="rlc.isActive">
+        <app-icon name="user-circle" [size]="20" />
+        <div class="user-btn">
+          <h3>{{ authService.displayName() }}</h3>
+          <p>{{ authService.primaryRole() }}</p>
+        </div>
+        <app-icon class="caret" name="chevron-down" [size]="16" />
+      </button>
+      <ul #submenuhome class="sub-menu" routerLinkActive #rlc="routerLinkActive">
+        <div>
+          <li>
+            <button type="button" class="logout-btn" title="Cerrar sesión" (click)="onLogout()">
+              <app-icon name="log-out" [size]="16" />
+              <span>Desconectarse</span>
+            </button>
+          </li>
+        </div>
+      </ul>
+    </li>
+
+    @if (authService.hasPermission('tournaments:read')) {
+      <li>
+        <button #btnone type="button" class="dropdown-btn" (click)="toggleSubMenu(sidebar, submenuone, btnone)" [class.active-btn]="rla.isActive">
+          <app-icon name="trophy" [size]="20" />
+          <span>Torneos</span>
+          <app-icon class="caret" name="chevron-down" [size]="16" />
+        </button>
+        <ul #submenuone class="sub-menu" routerLinkActive #rla="routerLinkActive">
+          <div>
+            <li routerLinkActive="active"><a routerLink="/backoffice/tournaments" title="Ver Torneos">Ver torneos</a></li>
+          </div>
+        </ul>
+      </li>
+    }
+
+    @if (authService.hasPermission('players:read')) {
+      <li>
+        <button #btntwo type="button" class="dropdown-btn" (click)="toggleSubMenu(sidebar, submenutwo, btntwo)" [class.active-btn]="rlb.isActive">
+          <app-icon name="users" [size]="20" />
+          <span>Jugadores</span>
+          <app-icon class="caret" name="chevron-down" [size]="16" />
+        </button>
+        <ul #submenutwo class="sub-menu" routerLinkActive #rlb="routerLinkActive">
+          <div>
+            <li routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}"><a routerLink="/backoffice/players" title="Ver Jugadores">Ver jugadores</a></li>
+            @if (authService.hasPermission('players:create')) {
+              <li routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}"><a routerLink="/backoffice/players/new" title="Registrar Jugadores">Registrar jugador</a></li>
+            }
+          </div>
+        </ul>
+      </li>
+    }
+
+    @if (authService.hasPermission('payments:read')) {
+      <li>
+        <button #btnfin type="button" class="dropdown-btn" (click)="toggleSubMenu(sidebar, submenufin, btnfin)" [class.active-btn]="rlf.isActive">
+          <app-icon name="wallet" [size]="20" />
+          <span>Finanzas</span>
+          <app-icon class="caret" name="chevron-down" [size]="16" />
+        </button>
+        <ul #submenufin class="sub-menu" routerLinkActive #rlf="routerLinkActive">
+          <div>
+            <li routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}"><a routerLink="/backoffice/finances" title="Cuentas Corrientes">Cuentas corrientes</a></li>
+            <li routerLinkActive="active"><a routerLink="/backoffice/finances/products" title="Catálogo de Productos">Productos</a></li>
+            <li routerLinkActive="active"><a routerLink="/backoffice/finances/charges" title="Historial de Cargos">Historial de cargos</a></li>
+            <li routerLinkActive="active"><a routerLink="/backoffice/finances/payments" title="Historial de Pagos">Historial de pagos</a></li>
+          </div>
+        </ul>
+      </li>
+    }
+
+    @if (authService.hasPermission('accounts:read')) {
+      <li>
+        <button #btnacc type="button" class="dropdown-btn" (click)="toggleSubMenu(sidebar, submenuacc, btnacc)" [class.active-btn]="rlacc.isActive">
+          <app-icon name="shield" [size]="20" />
+          <span>Cuentas</span>
+          <app-icon class="caret" name="chevron-down" [size]="16" />
+        </button>
+        <ul #submenuacc class="sub-menu" routerLinkActive #rlacc="routerLinkActive">
+          <div>
+            <li routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}"><a routerLink="/backoffice/accounts" title="Gestor de Cuentas">Gestor de cuentas</a></li>
+          </div>
+        </ul>
+      </li>
+    }
+  </ul>
+</aside>

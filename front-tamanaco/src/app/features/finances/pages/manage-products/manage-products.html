@@ -1,0 +1,122 @@
+<article class="ui-page">
+  <app-finances-nav />
+
+  <header class="ui-page-header">
+    <div>
+      <h1>Catálogo de Productos y Servicios</h1>
+      <p class="ui-page-subtitle">Reutiliza conceptos base y ajusta el monto final al emitir cada cargo según club o marca.</p>
+    </div>
+    @if (authService.hasPermission('payments:create')) {
+      <button type="button" class="ui-btn ui-btn-primary" (click)="openCreateModal()">
+        <app-icon name="plus" [size]="16" />
+        <span>Nuevo producto</span>
+      </button>
+    }
+  </header>
+
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadProducts()" />
+  }
+
+  <section class="ui-toolbar">
+    <div class="ui-search-box">
+      <app-icon name="search" [size]="16" />
+      <input
+        type="text"
+        placeholder="Buscar producto u observación..."
+        [value]="search()"
+        (input)="onSearch($event)"
+        aria-label="Buscar productos en el catálogo"
+      />
+    </div>
+    <span class="ui-badge ui-badge-info">{{ filteredProducts().length }} productos</span>
+  </section>
+
+  @if (isLoading()) {
+    <app-skeleton variant="table" [rows]="5" [columns]="4" />
+  } @else {
+    <section class="ui-table-card">
+      <div class="ui-table-scroll">
+        <table class="ui-table">
+          <thead>
+            <tr>
+              <th>Descripción</th>
+              <th>Precio Base (USD)</th>
+              <th>Observación</th>
+              <th>Fecha Ref.</th>
+              @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+                <th>Acciones</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (product of filteredProducts(); track product.productKey) {
+              <tr>
+                <td><strong>{{ product.productDescription }}</strong></td>
+                <td>
+                  <span class="ui-money">{{ product.productPrice | currency: 'USD' : 'symbol' : '1.2-2' }}</span>
+                </td>
+                <td class="ui-muted">{{ product.productObservation || '—' }}</td>
+                <td>{{ product.productDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+                @if (authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) {
+                  <td class="actions">
+                    @if (authService.hasPermission('payments:update')) {
+                      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openEditModal(product)">
+                        <app-icon name="pencil" [size]="14" />
+                        <span>Editar</span>
+                      </button>
+                    }
+                    @if (authService.hasPermission('payments:delete')) {
+                      <button
+                        type="button"
+                        class="ui-btn ui-btn-danger-outline ui-btn-sm"
+                        [disabled]="isDeletingKey() === product.productKey"
+                        (click)="onDelete(product)"
+                      >
+                        <app-icon name="trash-2" [size]="14" />
+                        <span>{{ isDeletingKey() === product.productKey ? 'Eliminando...' : 'Eliminar' }}</span>
+                      </button>
+                    }
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="(authService.hasPermission('payments:update') || authService.hasPermission('payments:delete')) ? 5 : 4">
+                  <app-empty-state
+                    icon="package"
+                    title="No hay productos en el catálogo"
+                    description="Crea un concepto reutilizable para emitir cargos más rápido."
+                    [actionLabel]="authService.hasPermission('payments:create') ? 'Crear producto' : null"
+                    actionIcon="plus"
+                    [compact]="true"
+                    (action)="openCreateModal()"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  <app-finance-modal
+    [open]="isModalOpen()"
+    [title]="editingProduct() ? 'Editar producto' : 'Nuevo producto'"
+    [subtitle]="editingProduct() ? 'Actualiza el precio base de referencia sin afectar cargos históricos.' : 'Agrega un concepto reutilizable para emitir cargos más rápido.'"
+    size="md"
+    (closed)="closeModal()"
+  >
+    @if (modalError()) {
+      <div class="ui-modal-error" role="alert">{{ modalError() }}</div>
+    }
+    <app-product-create-form
+      [initialProduct]="editingProduct()"
+      [isSubmitting]="isSavingProduct()"
+      [showCancel]="true"
+      (submitProduct)="onSaveProduct($event)"
+      (cancelled)="closeModal()"
+    />
+  </app-finance-modal>
+</article>

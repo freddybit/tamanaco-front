@@ -1,0 +1,58 @@
+<article class="ui-page">
+  <header class="ui-page-header">
+    <div>
+      <h1>Jugadores</h1>
+      <p class="ui-page-subtitle">Directorio oficial de afiliados, categorías y clubes de Tamanaco Asociación Deportiva.</p>
+    </div>
+    @if (authService.hasPermission('players:create')) {
+      <a routerLink="/backoffice/players/new" class="ui-btn ui-btn-primary" title="Registrar jugador">
+        <app-icon name="plus" [size]="16" />
+        <span>Registrar jugador</span>
+      </a>
+    }
+  </header>
+
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="fetchPlayers()" />
+  } @else if (isLoading()) {
+    <app-skeleton variant="kpi" [count]="3" />
+    <app-skeleton variant="table" [rows]="6" [columns]="5" />
+  } @else {
+    <section class="ui-kpi-grid" aria-label="Resumen de jugadores">
+      <div class="ui-kpi-card">
+        <div class="ui-kpi-icon">
+          <app-icon name="users" [size]="18" />
+        </div>
+        <div>
+          <span class="ui-kpi-label">Total de jugadores registrados</span>
+          <strong class="ui-kpi-value">{{ playersCount() }}</strong>
+        </div>
+      </div>
+      <div class="ui-kpi-card">
+        <div class="ui-kpi-icon is-info">
+          <app-icon name="user" [size]="18" />
+        </div>
+        <div>
+          <span class="ui-kpi-label">Hombres (Masculino)</span>
+          <strong class="ui-kpi-value">{{ maleCount() }}</strong>
+        </div>
+      </div>
+      <div class="ui-kpi-card">
+        <div class="ui-kpi-icon is-female">
+          <app-icon name="user" [size]="18" />
+        </div>
+        <div>
+          <span class="ui-kpi-label">Mujeres (Femenino)</span>
+          <strong class="ui-kpi-value">{{ femaleCount() }}</strong>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <players-table
+        [players]="players()"
+        (deletePlayer)="handleDeletePlayer($event)"
+      ></players-table>
+    </section>
+  }
+</article>

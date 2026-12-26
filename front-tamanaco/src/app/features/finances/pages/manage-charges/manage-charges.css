@@ -1,0 +1,15 @@
+:host { display: block; width: 100%; min-width: 0; }
+.filters-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); width: 100%; }
+.positive { color: var(--success); }
+.negative { color: var(--danger); }
+.player-link { color: var(--primary); font-weight: 600; text-decoration: none; }
+.player-link:hover { text-decoration: underline; }
+.alloc-chip { font-size: 0.75rem; color: var(--text-muted); }
+.row-cancelled { opacity: 0.65; }
+.origin-product { background: var(--bg-muted); color: var(--text-secondary); }
+.origin-singles { background: var(--info-bg); color: var(--info); }
+.origin-doubles { background: #ede9fe; color: #5b21b6; }
+.charge-PENDING { background: var(--warning-bg); color: var(--warning); }
+.charge-PARTIAL { background: var(--info-bg); color: var(--info); }
+.charge-PAID { background: var(--success-bg); color: var(--success); }
+.charge-CANCELLED { background: var(--danger-bg); color: var(--danger-hover); }
