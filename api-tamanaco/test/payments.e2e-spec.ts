@@ -279,7 +279,7 @@ describe('Payments & Finances API (e2e - SPEC-016 & SPEC-017)', () => {
     expect(delChargeB.body.delinquencyStatus).toBe('Al día');
   });
 
-  it('SPEC-023 & SPEC-024: exports CSV/XLSX/PDF and enforces strict anti-IDOR between PLAYER A and PLAYER B', async () => {
+  it('SPEC-023, SPEC-024 & SPEC-027: exports PDF-only (rejecting CSV/XLSX) and enforces strict anti-IDOR between PLAYER A and PLAYER B', async () => {
     const suffixB = Date.now() + 1;
     const playerBEmail = `fin.playerb.${suffixB}@tamanaco.test`;
     const playerBDoc = `29${String(suffixB).slice(-6)}`;

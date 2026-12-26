@@ -2,7 +2,11 @@ import fs from 'fs';
 import path from 'path';
 
 export interface PdfDoc {
-  page: { width: number; height: number };
+  page: {
+    width: number;
+    height: number;
+    margins: { top: number; bottom: number; left: number; right: number };
+  };
   rect(x: number, y: number, w: number, h: number): PdfDoc;
   roundedRect(x: number, y: number, w: number, h: number, r: number): PdfDoc;
   moveTo(x: number, y: number): PdfDoc;
@@ -453,22 +457,28 @@ export function drawLeagueFooters(doc: PdfDoc, margin: number): void {
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
-    const lineY = doc.page.height - 34;
-    doc
-      .moveTo(margin, lineY)
-      .lineTo(margin + contentWidth, lineY)
-      .lineWidth(0.6)
-      .strokeColor(PDF_COLORS.border)
-      .stroke();
-    doc
-      .fillColor(PDF_COLORS.subtle)
-      .font('Helvetica')
-      .fontSize(7.5)
-      .text(
-        `${LEAGUE_NAME}  ·  ${LEAGUE_SUBTITLE}  ·  Página ${i - range.start + 1} de ${range.count}`,
-        margin,
-        lineY + 7,
-        { width: contentWidth, align: 'center' },
-      );
+    const prevBottomMargin = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
+    try {
+      const lineY = doc.page.height - 34;
+      doc
+        .moveTo(margin, lineY)
+        .lineTo(margin + contentWidth, lineY)
+        .lineWidth(0.6)
+        .strokeColor(PDF_COLORS.border)
+        .stroke();
+      doc
+        .fillColor(PDF_COLORS.subtle)
+        .font('Helvetica')
+        .fontSize(7.5)
+        .text(
+          `${LEAGUE_NAME}  ·  ${LEAGUE_SUBTITLE}  ·  Página ${i - range.start + 1} de ${range.count}`,
+          margin,
+          lineY + 7,
+          { width: contentWidth, align: 'center', lineBreak: false },
+        );
+    } finally {
+      doc.page.margins.bottom = prevBottomMargin;
+    }
   }
 }

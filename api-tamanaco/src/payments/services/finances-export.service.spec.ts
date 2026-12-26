@@ -55,6 +55,11 @@ function extractPdfText(buffer: Buffer): string {
   return lines.join(' ').replace(/\s+/g, ' ');
 }
 
+function countPdfPages(buffer: Buffer): number {
+  const matches = buffer.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g);
+  return matches ? matches.length : 0;
+}
+
 describe('FinancesExportService (SPEC-027 PDF-only)', () => {
   let service: FinancesExportService;
   let chargeRepo: jest.Mocked<ChargeRepository>;
@@ -228,6 +233,7 @@ describe('FinancesExportService (SPEC-027 PDF-only)', () => {
     expect(file.contentType).toBe('application/pdf');
     expect(file.filename).toMatch(/^cargos-tamanaco-\d{4}-\d{2}-\d{2}\.pdf$/);
     expect(file.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(countPdfPages(file.buffer)).toBe(1);
 
     const text = extractPdfText(file.buffer);
     expect(text).toContain('LIGA DE TENIS TAMANACO');
@@ -243,6 +249,7 @@ describe('FinancesExportService (SPEC-027 PDF-only)', () => {
     expect(file.contentType).toBe('application/pdf');
     expect(file.filename).toMatch(/^pagos-tamanaco-\d{4}-\d{2}-\d{2}\.pdf$/);
     expect(file.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(countPdfPages(file.buffer)).toBe(1);
 
     const text = extractPdfText(file.buffer);
     expect(text).toContain('LIGA DE TENIS TAMANACO');
@@ -259,12 +266,14 @@ describe('FinancesExportService (SPEC-027 PDF-only)', () => {
     chargeRepo.findAll.mockResolvedValue([]);
     const chargesPdf = await service.exportCharges({ format: 'pdf' });
     expect(chargesPdf.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(countPdfPages(chargesPdf.buffer)).toBe(1);
     expect(extractPdfText(chargesPdf.buffer)).toContain('No se encontraron cargos');
 
     paymentRepo.countByFilters.mockResolvedValue(0);
     paymentRepo.findAll.mockResolvedValue([]);
     const paymentsPdf = await service.exportPayments({ format: 'pdf' });
     expect(paymentsPdf.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(countPdfPages(paymentsPdf.buffer)).toBe(1);
     expect(extractPdfText(paymentsPdf.buffer)).toContain('No se encontraron pagos');
   });
 

@@ -75,6 +75,7 @@
           <button
             type="button"
             class="btn-mini"
+            [attr.aria-pressed]="activePeriodPreset() === preset.id"
             [style.background]="activePeriodPreset() === preset.id ? '#041162' : ''"
             [style.color]="activePeriodPreset() === preset.id ? '#ffffff' : ''"
             (click)="applyPeriodPreset(preset.id)"

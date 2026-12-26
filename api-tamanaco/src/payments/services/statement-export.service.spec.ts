@@ -56,6 +56,11 @@ function extractPdfText(buffer: Buffer): string {
   return lines.join(' ').replace(/\s+/g, ' ');
 }
 
+function countPdfPages(buffer: Buffer): number {
+  const matches = buffer.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g);
+  return matches ? matches.length : 0;
+}
+
 describe('StatementExportService (SPEC-027 PDF-only)', () => {
   let service: StatementExportService;
 
@@ -213,6 +218,7 @@ describe('StatementExportService (SPEC-027 PDF-only)', () => {
     expect(file.contentType).toBe('application/pdf');
     expect(file.filename).toMatch(/^estado-cuenta-100010-\d{4}-\d{2}-\d{2}\.pdf$/);
     expect(file.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(countPdfPages(file.buffer)).toBe(1);
 
     const text = extractPdfText(file.buffer);
     expect(text).toContain('LIGA DE TENIS TAMANACO');
@@ -256,6 +262,7 @@ describe('StatementExportService (SPEC-027 PDF-only)', () => {
 
     const file = await service.exportStatement(baseStatement({ movements: manyMovements }));
     expect(file.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(countPdfPages(file.buffer)).toBe(3);
     const text = extractPdfText(file.buffer);
     expect(text).toMatch(/Página 1 de [2-9]/);
     expect(text).toMatch(/Página 2 de [2-9]/);
@@ -282,6 +289,7 @@ describe('StatementExportService (SPEC-027 PDF-only)', () => {
       }),
     );
     expect(file.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(countPdfPages(file.buffer)).toBe(1);
     const text = extractPdfText(file.buffer);
     expect(text).toContain('Histórico completo');
     expect(text).toContain('Cuenta saldada');
