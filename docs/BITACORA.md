@@ -21,6 +21,35 @@
 
 ---
 
+## 2026-12-26 — [SPEC-029] Implementación, Verificación Paralela y SQA en Verde (Relación de Cuenta PDF y Encabezado/Footer Unificado)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-029-account-statement-pdf-refinements` (creada desde `dev` `77b6758`; commits: `4450fc3`, `4387afb`; **pendiente Gate 3** antes de push/PR/merge)
+- **Spec / Diseño**: `docs/specs/SPEC-029-account-statement-pdf-refinements/{spec,design}.md` (extiende `docs/adr/0006-pdf-only-institutional-reporting-architecture.md`)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: sin cambios (se mantienen **39 tablas, 56 FKs y 26 permisos RBAC**).
+  - **Backend (`api-tamanaco/` — `4387afb`)**:
+    - `finance.interfaces.ts`: campos opcionales `phone?: string | null` y `email?: string | null` en `PlayerBriefDto`.
+    - `account.repository.ts`: relaciones `phones: true` y `emails: true` en `findDetailById` y `findDetailByPlayerKey`.
+    - `finance-mapper.util.ts`: helpers `formatPrimaryPhone` / `resolvePrimaryEmail` ordenados por PK y expuestos en `mapPlayerBrief`.
+    - `pdf-layout.util.ts`: `drawLeagueHeader` invertido (título/período/emisión a la izquierda, logo oficial `66×66 pt` arriba a la derecha, sin texto institucional `"Liga de Tenis Tamanaco"` ni `"Gestión de Torneos de Tenis Amateur"`), `drawLeagueFooters` unificado (`"Tamanaco Asociación Deportiva · Gestión de Torneos de Tenis · Página X de Y"`), y helpers `formatUsdtPlain`, `formatUsdtCard`, `formatOriginalCurrencyNoDollar`.
+    - `statement-export.service.ts`: título **`RELACIÓN DE CUENTA`** y filename `relacion-cuenta-<accountNumber>-<YYYY-MM-DD>.pdf`; tarjeta del titular con **teléfono y correo** (sin clubes ni datos internos); 4 KPIs en **`USDT`** sin `$` (Cargos rojo, Pagos verde, Saldo Final azul); orden **`Movimientos Cronológicos`** → **`Asignaciones`** → **`Pagos aplicados`**; eliminación de `#paymentKey` (solo `Método`) y columna `Referencia`; cero `$` en celdas con `(USDT)` en cabeceras (`Bs.`/`€` conservados en `VES`/`EUR`).
+    - Tests actualizados: `statement-export.service.spec.ts` (incl. `TextDecoder('windows-1252')` para decodificar `€` en streams PDFKit + unit test de `mapPlayerBrief`), `finances-export.service.spec.ts` y aserción de filename en `payments-anti-idor.integration.spec.ts`.
+  - **Frontend (`front-tamanaco/`)**: sin cambios.
+  - **Notion**: ficha `SPEC-029` (`https://app.notion.com/p/44239948fd44811d9a18ee0cbc97cf0b?pvs=204`) actualizada a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`) — Ronda 1**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) sobre `4387afb`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0.
+    - Jest Backend: **`29/29` suites, `139/139` tests PASSED** (incl. Escenarios 1–6 en `statement-export.service.spec.ts` / `finances-export.service.spec.ts` y Escenario 7 anti-IDOR/RBAC en `payments-anti-idor.integration.spec.ts`).
+    - Seguridad: 0 `.env`, 0 secretos, 0 SQL sin parametrizar, 0 sinks XSS, anti-IDOR y RBAC intactos.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/payments.e2e-spec.ts` no corrió contra PostgreSQL vivo (Escenario 7 validado vía `payments-anti-idor.integration.spec.ts`).
+  - Advertencias menores no bloqueantes registradas en `PROJECT_CONTEXT.md` (fallbacks `estado-cuenta-*.pdf` en frontend cuando falta `Content-Disposition`, `phone`/`email` pendientes en `PlayerBrief` frontend, `sanitizeDollarInConcept` en `ch.description`, mensaje `MAX_EXPORT_ROWS` y propiedad `color` sin usar en `describeBalance`, `relationLoadStrategy: 'query'` a futuro).
+  - **Esperando aprobación humana de Gate 3** antes de `git push` y apertura de PR hacia `dev`.
+
+---
+
 ## 2026-12-26 — [SPEC-029] Análisis de Requisitos y Diseño Técnico (Gate 1 y Gate 2 Aprobados)
 - **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
 - **Rama / PR**: `feature/SPEC-029-account-statement-pdf-refinements` (creada desde `dev` `77b6758`)

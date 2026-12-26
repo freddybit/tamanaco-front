@@ -1,6 +1,6 @@
 # [SPEC-029] Ajustes de Formato y Contenido del PDF de Relación de Cuenta
 
-- **Estado**: `En Implementación` *(Gate 1 y Gate 2 aprobados el 2026-12-26)*
+- **Estado**: `Listo para Despliegue` *(Verificación paralela y SQA en verde el 2026-12-26; pendiente Gate 3)*
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd44811d9a18ee0cbc97cf0b?pvs=204
