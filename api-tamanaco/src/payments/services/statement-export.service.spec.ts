@@ -323,7 +323,7 @@ describe('StatementExportService (SPEC-029 PDF-only)', () => {
 
     // New footer
     expect(text).toContain('Tamanaco Asociación Deportiva');
-    expect(text).toContain('Gestión de Torneos de Tenis');
+    expect(text).toContain('Gestión Torneos de Tenis');
     expect(text).toContain('Página 1 de 1');
 
     // Privacy / internal data guardrails

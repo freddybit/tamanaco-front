@@ -119,7 +119,7 @@ export class StatementExportService {
       });
 
       // Clean holder card: NO statusAccount, NO delinquencyStatus, NO clubs
-      const cardHeight = 46;
+      const cardHeight = 58;
       doc
         .roundedRect(margin, afterHeaderY, contentWidth, cardHeight, 4)
         .fillAndStroke(PDF_COLORS.cardBg, PDF_COLORS.border);
@@ -128,9 +128,9 @@ export class StatementExportService {
       doc
         .fillColor(PDF_COLORS.ink)
         .font('Helvetica-Bold')
-        .fontSize(11.5)
+        .fontSize(19)
         .text(statement.player.fullName, margin + 14, afterHeaderY + 9, {
-          width: contentWidth - 150,
+          width: contentWidth - 145,
           ellipsis: true,
         });
 
@@ -149,9 +149,9 @@ export class StatementExportService {
         doc
           .fillColor(PDF_COLORS.muted)
           .font('Helvetica')
-          .fontSize(8.2)
-          .text(metaParts.join('  ·  '), margin + 14, afterHeaderY + 26, {
-            width: contentWidth - 150,
+          .fontSize(8.5)
+          .text(metaParts.join('  ·  '), margin + 14, afterHeaderY + 36, {
+            width: contentWidth - 145,
             ellipsis: true,
           });
       }
@@ -160,18 +160,18 @@ export class StatementExportService {
         .fillColor(PDF_COLORS.subtle)
         .font('Helvetica-Bold')
         .fontSize(6.6)
-        .text('CUENTA NRO.', margin + contentWidth - 128, afterHeaderY + 11, {
+        .text('CUENTA NRO.', margin + contentWidth - 128, afterHeaderY + 15, {
           width: 116,
           align: 'right',
         });
       doc
         .fillColor(PDF_COLORS.navy)
         .font('Helvetica-Bold')
-        .fontSize(12)
+        .fontSize(13)
         .text(
           `#${statement.account.accountNumber}`,
           margin + contentWidth - 128,
-          afterHeaderY + 21,
+          afterHeaderY + 27,
           { width: 116, align: 'right' },
         );
 
