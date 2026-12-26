@@ -14,6 +14,7 @@ import { CreateProduct } from '../features/finances/pages/create-product/create-
 import { ManagePayments } from '../features/finances/pages/manage-payments/manage-payments';
 import { ManageCharges } from '../features/finances/pages/manage-charges/manage-charges';
 import { PlayerSelfProfile } from '../features/finances/pages/player-self-profile/player-self-profile';
+import { ManageAccounts } from '../features/accounts/pages/manage-accounts/manage-accounts';
 import { authChildGuard, authGuard } from './guards/auth.guard';
 import { guestGuard } from './guards/guest.guard';
 import { permissionGuard } from './guards/permission.guard';
@@ -118,6 +119,13 @@ export const routes: Routes = [
         component: ManagePayments,
         canActivate: [permissionGuard],
         data: { permissions: ['payments:read'] },
+      },
+      // Accounts / RBAC routes (ADMIN only)
+      {
+        path: 'accounts',
+        component: ManageAccounts,
+        canActivate: [permissionGuard],
+        data: { permissions: ['accounts:read'] },
       },
     ],
   },

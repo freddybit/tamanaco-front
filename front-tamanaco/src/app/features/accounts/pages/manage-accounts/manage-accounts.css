@@ -1,0 +1,89 @@
+:host { display: block; width: 100%; min-width: 0; }
+
+.accounts-page { display: flex; flex-direction: column; gap: 1rem; padding: 0.25rem 0.5rem 2rem; min-width: 0; }
+
+.page-header {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;
+  background: linear-gradient(135deg, #fff 0%, #f7f7ff 100%);
+  border: 1px solid #e2e8f0; border-radius: 14px; padding: 1.25rem 1.4rem;
+  box-shadow: 0 2px 8px rgba(4, 17, 98, 0.04);
+}
+.page-header h1 { margin: 0; font-size: 1.55rem; color: var(--deep-color, #041162); }
+.subtitle { margin: 0.2rem 0 0; color: #64748b; font-size: 0.88rem; }
+.header-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+
+.btn-primary, .btn-outline, .btn-activate {
+  padding: 0.55rem 0.95rem; border-radius: 9px; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+  border: 1px solid transparent;
+}
+.btn-primary { background: var(--btn-color, #1c47c6); color: #fff; }
+.btn-outline { background: #fff; border-color: #cbd5e1; color: #334155; }
+.btn-activate { background: #dcfce7; border-color: #86efac; color: #166534; padding: 0.38rem 0.75rem; font-size: 0.8rem; }
+
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr)); gap: 0.8rem; }
+.kpi-card {
+  background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #64748b; border-radius: 12px;
+  padding: 0.9rem 1.05rem; box-shadow: 0 2px 6px rgba(4, 17, 98, 0.03);
+}
+.kpi-indigo { border-left-color: #4f46e5; }
+.kpi-blue { border-left-color: #1c47c6; }
+.kpi-green { border-left-color: #16a34a; }
+.kpi-amber { border-left-color: #d97706; }
+.kpi-label { display: block; font-size: 0.76rem; color: #64748b; font-weight: 600; }
+.kpi-value { font-size: 1.45rem; color: var(--deep-color, #041162); font-variant-numeric: tabular-nums; }
+
+.roles-matrix { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 0.8rem; }
+.matrix-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.95rem 1.1rem; }
+.matrix-header { display: flex; justify-content: space-between; align-items: center; }
+.matrix-header small { color: #64748b; font-weight: 600; }
+.matrix-desc { margin: 0.45rem 0 0.65rem; font-size: 0.82rem; color: #475569; }
+.perm-list { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.perm-chip { font-size: 0.72rem; background: #f1f5f9; color: #334155; padding: 0.16rem 0.42rem; border-radius: 6px; }
+
+.tabs-bar { display: flex; gap: 0.45rem; border-bottom: 1px solid #e2e8f0; }
+.tab-btn {
+  padding: 0.65rem 1rem; border: none; border-bottom: 2px solid transparent; background: transparent;
+  color: #64748b; font-weight: 600; font-size: 0.9rem; cursor: pointer;
+}
+.tab-btn.active { color: var(--deep-color, #041162); border-bottom-color: var(--btn-color, #1c47c6); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; justify-content: space-between; }
+.search-input { flex: 1 1 260px; max-width: 380px; padding: 0.5rem 0.8rem; border: 1px solid #cbd5e1; border-radius: 9px; font-size: 0.88rem; }
+.filter-group { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.chip { padding: 0.38rem 0.78rem; border-radius: 9999px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.chip.active { background: var(--deep-color, #041162); color: #fff; border-color: var(--deep-color, #041162); }
+
+.table-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 13px; overflow: hidden; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 680px; }
+th, td { padding: 0.72rem 0.95rem; text-align: left; border-bottom: 1px solid #f1f5f9; font-size: 0.86rem; }
+th { background: #f8fafc; color: #475569; font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.02em; }
+.col-actions { text-align: right; }
+
+.user-cell { display: flex; flex-direction: column; gap: 0.1rem; }
+.muted { color: #64748b; font-size: 0.82rem; }
+.self-badge { display: inline-block; margin-left: 0.3rem; padding: 0.08rem 0.4rem; border-radius: 9999px; background: #dbeafe; color: #1e40af; font-size: 0.72rem; font-weight: 700; }
+
+.type-pill { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; }
+.type-internal { background: #ede9fe; color: #5b21b6; }
+.type-player { background: #ecfeff; color: #0e7490; }
+
+.roles-cell { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.role-badge { display: inline-block; padding: 0.18rem 0.52rem; border-radius: 9999px; font-size: 0.73rem; font-weight: 700; }
+.role-admin { background: #fee2e2; color: #991b1b; }
+.role-staff { background: #dbeafe; color: #1e40af; }
+.role-player { background: #dcfce7; color: #166534; }
+
+.email-tag { display: inline-block; margin: 0.1rem 0.25rem 0.1rem 0; padding: 0.15rem 0.45rem; background: #f1f5f9; border-radius: 6px; font-size: 0.78rem; }
+
+.actions-cell { text-align: right; white-space: nowrap; }
+.act-btn { margin-left: 0.3rem; padding: 0.32rem 0.62rem; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 0.77rem; font-weight: 600; cursor: pointer; }
+.act-danger { border-color: #fecaca; color: #b91c1c; background: #fef2f2; }
+.act-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.empty-cell { text-align: center; color: #64748b; padding: 1.75rem; }
+.state-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 2rem; text-align: center; color: #64748b; }
+.success-banner { display: flex; justify-content: space-between; align-items: center; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.86rem; font-weight: 600; }
+.btn-dismiss { background: none; border: none; color: #166534; cursor: pointer; font-weight: 700; }
+.error-banner { display: flex; justify-content: space-between; align-items: center; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; border-radius: 10px; padding: 0.75rem 1rem; }
+.btn-retry { padding: 0.35rem 0.75rem; border: 1px solid #fca5a5; border-radius: 6px; background: #fff; color: #991b1b; font-weight: 600; cursor: pointer; }
