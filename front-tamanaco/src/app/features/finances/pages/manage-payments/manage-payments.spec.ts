@@ -64,8 +64,8 @@ describe('ManagePayments (SPEC-025)', () => {
       exportPayments: vi.fn().mockReturnValue(
         of(
           new HttpResponse({
-            body: new Blob(['csv'], { type: 'text/csv' }),
-            headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="pagos.csv"' }),
+            body: new Blob(['%PDF-'], { type: 'application/pdf' }),
+            headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="pagos.pdf"' }),
           }),
         ),
       ),
@@ -92,11 +92,15 @@ describe('ManagePayments (SPEC-025)', () => {
     await fixture.whenStable();
   });
 
-  it('SPEC-026: displays received amount, 4-dec rate, USD amount, and exports with filters', () => {
+  it('SPEC-027: displays PDF-only export, Liga de Tenis Tamanaco default receptor, and exports with filters', () => {
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Bs. 2,625.00');
     expect(text).toContain('52.5000');
     expect(text).toContain('$50.00');
+    expect(text).toContain('Exportar PDF');
+    expect(text).not.toContain('Exportar CSV');
+    expect(text).not.toContain('Exportar Excel');
+    expect(component.paymentForm.controls.receptor.value).toBe('Liga de Tenis Tamanaco');
 
     const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
     const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
@@ -104,13 +108,12 @@ describe('ManagePayments (SPEC-025)', () => {
 
     component.filterForm.patchValue({ accountKey: '1', badge: 'VES' });
     component.applyFilters();
-    component.exportFile('csv');
+    component.exportPdf();
 
     expect(financesServiceMock.getPayments).toHaveBeenLastCalledWith(
       expect.objectContaining({ accountKey: 1, badge: 'VES' }),
     );
     expect(financesServiceMock.exportPayments).toHaveBeenCalledWith(
-      'csv',
       expect.objectContaining({ accountKey: 1, badge: 'VES' }),
     );
     expect(createSpy).toHaveBeenCalledTimes(1);

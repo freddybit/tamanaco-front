@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import ExcelJS from 'exceljs';
+import PDFDocument from 'pdfkit';
 import { ChargeRepository, ChargeFilters } from '../repositories/charge.repository';
 import { PaymentRepository, PaymentFilters } from '../repositories/payment.repository';
 import { ChargesExportQueryDto } from '../dto/charges-query.dto';
@@ -16,10 +16,19 @@ import {
   parseDateRange,
 } from '../utils/date-range.util';
 import {
-  buildCsvBuffer,
-  CsvColumn,
+  drawKpiRow,
+  drawLeagueFooters,
+  drawLeagueHeader,
+  drawPdfTable,
+  formatOriginalCurrency,
+  formatRate,
+  formatUsd,
+  PDF_COLORS,
+  PdfDoc,
+  PdfLayoutState,
+  PdfTableRow,
   sanitizeDownloadFilename,
-} from '../utils/csv.util';
+} from '../utils/pdf-layout.util';
 
 export const MAX_EXPORT_ROWS = 10_000;
 
@@ -36,47 +45,65 @@ const CHARGE_STATUS_LABEL_ES: Record<string, string> = {
   CANCELLED: 'Anulado',
 };
 
-const HEADER_FILL_COLOR = 'FF041162';
-const HEADER_FONT_COLOR = 'FFFFFFFF';
-const TOTAL_FILL_COLOR = 'FFEEF2FF';
+const CHARGE_ORIGIN_FILTER_ES: Record<string, string> = {
+  product: 'Producto',
+  participation: 'Inscripción Torneo',
+  singles: 'Torneo Singles',
+  doubles: 'Torneo Dobles (50/50)',
+};
 
-function formatDocNumber(dto: ChargeDetailDto | PaymentDetailDto): string {
-  if (!dto.player?.docNumber) return '';
-  return dto.player.docType
-    ? `${dto.player.docType}-${dto.player.docNumber}`
-    : dto.player.docNumber;
+function chargeStatusColor(status: string): string {
+  if (status === 'PAID') return PDF_COLORS.green;
+  if (status === 'PARTIAL') return PDF_COLORS.amber;
+  if (status === 'CANCELLED') return PDF_COLORS.subtle;
+  return PDF_COLORS.red;
+}
+
+function formatPlayerLabel(dto: ChargeDetailDto | PaymentDetailDto): string {
+  const name = dto.player?.fullName ?? `Cuenta #${dto.account_accountKey}`;
+  const acc = dto.accountNumber ?? dto.account_accountKey;
+  return `${name}\nCuenta #${acc}`;
 }
 
 function formatChargeAllocationsSummary(charge: ChargeDetailDto): string {
-  if (!charge.allocations || charge.allocations.length === 0) return '';
+  if (!charge.allocations || charge.allocations.length === 0) return '—';
   return charge.allocations
-    .map((a) => {
-      const method = a.paymentMethodName ? ` (${a.paymentMethodName})` : '';
-      return `Pago #${a.payment_paymentKey}${method}: $${a.amountApplied.toFixed(2)}`;
-    })
-    .join('; ');
+    .map((a) => `Pago #${a.payment_paymentKey}: ${formatUsd(a.amountApplied)}`)
+    .join('\n');
 }
 
 function formatPaymentAllocationsSummary(payment: PaymentDetailDto): string {
-  const parts = (payment.allocations ?? []).map((a) => {
-    const desc = a.chargeDescription ? ` (${a.chargeDescription})` : '';
-    return `Cargo #${a.charge_chargeKey}${desc}: $${a.amountApplied.toFixed(2)}`;
-  });
+  const parts = (payment.allocations ?? []).map(
+    (a) => `Cargo #${a.charge_chargeKey}: ${formatUsd(a.amountApplied)}`,
+  );
   if (payment.unallocatedAmount > 0) {
-    parts.push(`Saldo a favor: $${payment.unallocatedAmount.toFixed(2)}`);
+    parts.push(`A favor: ${formatUsd(payment.unallocatedAmount)}`);
   }
-  return parts.join('; ');
+  return parts.length > 0 ? parts.join('\n') : '—';
 }
 
-function styleHeaderRow(row: ExcelJS.Row): void {
-  row.font = { bold: true, color: { argb: HEADER_FONT_COLOR }, size: 11 };
-  row.fill = {
-    type: 'pattern',
-    pattern: 'solid',
-    fgColor: { argb: HEADER_FILL_COLOR },
-  };
-  row.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-  row.height = 24;
+function buildPeriodLabel(fromDate?: string, toDate?: string): string {
+  if (!fromDate && !toDate) return 'Período: Histórico completo';
+  const from = fromDate ? formatUtcDateDisplay(fromDate) : 'Inicio';
+  const to = toDate ? formatUtcDateDisplay(toDate) : 'Actualidad';
+  return `Período: ${from} — ${to}`;
+}
+
+function drawFilterStrip(
+  doc: PdfDoc,
+  state: PdfLayoutState,
+  text: string,
+): void {
+  const height = Math.max(20, doc.heightOfString(text, { width: state.contentWidth - 16 }) + 10);
+  doc
+    .roundedRect(state.margin, state.y, state.contentWidth, height, 3)
+    .fillAndStroke(PDF_COLORS.totalBg, PDF_COLORS.border);
+  doc
+    .fillColor(PDF_COLORS.navy)
+    .font('Helvetica')
+    .fontSize(7.5)
+    .text(text, state.margin + 8, state.y + 5, { width: state.contentWidth - 16 });
+  state.y += height + 10;
 }
 
 @Injectable()
@@ -106,131 +133,12 @@ export class FinancesExportService {
     const entities = await this.chargeRepository.findAll(filters);
     const rows = entities.map((c) => mapChargeDetail(c, true));
     const dateStamp = formatUtcDateIso(new Date());
+    const buffer = await this.buildChargesPdf(rows, query);
 
-    if (query.format === 'csv') {
-      const columns: CsvColumn<ChargeDetailDto>[] = [
-        { header: 'ID Cargo', type: 'number', value: (r) => r.chargeKey },
-        { header: 'Fecha', type: 'date', value: (r) => formatUtcDateDisplay(r.chargeDate) },
-        { header: 'Nro. Cuenta', type: 'text', value: (r) => r.accountNumber ?? r.account_accountKey },
-        { header: 'Jugador', type: 'text', value: (r) => r.player?.fullName ?? '' },
-        { header: 'Cédula', type: 'text', value: (r) => formatDocNumber(r) },
-        { header: 'Origen', type: 'text', value: (r) => r.originLabel },
-        { header: 'Concepto', type: 'text', value: (r) => r.description },
-        { header: 'Monto (USD)', type: 'number', value: (r) => r.chargeAmount },
-        { header: 'Abonado (USD)', type: 'number', value: (r) => r.paidAmount },
-        { header: 'Restante (USD)', type: 'number', value: (r) => r.balanceRemaining },
-        { header: 'Estado', type: 'text', value: (r) => CHARGE_STATUS_LABEL_ES[r.chargeStatus] ?? r.chargeStatus },
-        { header: 'Imputaciones (Resumen)', type: 'text', value: (r) => formatChargeAllocationsSummary(r) },
-      ];
-      return {
-        buffer: buildCsvBuffer(rows, columns),
-        contentType: 'text/csv; charset=utf-8',
-        filename: sanitizeDownloadFilename(`cargos-tamanaco-${dateStamp}`, 'csv'),
-      };
-    }
-
-    const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'Club Tamanaco Tennis Management';
-    workbook.created = new Date();
-
-    const sheet = workbook.addWorksheet('Cargos');
-    sheet.columns = [
-      { header: 'ID Cargo', key: 'chargeKey', width: 10 },
-      { header: 'Fecha', key: 'chargeDate', width: 13 },
-      { header: 'Nro. Cuenta', key: 'accountNumber', width: 14 },
-      { header: 'Jugador', key: 'playerName', width: 28 },
-      { header: 'Cédula', key: 'docNumber', width: 15 },
-      { header: 'Origen', key: 'originLabel', width: 24 },
-      { header: 'Concepto', key: 'description', width: 32 },
-      { header: 'Monto (USD)', key: 'chargeAmount', width: 14 },
-      { header: 'Abonado (USD)', key: 'paidAmount', width: 14 },
-      { header: 'Restante (USD)', key: 'balanceRemaining', width: 14 },
-      { header: 'Estado', key: 'status', width: 13 },
-      { header: 'Imputaciones (Resumen)', key: 'allocations', width: 42 },
-    ];
-    styleHeaderRow(sheet.getRow(1));
-
-    let activeCount = 0;
-    let cancelledCount = 0;
-    let netAmountCents = 0;
-    let netPaidCents = 0;
-    let netRemainingCents = 0;
-
-    for (const r of rows) {
-      sheet.addRow({
-        chargeKey: r.chargeKey,
-        chargeDate: formatUtcDateDisplay(r.chargeDate),
-        accountNumber: r.accountNumber ?? r.account_accountKey,
-        playerName: r.player?.fullName ?? '',
-        docNumber: formatDocNumber(r),
-        originLabel: r.originLabel,
-        description: r.description,
-        chargeAmount: r.chargeAmount,
-        paidAmount: r.paidAmount,
-        balanceRemaining: r.balanceRemaining,
-        status: CHARGE_STATUS_LABEL_ES[r.chargeStatus] ?? r.chargeStatus,
-        allocations: formatChargeAllocationsSummary(r),
-      });
-
-      if (r.chargeStatus === 'CANCELLED') {
-        cancelledCount += 1;
-      } else {
-        activeCount += 1;
-        netAmountCents += toCents(r.chargeAmount);
-        netPaidCents += toCents(r.paidAmount);
-        netRemainingCents += toCents(r.balanceRemaining);
-      }
-    }
-
-    sheet.getColumn('chargeAmount').numFmt = '#,##0.00';
-    sheet.getColumn('paidAmount').numFmt = '#,##0.00';
-    sheet.getColumn('balanceRemaining').numFmt = '#,##0.00';
-
-    if (rows.length > 0) {
-      const totalRow = sheet.addRow({
-        description: 'TOTALES (sin anulados)',
-        chargeAmount: fromCents(netAmountCents),
-        paidAmount: fromCents(netPaidCents),
-        balanceRemaining: fromCents(netRemainingCents),
-      });
-      totalRow.font = { bold: true };
-      totalRow.fill = {
-        type: 'pattern',
-        pattern: 'solid',
-        fgColor: { argb: TOTAL_FILL_COLOR },
-      };
-      sheet.autoFilter = {
-        from: { row: 1, column: 1 },
-        to: { row: 1, column: 12 },
-      };
-    }
-
-    const summarySheet = workbook.addWorksheet('Resumen');
-    summarySheet.columns = [
-      { header: 'Indicador', key: 'label', width: 32 },
-      { header: 'Valor', key: 'value', width: 40 },
-    ];
-    styleHeaderRow(summarySheet.getRow(1));
-    summarySheet.addRows([
-      { label: 'Fecha de emisión (UTC)', value: new Date().toISOString() },
-      { label: 'Filtro cuenta (accountKey)', value: query.accountKey ?? 'Todas' },
-      { label: 'Filtro estado', value: query.chargeStatus ? (CHARGE_STATUS_LABEL_ES[query.chargeStatus] ?? query.chargeStatus) : 'Todos' },
-      { label: 'Filtro origen', value: query.origin ?? 'Todos' },
-      { label: 'Desde fecha', value: query.fromDate ?? 'Sin límite' },
-      { label: 'Hasta fecha', value: query.toDate ?? 'Sin límite' },
-      { label: 'Total de registros exportados', value: rows.length },
-      { label: 'Cargos activos', value: activeCount },
-      { label: 'Cargos anulados (excluidos del neto)', value: cancelledCount },
-      { label: 'Total facturado neto (USD)', value: fromCents(netAmountCents) },
-      { label: 'Total abonado neto (USD)', value: fromCents(netPaidCents) },
-      { label: 'Total restante neto (USD)', value: fromCents(netRemainingCents) },
-    ]);
-
-    const rawBuffer = await workbook.xlsx.writeBuffer();
     return {
-      buffer: Buffer.from(rawBuffer),
-      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      filename: sanitizeDownloadFilename(`cargos-tamanaco-${dateStamp}`, 'xlsx'),
+      buffer,
+      contentType: 'application/pdf',
+      filename: sanitizeDownloadFilename(`cargos-tamanaco-${dateStamp}`, 'pdf'),
     };
   }
 
@@ -254,137 +162,344 @@ export class FinancesExportService {
     const entities = await this.paymentRepository.findAll(filters);
     const rows = entities.map((p) => mapPaymentDetail(p, true));
     const dateStamp = formatUtcDateIso(new Date());
+    const buffer = await this.buildPaymentsPdf(rows, query);
 
-    if (query.format === 'csv') {
-      const columns: CsvColumn<PaymentDetailDto>[] = [
-        { header: 'ID Pago', type: 'number', value: (r) => r.paymentKey },
-        { header: 'Fecha', type: 'date', value: (r) => formatUtcDateDisplay(r.paymentDate) },
-        { header: 'Nro. Cuenta', type: 'text', value: (r) => r.accountNumber ?? r.account_accountKey },
-        { header: 'Jugador', type: 'text', value: (r) => r.player?.fullName ?? '' },
-        { header: 'Cédula', type: 'text', value: (r) => formatDocNumber(r) },
-        { header: 'Monto Recibido', type: 'number', value: (r) => r.originalAmount },
-        { header: 'Divisa', type: 'text', value: (r) => r.badge },
-        { header: 'Tasa', type: 'number', decimals: 4, value: (r) => r.bolivarExchange },
-        { header: 'Monto Contable (USD)', type: 'number', value: (r) => r.paymentAmount },
-        { header: 'Método de Pago', type: 'text', value: (r) => r.paymentMethodName ?? '' },
-        { header: 'Imputado (USD)', type: 'number', value: (r) => r.allocatedAmount },
-        { header: 'Saldo a Favor (USD)', type: 'number', value: (r) => r.unallocatedAmount },
-        { header: 'Emisor', type: 'text', value: (r) => r.transmitter },
-        { header: 'Receptor', type: 'text', value: (r) => r.receptor },
-        { header: 'Imputaciones (Resumen)', type: 'text', value: (r) => formatPaymentAllocationsSummary(r) },
-      ];
-      return {
-        buffer: buildCsvBuffer(rows, columns),
-        contentType: 'text/csv; charset=utf-8',
-        filename: sanitizeDownloadFilename(`pagos-tamanaco-${dateStamp}`, 'csv'),
-      };
-    }
+    return {
+      buffer,
+      contentType: 'application/pdf',
+      filename: sanitizeDownloadFilename(`pagos-tamanaco-${dateStamp}`, 'pdf'),
+    };
+  }
 
-    const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'Club Tamanaco Tennis Management';
-    workbook.created = new Date();
+  private buildChargesPdf(
+    rows: ChargeDetailDto[],
+    query: ChargesExportQueryDto,
+  ): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const margin = 36;
+      const doc = new PDFDocument({
+        size: 'LETTER',
+        layout: 'landscape',
+        margin,
+        bufferPages: true,
+      }) as unknown as PdfDoc;
 
-    const sheet = workbook.addWorksheet('Pagos');
-    sheet.columns = [
-      { header: 'ID Pago', key: 'paymentKey', width: 10 },
-      { header: 'Fecha', key: 'paymentDate', width: 13 },
-      { header: 'Nro. Cuenta', key: 'accountNumber', width: 14 },
-      { header: 'Jugador', key: 'playerName', width: 28 },
-      { header: 'Cédula', key: 'docNumber', width: 15 },
-      { header: 'Monto Recibido', key: 'originalAmount', width: 16 },
-      { header: 'Divisa', key: 'badge', width: 10 },
-      { header: 'Tasa', key: 'bolivarExchange', width: 14 },
-      { header: 'Monto Contable (USD)', key: 'paymentAmount', width: 20 },
-      { header: 'Método de Pago', key: 'method', width: 22 },
-      { header: 'Imputado (USD)', key: 'allocatedAmount', width: 15 },
-      { header: 'Saldo a Favor (USD)', key: 'unallocatedAmount', width: 18 },
-      { header: 'Emisor', key: 'transmitter', width: 24 },
-      { header: 'Receptor', key: 'receptor', width: 24 },
-      { header: 'Imputaciones (Resumen)', key: 'allocations', width: 42 },
-    ];
-    styleHeaderRow(sheet.getRow(1));
+      const chunks: Buffer[] = [];
+      (doc as unknown as NodeJS.EventEmitter).on('data', (chunk: Buffer) =>
+        chunks.push(chunk),
+      );
+      (doc as unknown as NodeJS.EventEmitter).on('end', () =>
+        resolve(Buffer.concat(chunks)),
+      );
+      (doc as unknown as NodeJS.EventEmitter).on('error', reject);
 
-    const allocSheet = workbook.addWorksheet('Detalle de Imputaciones');
-    allocSheet.columns = [
-      { header: 'ID Pago', key: 'paymentKey', width: 10 },
-      { header: 'Fecha Pago', key: 'paymentDate', width: 13 },
-      { header: 'Jugador', key: 'playerName', width: 28 },
-      { header: 'ID Cargo', key: 'chargeKey', width: 10 },
-      { header: 'Concepto Cargo', key: 'chargeDescription', width: 34 },
-      { header: 'Monto Imputado (USD)', key: 'amountApplied', width: 20 },
-    ];
-    styleHeaderRow(allocSheet.getRow(1));
-
-    let totalAmountCents = 0;
-    let totalAllocatedCents = 0;
-    let totalUnallocatedCents = 0;
-
-    for (const r of rows) {
-      sheet.addRow({
-        paymentKey: r.paymentKey,
-        paymentDate: formatUtcDateDisplay(r.paymentDate),
-        accountNumber: r.accountNumber ?? r.account_accountKey,
-        playerName: r.player?.fullName ?? '',
-        docNumber: formatDocNumber(r),
-        originalAmount: r.originalAmount,
-        badge: r.badge,
-        bolivarExchange: r.bolivarExchange,
-        paymentAmount: r.paymentAmount,
-        method: r.paymentMethodName ?? '',
-        allocatedAmount: r.allocatedAmount,
-        unallocatedAmount: r.unallocatedAmount,
-        transmitter: r.transmitter,
-        receptor: r.receptor,
-        allocations: formatPaymentAllocationsSummary(r),
+      const contentWidth = doc.page.width - margin * 2; // 720pt
+      let y = drawLeagueHeader(doc, {
+        title: 'REPORTE DE CARGOS',
+        periodText: buildPeriodLabel(query.fromDate, query.toDate),
+        issuedAt: formatUtcDateDisplay(new Date()),
+        margin,
       });
 
-      totalAmountCents += toCents(r.paymentAmount);
-      totalAllocatedCents += toCents(r.allocatedAmount);
-      totalUnallocatedCents += toCents(r.unallocatedAmount);
+      const state: PdfLayoutState = { y, margin, contentWidth };
+      const filterParts: string[] = [];
+      if (query.accountKey) filterParts.push(`Cuenta #${query.accountKey}`);
+      if (query.chargeStatus) {
+        filterParts.push(
+          `Estado: ${CHARGE_STATUS_LABEL_ES[query.chargeStatus] ?? query.chargeStatus}`,
+        );
+      }
+      if (query.origin) {
+        filterParts.push(
+          `Origen: ${CHARGE_ORIGIN_FILTER_ES[query.origin] ?? query.origin}`,
+        );
+      }
+      drawFilterStrip(
+        doc,
+        state,
+        `Filtros aplicados: ${filterParts.length > 0 ? filterParts.join('  ·  ') : 'Todos los cargos'}`,
+      );
 
-      for (const alloc of r.allocations ?? []) {
-        allocSheet.addRow({
-          paymentKey: r.paymentKey,
-          paymentDate: formatUtcDateDisplay(r.paymentDate),
-          playerName: r.player?.fullName ?? '',
-          chargeKey: alloc.charge_chargeKey,
-          chargeDescription: alloc.chargeDescription ?? `Cargo #${alloc.charge_chargeKey}`,
-          amountApplied: alloc.amountApplied,
+      let activeCount = 0;
+      let cancelledCount = 0;
+      let netAmountCents = 0;
+      let netPaidCents = 0;
+      let netRemainingCents = 0;
+
+      const tableRows: PdfTableRow[] = rows.map((r) => {
+        const isCancelled = r.chargeStatus === 'CANCELLED';
+        if (isCancelled) {
+          cancelledCount += 1;
+        } else {
+          activeCount += 1;
+          netAmountCents += toCents(r.chargeAmount);
+          netPaidCents += toCents(r.paidAmount);
+          netRemainingCents += toCents(r.balanceRemaining);
+        }
+        return {
+          muted: isCancelled,
+          cells: [
+            formatUtcDateDisplay(r.chargeDate),
+            formatPlayerLabel(r),
+            r.originLabel,
+            r.description,
+            formatUsd(r.chargeAmount),
+            formatUsd(r.paidAmount),
+            formatUsd(r.balanceRemaining),
+            {
+              text: CHARGE_STATUS_LABEL_ES[r.chargeStatus] ?? r.chargeStatus,
+              color: chargeStatusColor(r.chargeStatus),
+              bold: !isCancelled,
+            },
+            formatChargeAllocationsSummary(r),
+          ],
+        };
+      });
+
+      state.y = drawKpiRow(
+        doc,
+        state.y,
+        [
+          {
+            label: 'Cargos Listados',
+            value: String(rows.length),
+            subtitle:
+              cancelledCount > 0
+                ? `${activeCount} activos · ${cancelledCount} anulados`
+                : `${activeCount} activos`,
+            accentColor: PDF_COLORS.navy,
+          },
+          {
+            label: 'Facturado Neto (USD)',
+            value: formatUsd(fromCents(netAmountCents)),
+            subtitle: 'Excluye cargos anulados',
+            accentColor: PDF_COLORS.royal,
+          },
+          {
+            label: 'Abonado Neto (USD)',
+            value: formatUsd(fromCents(netPaidCents)),
+            subtitle: 'Pagos imputados',
+            accentColor: PDF_COLORS.green,
+            valueColor: PDF_COLORS.green,
+          },
+          {
+            label: 'Pendiente Neto (USD)',
+            value: formatUsd(fromCents(netRemainingCents)),
+            subtitle: 'Por cobrar',
+            accentColor: netRemainingCents > 0 ? PDF_COLORS.red : PDF_COLORS.green,
+            valueColor: netRemainingCents > 0 ? PDF_COLORS.red : PDF_COLORS.green,
+          },
+        ],
+        margin,
+      );
+
+      // 60+126+88+122+60+60+60+56+88 = 720
+      drawPdfTable(doc, state, {
+        title: 'Detalle de Cargos',
+        columns: [
+          { header: 'Fecha', width: 60 },
+          { header: 'Cuenta / Jugador', width: 126 },
+          { header: 'Origen', width: 88 },
+          { header: 'Concepto', width: 122 },
+          { header: 'Monto', width: 60, align: 'right' },
+          { header: 'Abonado', width: 60, align: 'right' },
+          { header: 'Pendiente', width: 60, align: 'right' },
+          { header: 'Estado', width: 56, align: 'center' },
+          { header: 'Imputaciones', width: 88 },
+        ],
+        rows: tableRows,
+        emptyMessage: 'No se encontraron cargos con los filtros seleccionados.',
+        totalRow:
+          tableRows.length > 0
+            ? {
+                bold: true,
+                cells: [
+                  '',
+                  '',
+                  '',
+                  'TOTALES (sin anulados)',
+                  formatUsd(fromCents(netAmountCents)),
+                  formatUsd(fromCents(netPaidCents)),
+                  formatUsd(fromCents(netRemainingCents)),
+                  '',
+                  '',
+                ],
+              }
+            : undefined,
+      });
+
+      drawLeagueFooters(doc, margin);
+      (doc as unknown as { end: () => void }).end();
+    });
+  }
+
+  private buildPaymentsPdf(
+    rows: PaymentDetailDto[],
+    query: PaymentsExportQueryDto,
+  ): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const margin = 36;
+      const doc = new PDFDocument({
+        size: 'LETTER',
+        layout: 'landscape',
+        margin,
+        bufferPages: true,
+      }) as unknown as PdfDoc;
+
+      const chunks: Buffer[] = [];
+      (doc as unknown as NodeJS.EventEmitter).on('data', (chunk: Buffer) =>
+        chunks.push(chunk),
+      );
+      (doc as unknown as NodeJS.EventEmitter).on('end', () =>
+        resolve(Buffer.concat(chunks)),
+      );
+      (doc as unknown as NodeJS.EventEmitter).on('error', reject);
+
+      const contentWidth = doc.page.width - margin * 2; // 720pt
+      let y = drawLeagueHeader(doc, {
+        title: 'REPORTE DE PAGOS',
+        periodText: buildPeriodLabel(query.fromDate, query.toDate),
+        issuedAt: formatUtcDateDisplay(new Date()),
+        margin,
+      });
+
+      const state: PdfLayoutState = { y, margin, contentWidth };
+      const filterParts: string[] = [];
+      if (query.accountKey) filterParts.push(`Cuenta #${query.accountKey}`);
+      if (query.paymentMethodKey) filterParts.push(`Método #${query.paymentMethodKey}`);
+      if (query.badge) filterParts.push(`Divisa: ${query.badge}`);
+      drawFilterStrip(
+        doc,
+        state,
+        `Filtros aplicados: ${filterParts.length > 0 ? filterParts.join('  ·  ') : 'Todos los pagos'}`,
+      );
+
+      let totalAmountCents = 0;
+      let totalAllocatedCents = 0;
+      let totalUnallocatedCents = 0;
+      const allocationRows: PdfTableRow[] = [];
+
+      const tableRows: PdfTableRow[] = rows.map((r) => {
+        totalAmountCents += toCents(r.paymentAmount);
+        totalAllocatedCents += toCents(r.allocatedAmount);
+        totalUnallocatedCents += toCents(r.unallocatedAmount);
+
+        for (const alloc of r.allocations ?? []) {
+          allocationRows.push({
+            cells: [
+              `#${r.paymentKey}`,
+              formatUtcDateDisplay(r.paymentDate),
+              r.player?.fullName ?? `Cuenta #${r.account_accountKey}`,
+              `#${alloc.charge_chargeKey}`,
+              alloc.chargeDescription ?? `Cargo #${alloc.charge_chargeKey}`,
+              formatUsd(alloc.amountApplied),
+            ],
+          });
+        }
+
+        return {
+          cells: [
+            formatUtcDateDisplay(r.paymentDate),
+            formatPlayerLabel(r),
+            r.paymentMethodName ?? '—',
+            `${formatOriginalCurrency(r.originalAmount, r.badge)} (${r.badge})`,
+            formatRate(r.bolivarExchange, r.badge),
+            {
+              text: formatUsd(r.paymentAmount),
+              color: PDF_COLORS.green,
+              bold: true,
+            },
+            formatPaymentAllocationsSummary(r),
+            `${r.transmitter} -> ${r.receptor}`,
+          ],
+        };
+      });
+
+      state.y = drawKpiRow(
+        doc,
+        state.y,
+        [
+          {
+            label: 'Pagos Listados',
+            value: String(rows.length),
+            subtitle: `${allocationRows.length} imputación(es)`,
+            accentColor: PDF_COLORS.navy,
+          },
+          {
+            label: 'Total Recaudado (USD)',
+            value: formatUsd(fromCents(totalAmountCents)),
+            subtitle: 'Monto contable convertido',
+            accentColor: PDF_COLORS.green,
+            valueColor: PDF_COLORS.green,
+          },
+          {
+            label: 'Total Imputado (USD)',
+            value: formatUsd(fromCents(totalAllocatedCents)),
+            subtitle: 'Aplicado a cargos',
+            accentColor: PDF_COLORS.royal,
+          },
+          {
+            label: 'Saldo a Favor (USD)',
+            value: formatUsd(fromCents(totalUnallocatedCents)),
+            subtitle: 'Disponible en cuentas',
+            accentColor: PDF_COLORS.tennis,
+          },
+        ],
+        margin,
+      );
+
+      // 58+122+80+76+52+66+122+144 = 720
+      drawPdfTable(doc, state, {
+        title: 'Detalle de Pagos',
+        columns: [
+          { header: 'Fecha', width: 58 },
+          { header: 'Cuenta / Jugador', width: 122 },
+          { header: 'Método', width: 80 },
+          { header: 'Recibido', width: 76, align: 'right' },
+          { header: 'Tasa', width: 52, align: 'right' },
+          { header: 'Abonado USD', width: 66, align: 'right' },
+          { header: 'Imputado / A favor', width: 122 },
+          { header: 'Emisor -> Receptor', width: 144 },
+        ],
+        rows: tableRows,
+        emptyMessage: 'No se encontraron pagos con los filtros seleccionados.',
+        totalRow:
+          tableRows.length > 0
+            ? {
+                bold: true,
+                cells: [
+                  '',
+                  '',
+                  '',
+                  'TOTALES',
+                  '',
+                  { text: formatUsd(fromCents(totalAmountCents)), color: PDF_COLORS.green },
+                  `Imputado: ${formatUsd(fromCents(totalAllocatedCents))}\nA favor: ${formatUsd(fromCents(totalUnallocatedCents))}`,
+                  '',
+                ],
+              }
+            : undefined,
+      });
+
+      if (allocationRows.length > 0) {
+        // 58+70+170+64+266+92 = 720
+        drawPdfTable(doc, state, {
+          title: 'Detalle de Imputaciones',
+          columns: [
+            { header: 'Pago', width: 58 },
+            { header: 'Fecha', width: 70 },
+            { header: 'Jugador', width: 170 },
+            { header: 'Cargo', width: 64 },
+            { header: 'Concepto del Cargo', width: 266 },
+            { header: 'Imputado (USD)', width: 92, align: 'right' },
+          ],
+          rows: allocationRows,
+          emptyMessage: 'No hay imputaciones asociadas a estos pagos.',
         });
       }
-    }
 
-    sheet.getColumn('originalAmount').numFmt = '#,##0.00';
-    sheet.getColumn('bolivarExchange').numFmt = '#,##0.0000';
-    sheet.getColumn('paymentAmount').numFmt = '#,##0.00';
-    sheet.getColumn('allocatedAmount').numFmt = '#,##0.00';
-    sheet.getColumn('unallocatedAmount').numFmt = '#,##0.00';
-    allocSheet.getColumn('amountApplied').numFmt = '#,##0.00';
-
-    if (rows.length > 0) {
-      const totalRow = sheet.addRow({
-        playerName: 'TOTALES',
-        paymentAmount: fromCents(totalAmountCents),
-        allocatedAmount: fromCents(totalAllocatedCents),
-        unallocatedAmount: fromCents(totalUnallocatedCents),
-      });
-      totalRow.font = { bold: true };
-      totalRow.fill = {
-        type: 'pattern',
-        pattern: 'solid',
-        fgColor: { argb: TOTAL_FILL_COLOR },
-      };
-      sheet.autoFilter = {
-        from: { row: 1, column: 1 },
-        to: { row: 1, column: 15 },
-      };
-    }
-
-    const rawBuffer = await workbook.xlsx.writeBuffer();
-    return {
-      buffer: Buffer.from(rawBuffer),
-      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      filename: sanitizeDownloadFilename(`pagos-tamanaco-${dateStamp}`, 'xlsx'),
-    };
+      drawLeagueFooters(doc, margin);
+      (doc as unknown as { end: () => void }).end();
+    });
   }
 }

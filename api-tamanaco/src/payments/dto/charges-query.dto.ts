@@ -3,7 +3,7 @@ import { IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
 
 export const CHARGE_STATUSES = ['PENDING', 'PARTIAL', 'PAID', 'CANCELLED'] as const;
 export const CHARGE_ORIGINS = ['product', 'participation', 'singles', 'doubles'] as const;
-export const EXPORT_TABLE_FORMATS = ['csv', 'xlsx'] as const;
+export const EXPORT_PDF_FORMATS = ['pdf'] as const;
 
 export class ChargesQueryDto {
   @IsOptional()
@@ -30,6 +30,7 @@ export class ChargesQueryDto {
 }
 
 export class ChargesExportQueryDto extends ChargesQueryDto {
-  @IsIn(EXPORT_TABLE_FORMATS)
-  format!: (typeof EXPORT_TABLE_FORMATS)[number];
+  @IsOptional()
+  @IsIn(EXPORT_PDF_FORMATS)
+  format: (typeof EXPORT_PDF_FORMATS)[number] = 'pdf';
 }

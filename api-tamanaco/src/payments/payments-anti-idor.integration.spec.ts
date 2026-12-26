@@ -191,7 +191,7 @@ describe('Payments Anti-IDOR HTTP Matrix (SPEC-023 & SPEC-024)', () => {
     await app.close();
   });
 
-  it('allows PLAYER A to view and export ONLY their own statement (JSON, PDF, CSV)', async () => {
+  it('allows PLAYER A to view and export ONLY their own statement (JSON and PDF)', async () => {
     const stmtRes = await request(app.getHttpServer())
       .get('/finances/my-account/statement')
       .set('x-test-user', 'playerA')
@@ -199,15 +199,6 @@ describe('Payments Anti-IDOR HTTP Matrix (SPEC-023 & SPEC-024)', () => {
     expect(stmtRes.body.player.profileKey).toBe(101);
     expect(stmtRes.body.charges[0].description).toBe('Cargo privado Alpha');
     expect(JSON.stringify(stmtRes.body)).not.toContain('Beta');
-
-    const csvRes = await request(app.getHttpServer())
-      .get('/finances/my-account/statement/export?format=csv')
-      .set('x-test-user', 'playerA')
-      .expect(200);
-    expect(csvRes.headers['cache-control']).toBe('no-store');
-    expect(csvRes.headers['content-disposition']).toContain('attachment; filename="estado-cuenta-100101-');
-    expect(csvRes.text).toContain('Cargo privado Alpha');
-    expect(csvRes.text).not.toContain('Beta');
 
     const pdfRes = await request(app.getHttpServer())
       .get('/finances/my-account/statement/export?format=pdf')
@@ -219,7 +210,42 @@ describe('Payments Anti-IDOR HTTP Matrix (SPEC-023 & SPEC-024)', () => {
         res.on('end', () => cb(null, Buffer.concat(chunks)));
       })
       .expect(200);
+    expect(pdfRes.headers['cache-control']).toBe('no-store');
+    expect(pdfRes.headers['content-type']).toContain('application/pdf');
+    expect(pdfRes.headers['content-disposition']).toContain('attachment; filename="estado-cuenta-100101-');
     expect((pdfRes.body as Buffer).subarray(0, 5).toString('ascii')).toBe('%PDF-');
+
+    // Default format without query param also returns PDF
+    const defaultPdfRes = await request(app.getHttpServer())
+      .get('/finances/my-account/statement/export')
+      .set('x-test-user', 'playerA')
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    expect((defaultPdfRes.body as Buffer).subarray(0, 5).toString('ascii')).toBe('%PDF-');
+  });
+
+  it('rejects csv and xlsx export formats with 400 Bad Request on all 4 endpoints (SPEC-027)', async () => {
+    const invalidCases: Array<{ url: string; user: string }> = [
+      { url: '/charges/export?format=csv', user: 'admin' },
+      { url: '/charges/export?format=xlsx', user: 'staff' },
+      { url: '/payments/export?format=csv', user: 'admin' },
+      { url: '/payments/export?format=xlsx', user: 'staff' },
+      { url: '/finances/my-account/statement/export?format=csv', user: 'playerA' },
+      { url: '/finances/my-account/statement/export?format=xlsx', user: 'playerA' },
+      { url: '/finances/accounts/2/statement/export?format=csv', user: 'admin' },
+      { url: '/finances/accounts/2/statement/export?format=xlsx', user: 'staff' },
+    ];
+    for (const c of invalidCases) {
+      await request(app.getHttpServer())
+        .get(c.url)
+        .set('x-test-user', c.user)
+        .expect(400);
+    }
   });
 
   it('rejects query parameter injection (playerKey/accountKey/profileKey) on /finances/my-account/** with 400', async () => {
@@ -239,7 +265,7 @@ describe('Payments Anti-IDOR HTTP Matrix (SPEC-023 & SPEC-024)', () => {
       .expect(400);
 
     await request(app.getHttpServer())
-      .get('/finances/my-account/statement/export?format=csv&accountKey=2')
+      .get('/finances/my-account/statement/export?format=pdf&accountKey=2')
       .set('x-test-user', 'playerA')
       .expect(400);
 
@@ -255,16 +281,13 @@ describe('Payments Anti-IDOR HTTP Matrix (SPEC-023 & SPEC-024)', () => {
       '/finances/accounts',
       '/finances/accounts/2',
       '/finances/accounts/2/statement/export?format=pdf',
-      '/finances/accounts/2/statement/export?format=csv',
       '/finances/accounts/player/202',
       '/charges',
       '/charges/20',
-      '/charges/export?format=csv',
-      '/charges/export?format=xlsx',
+      '/charges/export?format=pdf',
       '/payments',
       '/payments/1',
-      '/payments/export?format=csv',
-      '/payments/export?format=xlsx',
+      '/payments/export?format=pdf',
     ];
 
     for (const route of blockedRoutes) {
@@ -275,22 +298,25 @@ describe('Payments Anti-IDOR HTTP Matrix (SPEC-023 & SPEC-024)', () => {
     }
   });
 
-  it('allows STAFF and ADMIN to export backoffice files and account statements', async () => {
+  it('allows STAFF and ADMIN to export PDF backoffice reports and account statements', async () => {
     for (const user of ['staff', 'admin']) {
-      await request(app.getHttpServer())
-        .get('/charges/export?format=csv')
+      const chRes = await request(app.getHttpServer())
+        .get('/charges/export?format=pdf')
         .set('x-test-user', user)
         .expect(200);
+      expect(chRes.headers['content-type']).toContain('application/pdf');
 
-      await request(app.getHttpServer())
-        .get('/payments/export?format=xlsx')
+      const payRes = await request(app.getHttpServer())
+        .get('/payments/export')
         .set('x-test-user', user)
         .expect(200);
+      expect(payRes.headers['content-type']).toContain('application/pdf');
 
-      await request(app.getHttpServer())
+      const stmtRes = await request(app.getHttpServer())
         .get('/finances/accounts/2/statement/export?format=pdf')
         .set('x-test-user', user)
         .expect(200);
+      expect(stmtRes.headers['content-type']).toContain('application/pdf');
     }
   });
 

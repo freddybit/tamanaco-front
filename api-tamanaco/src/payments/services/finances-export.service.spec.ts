@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import ExcelJS from 'exceljs';
+import zlib from 'zlib';
 import {
   FinancesExportService,
   MAX_EXPORT_ROWS,
@@ -7,7 +7,60 @@ import {
 import { ChargeRepository } from '../repositories/charge.repository';
 import { PaymentRepository } from '../repositories/payment.repository';
 
-describe('FinancesExportService (SPEC-023)', () => {
+function extractPdfText(buffer: Buffer): string {
+  const lines: string[] = [];
+  let cursor = 0;
+  while (cursor < buffer.length) {
+    const streamIdx = buffer.indexOf('stream', cursor, 'latin1');
+    if (streamIdx === -1) break;
+    let dataStart = streamIdx + 6;
+    if (buffer[dataStart] === 0x0d && buffer[dataStart + 1] === 0x0a) dataStart += 2;
+    else if (buffer[dataStart] === 0x0a || buffer[dataStart] === 0x0d) dataStart += 1;
+
+    const endIdx = buffer.indexOf('endstream', dataStart, 'latin1');
+    if (endIdx === -1) break;
+
+    let dataEnd = endIdx;
+    while (dataEnd > dataStart && (buffer[dataEnd - 1] === 0x0a || buffer[dataEnd - 1] === 0x0d)) {
+      dataEnd -= 1;
+    }
+
+    const slice = buffer.subarray(dataStart, dataEnd);
+    cursor = endIdx + 9;
+    let decoded: string;
+    try {
+      decoded = zlib.inflateSync(slice).toString('latin1');
+    } catch {
+      continue;
+    }
+
+    if (!decoded.includes('BT') || !decoded.includes('ET')) {
+      continue;
+    }
+
+    for (const tjArray of decoded.matchAll(/\[([\s\S]*?)\]\s*TJ/g)) {
+      const parts: string[] = [];
+      for (const m of tjArray[1].matchAll(/<([0-9A-Fa-f]+)>/g)) {
+        const hex = m[1];
+        if (hex.length % 2 !== 0) continue;
+        parts.push(Buffer.from(hex, 'hex').toString('latin1'));
+      }
+      if (parts.length > 0) lines.push(parts.join(''));
+    }
+    for (const m of decoded.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)) {
+      const hex = m[1];
+      if (hex.length % 2 === 0) lines.push(Buffer.from(hex, 'hex').toString('latin1'));
+    }
+  }
+  return lines.join(' ').replace(/\s+/g, ' ');
+}
+
+function countPdfPages(buffer: Buffer): number {
+  const matches = buffer.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g);
+  return matches ? matches.length : 0;
+}
+
+describe('FinancesExportService (SPEC-027 PDF-only)', () => {
   let service: FinancesExportService;
   let chargeRepo: jest.Mocked<ChargeRepository>;
   let paymentRepo: jest.Mocked<PaymentRepository>;
@@ -84,7 +137,7 @@ describe('FinancesExportService (SPEC-023)', () => {
       product_productKey: 11,
       participation_parKey: null,
       account_accountKey: 1,
-      product: { productDescription: '=CMD|calc', productPrice: '50.00' },
+      product: { productDescription: 'Cargo cancelado', productPrice: '50.00' },
       account: {
         accountNumber: 100010,
         player: {
@@ -106,8 +159,8 @@ describe('FinancesExportService (SPEC-023)', () => {
       originalAmount: '2625.00',
       paymentDate: new Date('2026-12-05T12:00:00Z'),
       bolivarExchange: '52.5000',
-      transmitter: '=EVIL()',
-      receptor: 'Club Tamanaco',
+      transmitter: 'Carlos Mendoza',
+      receptor: 'Liga de Tenis Tamanaco',
       badge: 'VES',
       paymentMethod_payMetKey: 2,
       paymentMethod: { typeMethod: 'Pago Móvil' },
@@ -133,18 +186,31 @@ describe('FinancesExportService (SPEC-023)', () => {
             product: { productDescription: 'Cargo A' },
           },
         },
-        {
-          paymentAllocationKey: 2,
-          amountApplied: '30.00',
-          payment_paymentKey: 5,
-          charge_chargeKey: 2,
-          charge: {
-            product_productKey: null,
-            participation_parKey: 99,
-            participation: { tournament: { tourName: 'Copa Dobles' } },
-          },
-        },
       ],
+    },
+    {
+      paymentKey: 6,
+      paymentAmount: '54.27',
+      originalAmount: '50.00',
+      paymentDate: new Date('2026-12-06T12:00:00Z'),
+      bolivarExchange: '1.0854',
+      transmitter: 'Carlos Mendoza',
+      receptor: 'Liga de Tenis Tamanaco',
+      badge: 'EUR',
+      paymentMethod_payMetKey: 3,
+      paymentMethod: { typeMethod: 'Efectivo' },
+      account_accountKey: 1,
+      account: {
+        accountNumber: 100010,
+        player: {
+          profileKey: 10,
+          firstName: 'Carlos',
+          firstLastname: 'Mendoza',
+          identityDocument: { type: 'V', docNumber: '28100201' },
+          playerClubs: [],
+        },
+      },
+      paymentAllocations: [],
     },
   ];
 
@@ -162,93 +228,64 @@ describe('FinancesExportService (SPEC-023)', () => {
     service = new FinancesExportService(chargeRepo, paymentRepo);
   });
 
-  it('exports charges as CSV with UTF-8 BOM, Doubles 50/50 origin, and formula neutralization', async () => {
-    const file = await service.exportCharges({ format: 'csv' });
-    const csv = file.buffer.toString('utf8');
-    expect(file.contentType).toContain('text/csv');
-    expect(csv.startsWith('\uFEFF')).toBe(true);
-    expect(csv).toContain('Torneo Dobles (50/50)');
-    expect(csv).toContain("'=CMD|calc");
-    expect(csv).toContain('Anulado');
+  it('exports charges as PDF with Liga de Tenis Tamanaco branding and net totals excluding CANCELLED', async () => {
+    const file = await service.exportCharges({ format: 'pdf', origin: 'doubles' });
+    expect(file.contentType).toBe('application/pdf');
+    expect(file.filename).toMatch(/^cargos-tamanaco-\d{4}-\d{2}-\d{2}\.pdf$/);
+    expect(file.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(countPdfPages(file.buffer)).toBe(1);
+
+    const text = extractPdfText(file.buffer);
+    expect(text).toContain('LIGA DE TENIS TAMANACO');
+    expect(text).toContain('REPORTE DE CARGOS');
+    expect(text).toContain('Torneo Dobles (50/50)');
+    expect(text).toContain('TOTALES (sin anulados)');
+    expect(text).toContain('$60.00'); // 40 + 20 (excludes 50 cancelled)
+    expect(text).not.toContain('Club Tamanaco');
   });
 
-  it('exports charges as XLSX with Cargos + Resumen sheets excluding CANCELLED from net totals', async () => {
-    const file = await service.exportCharges({ format: 'xlsx' });
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(file.buffer as any);
-    expect(wb.worksheets.map((s) => s.name)).toEqual(['Cargos', 'Resumen']);
+  it('exports payments as PDF with multi-currency 4-decimal rates and Detalle de Imputaciones', async () => {
+    const file = await service.exportPayments({ format: 'pdf' });
+    expect(file.contentType).toBe('application/pdf');
+    expect(file.filename).toMatch(/^pagos-tamanaco-\d{4}-\d{2}-\d{2}\.pdf$/);
+    expect(file.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(countPdfPages(file.buffer)).toBe(1);
 
-    const sheet = wb.getWorksheet('Cargos')!;
-    const totalRow = sheet.getRow(5); // 1 header + 3 rows + 1 total
-    expect(totalRow.getCell(7).value).toBe('TOTALES (sin anulados)');
-    expect(totalRow.getCell(8).value).toBe(60); // 40 + 20 (excludes 50 cancelled)
-    expect(totalRow.getCell(9).value).toBe(40);
-    expect(totalRow.getCell(10).value).toBe(20);
+    const text = extractPdfText(file.buffer);
+    expect(text).toContain('LIGA DE TENIS TAMANACO');
+    expect(text).toContain('REPORTE DE PAGOS');
+    expect(text).toContain('52.5000');
+    expect(text).toContain('1.0854');
+    expect(text).toContain('Detalle de Imputaciones');
+    expect(text).toContain('$104.27');
+    expect(text).not.toContain('Club Tamanaco');
   });
 
-  it('exports payments as XLSX with originalAmount, 4-dec rate, USD amount, and Detalle de Imputaciones sheet', async () => {
-    const file = await service.exportPayments({ format: 'xlsx', badge: 'VES' });
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(file.buffer as any);
-    expect(wb.worksheets.map((s) => s.name)).toEqual([
-      'Pagos',
-      'Detalle de Imputaciones',
-    ]);
-
-    const paySheet = wb.getWorksheet('Pagos')!;
-    expect(paySheet.getRow(1).getCell(6).value).toBe('Monto Recibido');
-    expect(paySheet.getRow(1).getCell(7).value).toBe('Divisa');
-    expect(paySheet.getRow(1).getCell(8).value).toBe('Tasa');
-    expect(paySheet.getRow(1).getCell(9).value).toBe('Monto Contable (USD)');
-    expect(paySheet.getRow(2).getCell(6).value).toBe(2625);
-    expect(paySheet.getRow(2).getCell(7).value).toBe('VES');
-    expect(paySheet.getRow(2).getCell(8).value).toBe(52.5);
-    expect(paySheet.getRow(2).getCell(9).value).toBe(50);
-
-    const allocSheet = wb.getWorksheet('Detalle de Imputaciones')!;
-    expect(allocSheet.rowCount).toBe(3); // header + 2 allocations
-  });
-
-  it('neutralizes formula injection and preserves 4-decimal rates in payment CSV', async () => {
-    paymentRepo.findAll.mockResolvedValue([
-      ...samplePayments,
-      {
-        ...samplePayments[0],
-        paymentKey: 6,
-        paymentAmount: '54.27',
-        originalAmount: '50.00',
-        bolivarExchange: '1.0854',
-        badge: 'EUR',
-        transmitter: 'Carlos',
-        paymentAllocations: [],
-      },
-    ] as any);
-    const file = await service.exportPayments({ format: 'csv' });
-    const csv = file.buffer.toString('utf8');
-    expect(csv).toContain("'=EVIL()");
-    expect(csv).toContain('Monto Recibido,Divisa,Tasa,Monto Contable (USD)');
-    expect(csv).toContain('2625.00,VES,52.5000,50.00');
-    expect(csv).toContain('50.00,EUR,1.0854,54.27');
-  });
-
-  it('returns valid file with headers when 0 rows match', async () => {
+  it('returns valid empty PDFs when 0 rows match', async () => {
     chargeRepo.countByFilters.mockResolvedValue(0);
     chargeRepo.findAll.mockResolvedValue([]);
-    const file = await service.exportCharges({ format: 'csv' });
-    const lines = file.buffer.toString('utf8').replace('\uFEFF', '').trim().split('\r\n');
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('ID Cargo,Fecha,Nro. Cuenta');
+    const chargesPdf = await service.exportCharges({ format: 'pdf' });
+    expect(chargesPdf.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(countPdfPages(chargesPdf.buffer)).toBe(1);
+    expect(extractPdfText(chargesPdf.buffer)).toContain('No se encontraron cargos');
+
+    paymentRepo.countByFilters.mockResolvedValue(0);
+    paymentRepo.findAll.mockResolvedValue([]);
+    const paymentsPdf = await service.exportPayments({ format: 'pdf' });
+    expect(paymentsPdf.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(countPdfPages(paymentsPdf.buffer)).toBe(1);
+    expect(extractPdfText(paymentsPdf.buffer)).toContain('No se encontraron pagos');
   });
 
-  it('rejects exports exceeding MAX_EXPORT_ROWS (10,000)', async () => {
+  it('rejects PDF exports exceeding MAX_EXPORT_ROWS (10,000)', async () => {
     chargeRepo.countByFilters.mockResolvedValue(MAX_EXPORT_ROWS + 1);
-    await expect(service.exportCharges({ format: 'csv' })).rejects.toThrow(
+    await expect(service.exportCharges({ format: 'pdf' })).rejects.toThrow(
       BadRequestException,
     );
     expect(chargeRepo.findAll).not.toHaveBeenCalled();
 
     paymentRepo.countByFilters.mockResolvedValue(MAX_EXPORT_ROWS + 1);
-    await expect(service.exportPayments({ format: 'xlsx' })).rejects.toThrow(
+    await expect(service.exportPayments({ format: 'pdf' })).rejects.toThrow(
       BadRequestException,
     );
     expect(paymentRepo.findAll).not.toHaveBeenCalled();

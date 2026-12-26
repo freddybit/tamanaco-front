@@ -60,8 +60,8 @@ describe('ManageCharges (SPEC-025)', () => {
       exportCharges: vi.fn().mockReturnValue(
         of(
           new HttpResponse({
-            body: new Blob(['csv'], { type: 'text/csv' }),
-            headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="cargos.csv"' }),
+            body: new Blob(['%PDF-'], { type: 'application/pdf' }),
+            headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="cargos.pdf"' }),
           }),
         ),
       ),
@@ -88,20 +88,24 @@ describe('ManageCharges (SPEC-025)', () => {
     expect(fixture.nativeElement.textContent).toContain('Torneo Dobles (50/50)');
   });
 
-  it('exports using the currently applied filters', () => {
+  it('SPEC-027: exports PDF-only using the currently applied filters', () => {
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Exportar PDF');
+    expect(text).not.toContain('Exportar CSV');
+    expect(text).not.toContain('Exportar Excel');
+
     const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
     const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     component.filterForm.patchValue({ origin: 'doubles' });
     component.applyFilters();
-    component.exportFile('xlsx');
+    component.exportPdf();
 
     expect(financesServiceMock.getCharges).toHaveBeenLastCalledWith(
       expect.objectContaining({ origin: 'doubles' }),
     );
     expect(financesServiceMock.exportCharges).toHaveBeenCalledWith(
-      'xlsx',
       expect.objectContaining({ origin: 'doubles' }),
     );
     expect(createSpy).toHaveBeenCalledTimes(1);
@@ -113,14 +117,14 @@ describe('ManageCharges (SPEC-025)', () => {
     clickSpy.mockRestore();
   });
 
-  it('decodes Blob error message when export fails', async () => {
+  it('decodes Blob error message when PDF export fails', async () => {
     const errBlob = new Blob([JSON.stringify({ message: 'Supera 10.000 filas' })], {
       type: 'application/json',
     });
     financesServiceMock.exportCharges.mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ error: errBlob, status: 400 })),
     );
-    component.exportFile('csv');
+    component.exportPdf();
     await new Promise((r) => setTimeout(r, 20));
     fixture.detectChanges();
     expect(component.exportError()).toBe('Supera 10.000 filas');

@@ -82,7 +82,7 @@ export class ManagePayments implements OnInit {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
-    receptor: new FormControl('Club Tamanaco', {
+    receptor: new FormControl('Liga de Tenis Tamanaco', {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
@@ -202,21 +202,21 @@ export class ManagePayments implements OnInit {
     this.applyFilters();
   }
 
-  exportFile(format: 'csv' | 'xlsx'): void {
+  exportPdf(): void {
     if (this.isExporting()) return;
     this.isExporting.set(true);
     this.errorMessage.set(null);
 
     this.financesService
-      .exportPayments(format, this.appliedFilters())
+      .exportPayments(this.appliedFilters())
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: (response) => {
-          triggerBlobDownload(response, `pagos-tamanaco.${format}`);
+          triggerBlobDownload(response, 'pagos-tamanaco.pdf');
         },
         error: async (err) => {
           this.errorMessage.set(
-            await extractBlobErrorMessage(err, 'No se pudo exportar el historial de pagos.'),
+            await extractBlobErrorMessage(err, 'No se pudo exportar el reporte PDF de pagos.'),
           );
         },
       });
@@ -232,7 +232,7 @@ export class ManagePayments implements OnInit {
       originalAmount: 0,
       bolivarExchange: 1,
       transmitter: '',
-      receptor: 'Club Tamanaco',
+      receptor: 'Liga de Tenis Tamanaco',
       paymentDate: new Date().toISOString().slice(0, 10),
     });
     this.syncRateControlState('USD', 1);

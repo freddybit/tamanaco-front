@@ -1,6 +1,6 @@
 import { IsIn, IsOptional, IsString } from 'class-validator';
 
-export const STATEMENT_EXPORT_FORMATS = ['pdf', 'csv'] as const;
+export const STATEMENT_EXPORT_FORMATS = ['pdf'] as const;
 
 /**
  * Empty whitelist DTO so ValidationPipe (forbidNonWhitelisted: true) rejects
@@ -19,6 +19,7 @@ export class StatementQueryDto {
 }
 
 export class StatementExportQueryDto extends StatementQueryDto {
+  @IsOptional()
   @IsIn(STATEMENT_EXPORT_FORMATS)
-  format!: (typeof STATEMENT_EXPORT_FORMATS)[number];
+  format: (typeof STATEMENT_EXPORT_FORMATS)[number] = 'pdf';
 }

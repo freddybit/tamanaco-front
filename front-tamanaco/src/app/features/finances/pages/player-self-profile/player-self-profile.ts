@@ -21,6 +21,11 @@ import {
   extractBlobErrorMessage,
   triggerBlobDownload,
 } from '../../utils/download-blob.util';
+import {
+  computePeriodPresetRange,
+  PERIOD_PRESET_OPTIONS,
+  type PeriodPreset,
+} from '../../utils/period-presets.util';
 import type {
   PlayerAccountStatement,
   StatementFilterParams,
@@ -60,6 +65,8 @@ export class PlayerSelfProfile implements OnInit {
   readonly chargeProgressPercent = chargeProgressPercent;
   readonly formatOriginalCurrency = formatOriginalCurrency;
   readonly formatExchangeRate = formatExchangeRate;
+  readonly periodPresets = PERIOD_PRESET_OPTIONS;
+  readonly activePeriodPreset = signal<PeriodPreset | 'custom'>('all');
 
   readonly dateFilterForm = new FormGroup({
     fromDate: new FormControl('', { nonNullable: true }),
@@ -105,6 +112,17 @@ export class PlayerSelfProfile implements OnInit {
     });
   }
 
+  applyPeriodPreset(preset: PeriodPreset): void {
+    const range = computePeriodPresetRange(preset);
+    this.dateFilterForm.reset(range);
+    this.activePeriodPreset.set(preset);
+    this.applyDateFilters();
+  }
+
+  onDateInputChange(): void {
+    this.activePeriodPreset.set('custom');
+  }
+
   applyDateFilters(): void {
     const raw = this.dateFilterForm.getRawValue();
     this.loadStatement({
@@ -115,21 +133,22 @@ export class PlayerSelfProfile implements OnInit {
 
   clearDateFilters(): void {
     this.dateFilterForm.reset({ fromDate: '', toDate: '' });
+    this.activePeriodPreset.set('all');
     this.loadStatement({});
   }
 
-  downloadStatement(format: 'pdf' | 'csv'): void {
+  downloadStatement(): void {
     if (this.isExporting()) return;
     this.isExporting.set(true);
     this.errorMessage.set(null);
 
     const accNum = this.statement()?.account.accountNumber ?? 'mi-cuenta';
     this.financesService
-      .exportMyStatement(format, this.appliedFilters())
+      .exportMyStatement(this.appliedFilters())
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: (response) => {
-          triggerBlobDownload(response, `estado-cuenta-${accNum}.${format}`);
+          triggerBlobDownload(response, `estado-cuenta-${accNum}.pdf`);
         },
         error: async (err) => {
           this.errorMessage.set(

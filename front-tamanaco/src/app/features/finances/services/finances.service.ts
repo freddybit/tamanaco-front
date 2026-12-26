@@ -131,11 +131,8 @@ export class FinancesService {
     });
   }
 
-  exportCharges(
-    format: 'csv' | 'xlsx',
-    filters?: ChargeFilterParams,
-  ): Observable<HttpResponse<Blob>> {
-    const params = this.buildChargeParams(filters).set('format', format);
+  exportCharges(filters?: ChargeFilterParams): Observable<HttpResponse<Blob>> {
+    const params = this.buildChargeParams(filters).set('format', 'pdf');
     return this.http.get(`${this.apiUrl}/charges/export`, {
       params,
       responseType: 'blob',
@@ -162,11 +159,8 @@ export class FinancesService {
     });
   }
 
-  exportMyStatement(
-    format: 'pdf' | 'csv',
-    filters?: StatementFilterParams,
-  ): Observable<HttpResponse<Blob>> {
-    const params = this.buildStatementParams(filters).set('format', format);
+  exportMyStatement(filters?: StatementFilterParams): Observable<HttpResponse<Blob>> {
+    const params = this.buildStatementParams(filters).set('format', 'pdf');
     return this.http.get(`${this.apiUrl}/finances/my-account/statement/export`, {
       params,
       responseType: 'blob',
@@ -176,10 +170,9 @@ export class FinancesService {
 
   exportAccountStatement(
     accountKey: number,
-    format: 'pdf' | 'csv',
     filters?: StatementFilterParams,
   ): Observable<HttpResponse<Blob>> {
-    const params = this.buildStatementParams(filters).set('format', format);
+    const params = this.buildStatementParams(filters).set('format', 'pdf');
     return this.http.get(`${this.apiUrl}/finances/accounts/${accountKey}/statement/export`, {
       params,
       responseType: 'blob',
@@ -194,11 +187,8 @@ export class FinancesService {
     });
   }
 
-  exportPayments(
-    format: 'csv' | 'xlsx',
-    filters?: PaymentFilterParams,
-  ): Observable<HttpResponse<Blob>> {
-    const params = this.buildPaymentParams(filters).set('format', format);
+  exportPayments(filters?: PaymentFilterParams): Observable<HttpResponse<Blob>> {
+    const params = this.buildPaymentParams(filters).set('format', 'pdf');
     return this.http.get(`${this.apiUrl}/payments/export`, {
       params,
       responseType: 'blob',

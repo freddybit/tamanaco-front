@@ -1,3 +1,4 @@
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -15,6 +16,7 @@ describe('AccountDetails (SPEC-026)', () => {
     getAvailableParticipations: ReturnType<typeof vi.fn>;
     createPayment: ReturnType<typeof vi.fn>;
     updatePayment: ReturnType<typeof vi.fn>;
+    exportAccountStatement: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -89,6 +91,14 @@ describe('AccountDetails (SPEC-026)', () => {
       getAvailableParticipations: vi.fn().mockReturnValue(of([])),
       createPayment: vi.fn().mockReturnValue(of({})),
       updatePayment: vi.fn().mockReturnValue(of({})),
+      exportAccountStatement: vi.fn().mockReturnValue(
+        of(
+          new HttpResponse({
+            body: new Blob(['%PDF-'], { type: 'application/pdf' }),
+            headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="estado.pdf"' }),
+          }),
+        ),
+      ),
     };
 
     const authMock = {
@@ -177,5 +187,35 @@ describe('AccountDetails (SPEC-026)', () => {
     expect(text).toContain('€50.00');
     expect(text).toContain('1.0854');
     expect(text).toContain('$54.27');
+  });
+
+  it('SPEC-027: selects period preset, exports PDF with dates, omits CSV/Excel buttons, and uses Liga de Tenis Tamanaco', () => {
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).not.toContain('Estado CSV');
+    expect(text).not.toContain('.xlsx');
+    expect(text).toContain('Descargar Estado PDF');
+    expect(component.paymentForm.controls.receptor.value).toBe('Liga de Tenis Tamanaco');
+
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    component.applyPeriodPreset('this_month');
+    const raw = component.statementPeriodForm.getRawValue();
+    expect(raw.fromDate).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(raw.toDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    component.exportStatement();
+    expect(financesServiceMock.exportAccountStatement).toHaveBeenCalledWith(1, {
+      fromDate: raw.fromDate,
+      toDate: raw.toDate,
+    });
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(revokeSpy).toHaveBeenCalledWith('blob:mock');
+
+    createSpy.mockRestore();
+    revokeSpy.mockRestore();
+    clickSpy.mockRestore();
   });
 });

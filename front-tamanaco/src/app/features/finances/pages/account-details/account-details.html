@@ -67,17 +67,28 @@
         @if (authService.hasPermission('payments:update')) {
           <button type="button" class="btn-secondary" (click)="openPanel('settings')">Ajustar cuenta</button>
         }
-        <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportStatement('pdf')">
-          {{ isExporting() ? 'Generando...' : 'Estado PDF' }}
-        </button>
-        <button type="button" class="btn-secondary" [disabled]="isExporting()" (click)="exportStatement('csv')">
-          Estado CSV
-        </button>
-        <button type="button" class="btn-mini" [disabled]="isExporting()" (click)="exportAccountCharges('xlsx')">
-          Cargos (.xlsx)
-        </button>
-        <button type="button" class="btn-mini" [disabled]="isExporting()" (click)="exportAccountPayments('xlsx')">
-          Pagos (.xlsx)
+      </div>
+
+      <div class="actions-bar" style="flex-wrap: wrap; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 0.75rem; margin-top: 0.5rem;">
+        <span class="label" style="margin-right: 0.25rem;">Estado de cuenta PDF:</span>
+        @for (preset of periodPresets; track preset.id) {
+          <button
+            type="button"
+            class="btn-mini"
+            [attr.aria-pressed]="activePeriodPreset() === preset.id"
+            [style.background]="activePeriodPreset() === preset.id ? '#041162' : ''"
+            [style.color]="activePeriodPreset() === preset.id ? '#ffffff' : ''"
+            (click)="applyPeriodPreset(preset.id)"
+          >
+            {{ preset.label }}
+          </button>
+        }
+        <form [formGroup]="statementPeriodForm" style="display: inline-flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;">
+          <input type="date" formControlName="fromDate" aria-label="Desde fecha" (change)="onStatementDateChange()" />
+          <input type="date" formControlName="toDate" aria-label="Hasta fecha" (change)="onStatementDateChange()" />
+        </form>
+        <button type="button" class="btn-primary" [disabled]="isExporting()" (click)="exportStatement()">
+          {{ isExporting() ? 'Generando PDF...' : 'Descargar Estado PDF' }}
         </button>
       </div>
     </section>

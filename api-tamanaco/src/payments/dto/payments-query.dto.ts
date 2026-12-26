@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
-import { EXPORT_TABLE_FORMATS } from './charges-query.dto';
+import { EXPORT_PDF_FORMATS } from './charges-query.dto';
 
 export const PAYMENT_BADGES = ['USD', 'VES', 'EUR'] as const;
 
@@ -32,6 +32,7 @@ export class PaymentsQueryDto {
 }
 
 export class PaymentsExportQueryDto extends PaymentsQueryDto {
-  @IsIn(EXPORT_TABLE_FORMATS)
-  format!: (typeof EXPORT_TABLE_FORMATS)[number];
+  @IsOptional()
+  @IsIn(EXPORT_PDF_FORMATS)
+  format: (typeof EXPORT_PDF_FORMATS)[number] = 'pdf';
 }
