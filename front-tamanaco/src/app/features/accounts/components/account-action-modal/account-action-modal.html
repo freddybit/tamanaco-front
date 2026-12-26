@@ -1,0 +1,274 @@
+<div class="modal-backdrop" (click)="onBackdropClick($event)">
+  <section class="modal-card" role="dialog" aria-modal="true" [attr.aria-label]="modalTitle()">
+    <header class="modal-header">
+      <div>
+        <h2>{{ modalTitle() }}</h2>
+        @if (state().profile; as prof) {
+          <p class="modal-subtitle">{{ prof.displayName }} · {{ prof.email }}</p>
+        } @else if (state().player; as pl) {
+          <p class="modal-subtitle">
+            {{ pl.fullName }}
+            @if (pl.identityDocument; as doc) {
+              · {{ doc.type }}-{{ doc.docNumber }}
+            }
+          </p>
+        } @else {
+          <p class="modal-subtitle">Liga de Tenis Tamanaco — Acceso administrativo</p>
+        }
+      </div>
+      <button type="button" class="btn-close" aria-label="Cerrar modal" [disabled]="isSubmitting()" (click)="closed.emit()">✕</button>
+    </header>
+
+    @if (errorMessage()) {
+      <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+    }
+
+    @switch (state().mode) {
+      @case ('create-staff') {
+        <form [formGroup]="credentialsForm" (ngSubmit)="submit()" class="modal-form">
+          <label class="field">
+            <span>Correo electrónico *</span>
+            <input type="email" formControlName="email" placeholder="staff@ligatamanaco.com" autocomplete="off" />
+            @if (credentialsForm.controls.email.touched && credentialsForm.controls.email.invalid) {
+              <small class="field-error">Ingrese un correo electrónico válido (máx. 255 caracteres).</small>
+            }
+          </label>
+
+          <div class="password-grid">
+            <label class="field">
+              <span>Contraseña *</span>
+              <input [type]="showPassword() ? 'text' : 'password'" formControlName="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" />
+              @if (credentialsForm.controls.password.touched && credentialsForm.controls.password.invalid) {
+                <small class="field-error">Debe tener entre 8 y 72 caracteres.</small>
+              }
+            </label>
+            <label class="field">
+              <span>Confirmar contraseña *</span>
+              <input [type]="showPassword() ? 'text' : 'password'" formControlName="confirmPassword" placeholder="Repite la contraseña" autocomplete="new-password" />
+              @if (credentialsForm.controls.confirmPassword.touched && credentialsForm.hasError('passwordMismatch')) {
+                <small class="field-error">Las contraseñas no coinciden.</small>
+              }
+            </label>
+          </div>
+          <button type="button" class="link-btn" (click)="togglePasswordVisibility()">
+            {{ showPassword() ? 'Ocultar contraseñas' : 'Mostrar contraseñas' }}
+          </button>
+
+          <fieldset class="roles-fieldset">
+            <legend>Roles asignados *</legend>
+            @for (role of availableRoles(); track role.name) {
+              <label class="role-option">
+                <input type="checkbox" [checked]="selectedRoles().includes(role.name)" (change)="toggleRole(role.name)" />
+                <span>
+                  <strong>{{ role.label }} ({{ role.name }})</strong>
+                  <small>{{ role.desc }}</small>
+                </span>
+              </label>
+            }
+          </fieldset>
+
+          <footer class="modal-actions">
+            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+              {{ isSubmitting() ? 'Creando...' : 'Crear cuenta' }}
+            </button>
+          </footer>
+        </form>
+      }
+
+      @case ('activate-player') {
+        <form [formGroup]="credentialsForm" (ngSubmit)="submit()" class="modal-form">
+          @if (state().player?.emails && state().player!.emails.length > 1) {
+            <div class="email-chips">
+              <span>Correos registrados:</span>
+              @for (em of state().player!.emails; track em.emailKey) {
+                <button type="button" class="chip-btn" (click)="selectPlayerEmail(em.address)">{{ em.address }}</button>
+              }
+            </div>
+          }
+
+          <label class="field">
+            <span>Correo de acceso *</span>
+            <input type="email" formControlName="email" placeholder="jugador@correo.com" autocomplete="off" />
+            @if (credentialsForm.controls.email.touched && credentialsForm.controls.email.invalid) {
+              <small class="field-error">Ingrese un correo válido para activar el acceso.</small>
+            }
+          </label>
+
+          <div class="password-grid">
+            <label class="field">
+              <span>Contraseña temporal *</span>
+              <input [type]="showPassword() ? 'text' : 'password'" formControlName="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" />
+              @if (credentialsForm.controls.password.touched && credentialsForm.controls.password.invalid) {
+                <small class="field-error">Debe tener entre 8 y 72 caracteres.</small>
+              }
+            </label>
+            <label class="field">
+              <span>Confirmar contraseña *</span>
+              <input [type]="showPassword() ? 'text' : 'password'" formControlName="confirmPassword" placeholder="Repite la contraseña" autocomplete="new-password" />
+              @if (credentialsForm.controls.confirmPassword.touched && credentialsForm.hasError('passwordMismatch')) {
+                <small class="field-error">Las contraseñas no coinciden.</small>
+              }
+            </label>
+          </div>
+          <button type="button" class="link-btn" (click)="togglePasswordVisibility()">
+            {{ showPassword() ? 'Ocultar contraseñas' : 'Mostrar contraseñas' }}
+          </button>
+
+          <fieldset class="roles-fieldset">
+            <legend>Roles asignados *</legend>
+            @for (role of availableRoles(); track role.name) {
+              <label class="role-option">
+                <input type="checkbox" [checked]="selectedRoles().includes(role.name)" (change)="toggleRole(role.name)" />
+                <span>
+                  <strong>{{ role.label }} ({{ role.name }})</strong>
+                  <small>{{ role.desc }}</small>
+                </span>
+              </label>
+            }
+          </fieldset>
+
+          <footer class="modal-actions">
+            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+              {{ isSubmitting() ? 'Activando...' : 'Activar acceso' }}
+            </button>
+          </footer>
+        </form>
+      }
+
+      @case ('edit-roles') {
+        <form (ngSubmit)="submit()" class="modal-form">
+          @if (isLastAdminTarget()) {
+            <div class="alert alert-info">
+              Esta cuenta es el <strong>último administrador</strong> de la Liga de Tenis Tamanaco. No se puede remover el rol <code>ADMIN</code>.
+            </div>
+          }
+
+          <fieldset class="roles-fieldset">
+            <legend>Selecciona los roles *</legend>
+            @for (role of availableRoles(); track role.name) {
+              <label class="role-option" [class.disabled]="role.name === 'ADMIN' && isLastAdminTarget()">
+                <input
+                  type="checkbox"
+                  [checked]="selectedRoles().includes(role.name)"
+                  [disabled]="role.name === 'ADMIN' && isLastAdminTarget()"
+                  (change)="toggleRole(role.name)"
+                />
+                <span>
+                  <strong>{{ role.label }} ({{ role.name }})</strong>
+                  <small>{{ role.desc }}</small>
+                </span>
+              </label>
+            }
+          </fieldset>
+
+          @if (removingOwnAdmin()) {
+            <div class="alert alert-warning">
+              <strong>Atención:</strong> Estás removiendo tu propio rol <code>ADMIN</code>. Al guardar perderás el acceso a este gestor y tu sesión se actualizará.
+              <label class="confirm-check">
+                <input type="checkbox" [checked]="selfConfirmChecked()" (change)="onSelfConfirmChange($event)" />
+                <span>Entiendo que perderé permisos de administrador.</span>
+              </label>
+            </div>
+          }
+
+          <footer class="modal-actions">
+            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+              {{ isSubmitting() ? 'Guardando...' : 'Guardar roles' }}
+            </button>
+          </footer>
+        </form>
+      }
+
+      @case ('edit-email') {
+        <form [formGroup]="emailForm" (ngSubmit)="submit()" class="modal-form">
+          @if (isSelfTarget()) {
+            <div class="alert alert-warning">
+              Estás editando tu propio correo de acceso. Tu sesión se actualizará y deberás usar este nuevo correo al iniciar sesión nuevamente.
+            </div>
+          }
+
+          <label class="field">
+            <span>Nuevo correo electrónico *</span>
+            <input type="email" formControlName="email" placeholder="nuevo@ligatamanaco.com" autocomplete="off" />
+            @if (emailForm.controls.email.touched && emailForm.controls.email.invalid) {
+              <small class="field-error">Ingrese un correo electrónico válido (máx. 255 caracteres).</small>
+            }
+          </label>
+
+          <footer class="modal-actions">
+            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+              {{ isSubmitting() ? 'Guardando...' : 'Actualizar correo' }}
+            </button>
+          </footer>
+        </form>
+      }
+
+      @case ('reset-password') {
+        <form [formGroup]="passwordForm" (ngSubmit)="submit()" class="modal-form">
+          <div class="password-grid">
+            <label class="field">
+              <span>Nueva contraseña *</span>
+              <input [type]="showPassword() ? 'text' : 'password'" formControlName="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" />
+              @if (passwordForm.controls.password.touched && passwordForm.controls.password.invalid) {
+                <small class="field-error">Debe tener entre 8 y 72 caracteres.</small>
+              }
+            </label>
+            <label class="field">
+              <span>Confirmar contraseña *</span>
+              <input [type]="showPassword() ? 'text' : 'password'" formControlName="confirmPassword" placeholder="Repite la contraseña" autocomplete="new-password" />
+              @if (passwordForm.controls.confirmPassword.touched && passwordForm.hasError('passwordMismatch')) {
+                <small class="field-error">Las contraseñas no coinciden.</small>
+              }
+            </label>
+          </div>
+          <button type="button" class="link-btn" (click)="togglePasswordVisibility()">
+            {{ showPassword() ? 'Ocultar contraseñas' : 'Mostrar contraseñas' }}
+          </button>
+
+          <footer class="modal-actions">
+            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+              {{ isSubmitting() ? 'Actualizando...' : 'Resetear contraseña' }}
+            </button>
+          </footer>
+        </form>
+      }
+
+      @case ('delete-account') {
+        <form (ngSubmit)="submit()" class="modal-form">
+          @if (isLastAdminTarget()) {
+            <div class="alert alert-error">
+              No se puede eliminar la cuenta del <strong>último administrador</strong> del sistema. Crea o promueve otro <code>ADMIN</code> primero.
+            </div>
+          } @else {
+            <div class="alert alert-warning">
+              @if (state().profile?.playerKey != null) {
+                Se eliminará únicamente el acceso (<code>Profile</code>) y sus roles. El registro del jugador, sus correos, finanzas y torneos permanecerán <strong>intactos</strong> y podrá volver a activarse desde <em>Jugadores sin acceso</em>.
+              } @else {
+                Se eliminará permanentemente la cuenta administrativa/staff, sus roles y su correo de acceso (liberando la dirección para reutilizarla).
+              }
+            </div>
+
+            @if (isSelfTarget()) {
+              <label class="confirm-check danger-check">
+                <input type="checkbox" [checked]="selfConfirmChecked()" (change)="onSelfConfirmChange($event)" />
+                <span>Entiendo que cerraré mi sesión inmediatamente y no podré volver a entrar con esta cuenta.</span>
+              </label>
+            }
+          }
+
+          <footer class="modal-actions">
+            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="btn-danger" [disabled]="isSubmitting() || isLastAdminTarget()">
+              {{ isSubmitting() ? 'Eliminando...' : 'Eliminar cuenta' }}
+            </button>
+          </footer>
+        </form>
+      }
+    }
+  </section>
+</div>

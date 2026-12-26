@@ -208,4 +208,109 @@ describe('Auth & RBAC API (e2e - SPEC-013 & SPEC-014)', () => {
       .send({ roleNames: ['STAFF'] })
       .expect(400);
   });
+
+  it('SPEC-028: enforces 403 for STAFF/PLAYER on new endpoints and validates email, password, unlinked players and safe deletion', async () => {
+    // STAFF & PLAYER strictly blocked on all SPEC-028 endpoints
+    await request(app.getHttpServer())
+      .get('/accounts/unlinked-players')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .get('/accounts/unlinked-players')
+      .set('Authorization', `Bearer ${playerToken}`)
+      .expect(403);
+
+    // Reject PLAYER role without playerKey
+    await request(app.getHttpServer())
+      .post('/accounts/profiles')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        email: `invalid.player.${suffix}@tamanaco.test`,
+        password: 'Password123!',
+        roleNames: ['PLAYER'],
+      })
+      .expect(400);
+
+    // Cannot delete the last ADMIN
+    await request(app.getHttpServer())
+      .delete(`/accounts/profiles/${adminProfileKey}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(400);
+
+    // Create temp STAFF, update email, reset password, login with new credentials, delete and reuse email
+    const tempEmail = `temp.staff.${suffix}@tamanaco.test`;
+    const renamedEmail = `renamed.staff.${suffix}@tamanaco.test`;
+
+    const createdStaff = await request(app.getHttpServer())
+      .post('/accounts/profiles')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ email: tempEmail, password: 'InitialPass123!', roleNames: ['STAFF'] })
+      .expect(201);
+
+    const tempStaffId = createdStaff.body.profileKey as number;
+
+    await request(app.getHttpServer())
+      .patch(`/accounts/profiles/${tempStaffId}/email`)
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ email: renamedEmail })
+      .expect(403);
+
+    const emailUpdated = await request(app.getHttpServer())
+      .patch(`/accounts/profiles/${tempStaffId}/email`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ email: renamedEmail.toUpperCase() })
+      .expect(200);
+
+    expect(emailUpdated.body.email).toBe(renamedEmail);
+
+    await request(app.getHttpServer())
+      .patch(`/accounts/profiles/${tempStaffId}/password`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ password: 'ResetPass456!' })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ identifier: renamedEmail, password: 'InitialPass123!' })
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ identifier: renamedEmail, password: 'ResetPass456!' })
+      .expect(200);
+
+    const delStaffRes = await request(app.getHttpServer())
+      .delete(`/accounts/profiles/${tempStaffId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    expect(delStaffRes.body.preservedPlayerKey).toBeNull();
+
+    // Deleting the player's Profile preserves the Player and puts them back in unlinked-players
+    const profilesRes = await request(app.getHttpServer())
+      .get('/accounts/profiles')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    const playerProfile = (profilesRes.body as Array<{ profileKey: number; playerKey: number | null }>).find(
+      (p) => p.playerKey === createdPlayerId,
+    );
+    expect(playerProfile).toBeDefined();
+
+    const delPlayerProfileRes = await request(app.getHttpServer())
+      .delete(`/accounts/profiles/${playerProfile!.profileKey}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    expect(delPlayerProfileRes.body.preservedPlayerKey).toBe(createdPlayerId);
+
+    const unlinkedRes = await request(app.getHttpServer())
+      .get('/accounts/unlinked-players')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    const unlinkedIds = (unlinkedRes.body as Array<{ playerKey: number }>).map((p) => p.playerKey);
+    expect(unlinkedIds).toContain(createdPlayerId);
+  });
 });

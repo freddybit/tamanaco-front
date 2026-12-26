@@ -36,6 +36,7 @@ describe('AccountsService (SPEC-014)', () => {
       findRolesByNames: jest.fn(),
       findProfileById: jest.fn(),
       countProfilesWithRole: jest.fn(),
+      findUnlinkedPlayers: jest.fn(),
     } as unknown as jest.Mocked<AuthRepository>;
 
     authService = {
@@ -270,5 +271,335 @@ describe('AccountsService (SPEC-014)', () => {
     expect(profileRoleRepo.save).toHaveBeenCalledWith({ profile_profileKey: 2, role_roleKey: 2 });
     expect(qr.commitTransaction).toHaveBeenCalledTimes(1);
     expect(updated.roles).toEqual(['STAFF']);
+  });
+
+  // --- SPEC-028 ---
+
+  it('SPEC-028: lists unlinked players with sorted emails and nullable identityDocument', async () => {
+    authRepository.findUnlinkedPlayers.mockResolvedValue([
+      {
+        profileKey: 15,
+        firstName: 'Ana',
+        firstLastname: 'Perez',
+        identityDocument: { type: 'V', docNumber: '20123456' },
+        emails: [
+          { emailKey: 5, address: 'ana.alt@tamanaco.com' },
+          { emailKey: 2, address: 'ana@tamanaco.com' },
+        ],
+      },
+      {
+        profileKey: 16,
+        firstName: 'Juan',
+        firstLastname: 'Soto',
+        identityDocument: null,
+        emails: [],
+      },
+    ] as never);
+
+    const result = await service.listUnlinkedPlayers();
+    expect(result).toEqual([
+      {
+        playerKey: 15,
+        firstName: 'Ana',
+        firstLastname: 'Perez',
+        fullName: 'Ana Perez',
+        identityDocument: { type: 'V', docNumber: '20123456' },
+        emails: [
+          { emailKey: 2, address: 'ana@tamanaco.com' },
+          { emailKey: 5, address: 'ana.alt@tamanaco.com' },
+        ],
+      },
+      {
+        playerKey: 16,
+        firstName: 'Juan',
+        firstLastname: 'Soto',
+        fullName: 'Juan Soto',
+        identityDocument: null,
+        emails: [],
+      },
+    ]);
+  });
+
+  it('SPEC-028: rejects assigning PLAYER role to account without playerKey on create and update', async () => {
+    await expect(
+      service.createProfile({
+        email: 'otro@tamanaco.com',
+        password: 'Password123!',
+        roleNames: ['PLAYER'],
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    authRepository.findProfileById.mockResolvedValue({
+      profileKey: 3,
+      player_profileKey: null,
+      profileRoles: [{ role: { roleName: 'STAFF' } }],
+    } as unknown as Profile);
+
+    await expect(
+      service.updateProfileRoles(3, { roleNames: ['STAFF', 'PLAYER'] }),
+    ).rejects.toThrow(BadRequestException);
+    expect(dataSource.createQueryRunner).not.toHaveBeenCalled();
+  });
+
+  it('SPEC-028: updateProfileEmail handles no-op, update, player email repoint, 409 and 404', async () => {
+    authRepository.findProfileById.mockResolvedValueOnce(null);
+    await expect(
+      service.updateProfileEmail(999, { email: 'new@tamanaco.com' }),
+    ).rejects.toThrow(NotFoundException);
+
+    // No-op when normalized email matches current email
+    authRepository.findProfileById.mockResolvedValueOnce({
+      profileKey: 2,
+      profileCreationDate: new Date(),
+      player_profileKey: null,
+      email_emailKey: 20,
+      email: { emailKey: 20, address: 'staff@tamanaco.com' },
+      player: null,
+      profileRoles: [{ role: { roleName: 'STAFF' } }],
+    } as unknown as Profile);
+
+    const noopRes = await service.updateProfileEmail(2, { email: ' STAFF@tamanaco.com ' });
+    expect(noopRes.email).toBe('staff@tamanaco.com');
+    expect(dataSource.createQueryRunner).not.toHaveBeenCalled();
+
+    // Update email address when available
+    authRepository.findProfileById
+      .mockResolvedValueOnce({
+        profileKey: 2,
+        email_emailKey: 20,
+        player_profileKey: null,
+        email: { emailKey: 20, address: 'staff@tamanaco.com' },
+        profileRoles: [{ role: { roleName: 'STAFF' } }],
+      } as unknown as Profile)
+      .mockResolvedValueOnce({
+        profileKey: 2,
+        profileCreationDate: new Date(),
+        player_profileKey: null,
+        email_emailKey: 20,
+        email: { emailKey: 20, address: 'nuevo@tamanaco.com' },
+        player: null,
+        profileRoles: [{ role: { roleName: 'STAFF' } }],
+      } as unknown as Profile);
+
+    const emailQb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue(null),
+    };
+    const emailRepo = {
+      createQueryBuilder: jest.fn(() => emailQb),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const profileRepo = { update: jest.fn().mockResolvedValue({ affected: 1 }) };
+    const qrUpdate = makeQueryRunner(
+      new Map<unknown, Record<string, jest.Mock>>([
+        [Email, emailRepo],
+        [Profile, profileRepo],
+      ]),
+    );
+    dataSource.createQueryRunner.mockReturnValueOnce(qrUpdate);
+
+    const updated = await service.updateProfileEmail(2, { email: 'NUEVO@tamanaco.com' });
+    expect(emailRepo.update).toHaveBeenCalledWith(
+      { emailKey: 20 },
+      { address: 'nuevo@tamanaco.com' },
+    );
+    expect(qrUpdate.commitTransaction).toHaveBeenCalledTimes(1);
+    expect(updated.email).toBe('nuevo@tamanaco.com');
+
+    // Repoint to another email owned by the same player without Profile
+    authRepository.findProfileById
+      .mockResolvedValueOnce({
+        profileKey: 8,
+        email_emailKey: 33,
+        player_profileKey: 10,
+        email: { emailKey: 33, address: 'luis@tamanaco.com' },
+        profileRoles: [{ role: { roleName: 'PLAYER' } }],
+      } as unknown as Profile)
+      .mockResolvedValueOnce({
+        profileKey: 8,
+        profileCreationDate: new Date(),
+        player_profileKey: 10,
+        email_emailKey: 34,
+        email: { emailKey: 34, address: 'luis.alt@tamanaco.com' },
+        player: { profileKey: 10, firstName: 'Luis', firstLastname: 'Gomez' },
+        profileRoles: [{ role: { roleName: 'PLAYER' } }],
+      } as unknown as Profile);
+
+    const repointQb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue({
+        emailKey: 34,
+        address: 'luis.alt@tamanaco.com',
+        Player_profileKey: 10,
+        profiles: [],
+      }),
+    };
+    const qrRepoint = makeQueryRunner(
+      new Map<unknown, Record<string, jest.Mock>>([
+        [Email, { createQueryBuilder: jest.fn(() => repointQb), update: jest.fn() }],
+        [Profile, { update: jest.fn().mockResolvedValue({ affected: 1 }) }],
+      ]),
+    );
+    dataSource.createQueryRunner.mockReturnValueOnce(qrRepoint);
+
+    const repointed = await service.updateProfileEmail(8, { email: 'luis.alt@tamanaco.com' });
+    expect(qrRepoint.manager.getRepository(Profile).update).toHaveBeenCalledWith(
+      { profileKey: 8 },
+      { email_emailKey: 34 },
+    );
+    expect(repointed.email).toBe('luis.alt@tamanaco.com');
+
+    // Conflict when email belongs to another account
+    authRepository.findProfileById.mockResolvedValueOnce({
+      profileKey: 2,
+      email_emailKey: 20,
+      player_profileKey: null,
+      email: { emailKey: 20, address: 'staff@tamanaco.com' },
+      profileRoles: [{ role: { roleName: 'STAFF' } }],
+    } as unknown as Profile);
+    const conflictQb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue({
+        emailKey: 99,
+        address: 'taken@tamanaco.com',
+        Player_profileKey: null,
+        profiles: [{ profileKey: 1 }],
+      }),
+    };
+    const qrConflict = makeQueryRunner(
+      new Map<unknown, Record<string, jest.Mock>>([
+        [Email, { createQueryBuilder: jest.fn(() => conflictQb), update: jest.fn() }],
+        [Profile, { update: jest.fn() }],
+      ]),
+    );
+    dataSource.createQueryRunner.mockReturnValueOnce(qrConflict);
+
+    await expect(
+      service.updateProfileEmail(2, { email: 'taken@tamanaco.com' }),
+    ).rejects.toThrow(ConflictException);
+    expect(qrConflict.rollbackTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('SPEC-028: resetProfilePassword hashes password and never exposes hash', async () => {
+    authRepository.findProfileById.mockResolvedValueOnce(null);
+    await expect(
+      service.resetProfilePassword(404, { password: 'NewPassword123!' }),
+    ).rejects.toThrow(NotFoundException);
+
+    authRepository.findProfileById.mockResolvedValueOnce({
+      profileKey: 5,
+      email_emailKey: 20,
+    } as unknown as Profile);
+    const profileRepo = { update: jest.fn().mockResolvedValue({ affected: 1 }) };
+    const qr = makeQueryRunner(
+      new Map<unknown, Record<string, jest.Mock>>([[Profile, profileRepo]]),
+    );
+    dataSource.createQueryRunner.mockReturnValueOnce(qr);
+
+    const res = await service.resetProfilePassword(5, { password: 'NewPassword123!' });
+    expect(authService.hashPassword).toHaveBeenCalledWith('NewPassword123!');
+    expect(profileRepo.update).toHaveBeenCalledWith(
+      { profileKey: 5 },
+      { hashPassword: '$2a$10$hashed' },
+    );
+    expect(qr.commitTransaction).toHaveBeenCalledTimes(1);
+    expect(res).toEqual({
+      message: 'Contraseña actualizada correctamente.',
+      profileKey: 5,
+    });
+    expect((res as unknown as Record<string, unknown>).hashPassword).toBeUndefined();
+  });
+
+  it('SPEC-028: deleteProfile enforces last-ADMIN anti-lockout, cleans orphan Email for STAFF, and preserves Player', async () => {
+    authRepository.findProfileById.mockResolvedValueOnce(null);
+    await expect(service.deleteProfile(999)).rejects.toThrow(NotFoundException);
+
+    // Block deleting the last ADMIN
+    authRepository.findProfileById.mockResolvedValueOnce({
+      profileKey: 1,
+      player_profileKey: null,
+      email_emailKey: 10,
+      email: { emailKey: 10, Player_profileKey: null },
+      profileRoles: [{ role: { roleName: 'ADMIN' } }],
+    } as unknown as Profile);
+    authRepository.countProfilesWithRole.mockResolvedValueOnce(1);
+
+    await expect(service.deleteProfile(1)).rejects.toThrow(BadRequestException);
+    expect(dataSource.createQueryRunner).not.toHaveBeenCalled();
+
+    // Delete STAFF without Player -> removes orphan Email too
+    authRepository.findProfileById.mockResolvedValueOnce({
+      profileKey: 7,
+      player_profileKey: null,
+      email_emailKey: 20,
+      email: { emailKey: 20, Player_profileKey: null },
+      profileRoles: [{ role: { roleName: 'STAFF' } }],
+    } as unknown as Profile);
+    const staffEmailRepo = { delete: jest.fn().mockResolvedValue({ affected: 1 }) };
+    const staffProfileRepo = { delete: jest.fn().mockResolvedValue({ affected: 1 }) };
+    const staffRoleRepo = { delete: jest.fn().mockResolvedValue({ affected: 1 }) };
+    const qrStaff = makeQueryRunner(
+      new Map<unknown, Record<string, jest.Mock>>([
+        [ProfileRole, staffRoleRepo],
+        [Profile, staffProfileRepo],
+        [Email, staffEmailRepo],
+      ]),
+    );
+    dataSource.createQueryRunner.mockReturnValueOnce(qrStaff);
+
+    const delStaff = await service.deleteProfile(7);
+    expect(staffRoleRepo.delete).toHaveBeenCalledWith({ profile_profileKey: 7 });
+    expect(staffProfileRepo.delete).toHaveBeenCalledWith({ profileKey: 7 });
+    expect(staffEmailRepo.delete).toHaveBeenCalledWith({ emailKey: 20 });
+    expect(delStaff.preservedPlayerKey).toBeNull();
+
+    // Delete linked PLAYER -> preserves Player and Email
+    authRepository.findProfileById.mockResolvedValueOnce({
+      profileKey: 8,
+      player_profileKey: 10,
+      email_emailKey: 33,
+      email: { emailKey: 33, Player_profileKey: 10 },
+      profileRoles: [{ role: { roleName: 'PLAYER' } }],
+    } as unknown as Profile);
+    const playerEmailRepo = { delete: jest.fn() };
+    const playerProfileRepo = { delete: jest.fn().mockResolvedValue({ affected: 1 }) };
+    const playerRoleRepo = { delete: jest.fn().mockResolvedValue({ affected: 1 }) };
+    const qrPlayer = makeQueryRunner(
+      new Map<unknown, Record<string, jest.Mock>>([
+        [ProfileRole, playerRoleRepo],
+        [Profile, playerProfileRepo],
+        [Email, playerEmailRepo],
+      ]),
+    );
+    dataSource.createQueryRunner.mockReturnValueOnce(qrPlayer);
+
+    const delPlayer = await service.deleteProfile(8);
+    expect(playerEmailRepo.delete).not.toHaveBeenCalled();
+    expect(delPlayer.preservedPlayerKey).toBe(10);
+
+    // Delete one ADMIN when >= 2 ADMINs exist -> allowed
+    authRepository.findProfileById.mockResolvedValueOnce({
+      profileKey: 2,
+      player_profileKey: null,
+      email_emailKey: 11,
+      email: { emailKey: 11, Player_profileKey: null },
+      profileRoles: [{ role: { roleName: 'ADMIN' } }],
+    } as unknown as Profile);
+    authRepository.countProfilesWithRole.mockResolvedValueOnce(2);
+    const qrAdmin2 = makeQueryRunner(
+      new Map<unknown, Record<string, jest.Mock>>([
+        [ProfileRole, { delete: jest.fn().mockResolvedValue({ affected: 1 }) }],
+        [Profile, { delete: jest.fn().mockResolvedValue({ affected: 1 }) }],
+        [Email, { delete: jest.fn().mockResolvedValue({ affected: 1 }) }],
+      ]),
+    );
+    dataSource.createQueryRunner.mockReturnValueOnce(qrAdmin2);
+
+    const delAdmin2 = await service.deleteProfile(2);
+    expect(delAdmin2.profileKey).toBe(2);
+    expect(qrAdmin2.commitTransaction).toHaveBeenCalledTimes(1);
   });
 });

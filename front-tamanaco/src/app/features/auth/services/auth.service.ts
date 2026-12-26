@@ -144,6 +144,19 @@ export class AuthService {
     return this.pendingSession$;
   }
 
+  refreshSession(): Observable<AuthUser | null> {
+    if (!this.getToken()) {
+      return of(null);
+    }
+    return this.http.get<AuthUser>(`${environment.apiUrl}/auth/me`).pipe(
+      tap((user) => this._currentUser.set(user)),
+      catchError(() => {
+        this.clearSession();
+        return of(null);
+      }),
+    );
+  }
+
   clearSession(): void {
     this.removeToken();
     this._currentUser.set(null);
