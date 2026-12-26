@@ -64,6 +64,62 @@ function countPdfPages(buffer: Buffer): number {
   return matches ? matches.length : 0;
 }
 
+function extractPdfStreamsText(buffer: Buffer): string {
+  const streams: string[] = [];
+  let cursor = 0;
+  while (cursor < buffer.length) {
+    const streamIdx = buffer.indexOf('stream', cursor, 'latin1');
+    if (streamIdx === -1) break;
+    let dataStart = streamIdx + 6;
+    if (buffer[dataStart] === 0x0d && buffer[dataStart + 1] === 0x0a) dataStart += 2;
+    else if (buffer[dataStart] === 0x0a || buffer[dataStart] === 0x0d) dataStart += 1;
+
+    const endIdx = buffer.indexOf('endstream', dataStart, 'latin1');
+    if (endIdx === -1) break;
+
+    let dataEnd = endIdx;
+    while (dataEnd > dataStart && (buffer[dataEnd - 1] === 0x0a || buffer[dataEnd - 1] === 0x0d)) {
+      dataEnd -= 1;
+    }
+
+    const slice = buffer.subarray(dataStart, dataEnd);
+    cursor = endIdx + 9;
+    try {
+      const decoded = zlib.inflateSync(slice).toString('latin1');
+      if (decoded.includes('BT') && decoded.includes('ET')) {
+        streams.push(decoded);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return streams.join('\n');
+}
+
+function hasFillColorBeforeText(stream: string, targetHex: string, textMarker: string): boolean {
+  const rTarget = parseInt(targetHex.slice(1, 3), 16) / 255;
+  const gTarget = parseInt(targetHex.slice(3, 5), 16) / 255;
+  const bTarget = parseInt(targetHex.slice(5, 7), 16) / 255;
+
+  const markerHex = Buffer.from(textMarker, 'latin1').toString('hex').toUpperCase();
+  const markerIdx = stream.toUpperCase().indexOf(markerHex);
+  if (markerIdx === -1) return false;
+
+  const before = stream.slice(Math.max(0, markerIdx - 250), markerIdx);
+  const matches = [...before.matchAll(/([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+(?:scn|rg)/g)];
+  if (matches.length === 0) return false;
+
+  const last = matches[matches.length - 1];
+  const r = Number(last[1]);
+  const g = Number(last[2]);
+  const b = Number(last[3]);
+  return (
+    Math.abs(r - rTarget) < 0.01 &&
+    Math.abs(g - gTarget) < 0.01 &&
+    Math.abs(b - bTarget) < 0.01
+  );
+}
+
 describe('StatementExportService (SPEC-029 PDF-only)', () => {
   let service: StatementExportService;
 
@@ -415,6 +471,40 @@ describe('StatementExportService (SPEC-029 PDF-only)', () => {
     expect(text).toContain('Histórico completo');
     expect(text).toContain('Cuenta saldada');
     expect(text).toContain('No se registran movimientos');
+  });
+
+  it('colors Saldo Final KPI card red (#B91C1C) when closing balance is negative and blue (#1D4ED8) when non-negative', async () => {
+    const negativeFile = await service.exportStatement(
+      baseStatement({
+        period: {
+          fromDate: '2026-12-01',
+          toDate: '2026-12-31',
+          openingBalance: 0,
+          closingBalance: -15.73,
+          totalChargesInPeriod: 50,
+          totalPaymentsInPeriod: 34.27,
+          cancelledChargesCount: 0,
+        },
+      }),
+    );
+    const negStream = extractPdfStreamsText(negativeFile.buffer);
+    expect(hasFillColorBeforeText(negStream, '#B91C1C', '15.73 USDT')).toBe(true);
+
+    const positiveFile = await service.exportStatement(
+      baseStatement({
+        period: {
+          fromDate: '2026-12-01',
+          toDate: '2026-12-31',
+          openingBalance: 0,
+          closingBalance: 25,
+          totalChargesInPeriod: 20,
+          totalPaymentsInPeriod: 45,
+          cancelledChargesCount: 0,
+        },
+      }),
+    );
+    const posStream = extractPdfStreamsText(positiveFile.buffer);
+    expect(hasFillColorBeforeText(posStream, '#1D4ED8', '25.00 USDT')).toBe(true);
   });
 
   it('rejects statements exceeding MAX_EXPORT_ROWS (10,000)', async () => {

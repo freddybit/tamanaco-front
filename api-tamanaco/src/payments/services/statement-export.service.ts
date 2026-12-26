@@ -54,7 +54,7 @@ function sanitizeDollarInConcept(text: string): string {
 
 function describeBalance(balance: number): { label: string; color: string } {
   if (balance > 0) return { label: 'Saldo a favor', color: PDF_COLORS.royal };
-  if (balance < 0) return { label: 'Por pagar', color: PDF_COLORS.royal };
+  if (balance < 0) return { label: 'Por pagar', color: PDF_COLORS.red };
   return { label: 'Cuenta saldada', color: PDF_COLORS.royal };
 }
 
@@ -219,8 +219,8 @@ export class StatementExportService {
             label: 'Saldo Final',
             value: formatUsdtCard(statement.period.closingBalance),
             subtitle: finalMeta.label,
-            accentColor: PDF_COLORS.royal,
-            valueColor: PDF_COLORS.royal,
+            accentColor: finalMeta.color,
+            valueColor: finalMeta.color,
           },
         ],
         margin,

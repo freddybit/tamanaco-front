@@ -27,9 +27,9 @@
 - **Spec / Diseño**: `docs/specs/SPEC-029-account-statement-pdf-refinements/{spec,design}.md`
 - **Cambios realizados**:
   - **`api-tamanaco/src/payments/utils/pdf-layout.util.ts`**: logo ampliado de `66×66 pt` a **`96×96 pt`** (`topY = 14`), título **`RELACIÓN DE CUENTA`** / reporte ampliado de `15 pt` a **`24 pt`**, `periodText` `10 pt` (`topY + 50`), `Emitido` `8.8 pt` (`topY + 66`), divisor en `dividerY = topY + 100`. Conservado el ajuste manual local en `PDF_FOOTER_TEXT` (`"Tamanaco Asociación Deportiva · Gestión Torneos de Tenis"`).
-  - **`api-tamanaco/src/payments/services/statement-export.service.ts`**: tarjeta del titular ampliada de `46 pt` a **`58 pt`**, nombre del jugador ampliado de `11.5 pt` a **`19 pt`**, metadatos (`Cédula · Tel · Correo`) reubicados en `afterHeaderY + 36` (`8.5 pt`) y `CUENTA NRO.` / `#<num>` centrados verticalmente (`13 pt`).
-  - **Tests**: alineadas las 3 aserciones de footer (`statement-export.service.spec.ts` y `finances-export.service.spec.ts`) al texto local `"Gestión Torneos de Tenis"`.
-- **Verificación y SQA**: `nest build` exit 0 y Jest **`30/30` suites, `149/149` tests PASSED** (incl. PDF de 1 página).
+  - **`api-tamanaco/src/payments/services/statement-export.service.ts`**: tarjeta del titular ampliada de `46 pt` a **`58 pt`**, nombre del jugador ampliado de `11.5 pt` a **`19 pt`**, metadatos (`Cédula · Tel · Correo`) reubicados en `afterHeaderY + 36` (`8.5 pt`), `CUENTA NRO.` / `#<num>` centrados verticalmente (`13 pt`), y tarjeta KPI **`Saldo Final`** en **rojo (`PDF_COLORS.red`)** cuando `closingBalance < 0` (`Por pagar`) y en **azul (`PDF_COLORS.royal`)** cuando `closingBalance >= 0`.
+  - **Tests**: alineadas las 3 aserciones de footer (`statement-export.service.spec.ts` y `finances-export.service.spec.ts`) al texto local `"Gestión Torneos de Tenis"` y añadido test de color RGB en la tarjeta KPI `Saldo Final`.
+- **Verificación y SQA**: `nest build` exit 0 y Jest **`30/30` suites, `150/150` tests PASSED** (incl. PDF de 1 página).
 - **Pendientes / Bloqueos**: **Esperando aprobación de Gate 3** para push, PR y merge hacia `dev`.
 
 ---
