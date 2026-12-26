@@ -1,6 +1,6 @@
 # [SPEC-031] Rediseño del Módulo de Jugadores (KPIs por Sexo, Ficha Visual, Formulario sin `*` Rojo, Multi-Categoría y Modales)
 
-- **Estado**: `Aprobado (Gate 1) — En espera de cierre de SPEC-030`
+- **Estado**: `En Desarrollo y SQA`
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd4481c3998dc1dd34d7acd3?pvs=204 *(Nota: la propiedad de texto `Spec en Git` quedó pendiente de setear manualmente por quirk de validación MCP en nombres con espacios; la ruta exacta consta en el cuerpo de la página).*

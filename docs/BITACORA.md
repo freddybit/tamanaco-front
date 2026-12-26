@@ -21,6 +21,20 @@
 
 ---
 
+## 2026-12-26 — [DESIGN-031] Diseño Técnico del Módulo de Jugadores, Multi-Categoría y Modales de Catálogos (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` / en paralelo a revisión Gate 3 de `SPEC-030` (rama objetivo `feature/SPEC-031-players-module-redesign-and-catalog-modals`)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/spec.md` (Gate 1 aprobado)
+  - `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/design.md` (Pendiente Gate 2)
+- **Cambios realizados**:
+  - **Notion**: ficha `SPEC-031` (`44239948-fd44-81c3-998d-c1dd34d7acd3`) actualizada a `Pendiente Gate 2`.
+  - **Git (`docs/`)**: redactado `DESIGN-031` con arquitectura completa sin cambios en `sql/`, migración de `CreateClubDto`/`CreateRankingDto`/`CreateTennisCategoryDto`/`UpdateTennisCategoryDto` a `class-validator`, `ParseIntPipe`, validación `404`/`409`, corrección de 3 bugs reales detectados en `tennis-categories` (retorno sin `catKey` en `create()`, filtro `?rankingKey=` ignorado en `findAll()`, stub vacío en `update()`), 3 KPIs por sexo en `manage-players`, rediseño de `details-player`, moléculas sin `*` rojo con `(opcional)`, `FormArray` multi-categoría y `CatalogCreateModal` solo `ADMIN`.
+  - **BD / Backend / Frontend**: sin cambios de código en esta fase (pre-Gate 2).
+- **Pendientes / Bloqueos**: **Esperando aprobación de Gate 2 (`SPEC-031`)** y confirmación de **Gate 3 (`SPEC-030`)**.
+
+---
+
 ## 2026-12-26 — [SPEC-030 Fix] Nuevo Logo Oficial Recortado, Favicon Multi-Resolución y Escala de `auth-header`/`login`
 - **Equipo / Fase**: Equipo 3 (Fix solicitado en Gate 3) — Pendiente re-aprobación de Gate 3
 - **Rama / PR**: `feature/SPEC-030-ui-ux-design-system-icons-and-login`
