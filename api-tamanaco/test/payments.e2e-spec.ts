@@ -333,27 +333,31 @@ describe('Payments & Finances API (e2e - SPEC-016 & SPEC-017)', () => {
         })
         .expect(201);
 
-      // Backoffice exports (ADMIN & STAFF allowed)
-      const chargesCsv = await request(app.getHttpServer())
-        .get(`/charges/export?format=csv&accountKey=${accountKey}`)
+      // Backoffice exports PDF-only (SPEC-027)
+      const chargesPdf = await request(app.getHttpServer())
+        .get(`/charges/export?format=pdf&accountKey=${accountKey}`)
         .set('Authorization', `Bearer ${staffToken}`)
         .expect(200);
-      expect(chargesCsv.headers['cache-control']).toBe('no-store');
-      expect(chargesCsv.text.startsWith('\uFEFF')).toBe(true);
+      expect(chargesPdf.headers['cache-control']).toBe('no-store');
+      expect(chargesPdf.headers['content-type']).toContain('application/pdf');
 
-      const paymentsCsv = await request(app.getHttpServer())
-        .get(`/payments/export?format=csv&accountKey=${accountKey}&badge=VES`)
+      const paymentsPdf = await request(app.getHttpServer())
+        .get(`/payments/export?format=pdf&accountKey=${accountKey}&badge=VES`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
-      expect(paymentsCsv.text).toContain("'=CMD|calc");
-      expect(paymentsCsv.text).toContain('1050.00');
+      expect(paymentsPdf.headers['content-type']).toContain('application/pdf');
 
+      // CSV and XLSX rejected with 400
+      await request(app.getHttpServer())
+        .get('/charges/export?format=csv')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(400);
       await request(app.getHttpServer())
         .get('/payments/export?format=xlsx')
         .set('Authorization', `Bearer ${staffToken}`)
-        .expect(200);
+        .expect(400);
 
-      // PLAYER A own statement JSON/CSV/PDF (strictly isolated)
+      // PLAYER A own statement JSON/PDF (strictly isolated)
       const ownStmt = await request(app.getHttpServer())
         .get('/finances/my-account/statement')
         .set('Authorization', `Bearer ${playerToken}`)
@@ -361,16 +365,16 @@ describe('Payments & Finances API (e2e - SPEC-016 & SPEC-017)', () => {
       expect(ownStmt.body.player.profileKey).toBe(playerKey);
       expect(JSON.stringify(ownStmt.body)).not.toContain('Novak');
 
-      const ownCsv = await request(app.getHttpServer())
-        .get('/finances/my-account/statement/export?format=csv')
+      const ownPdf = await request(app.getHttpServer())
+        .get('/finances/my-account/statement/export?format=pdf&fromDate=2026-12-01&toDate=2026-12-31')
         .set('Authorization', `Bearer ${playerToken}`)
         .expect(200);
-      expect(ownCsv.text.startsWith('\uFEFF')).toBe(true);
+      expect(ownPdf.headers['content-type']).toContain('application/pdf');
 
       await request(app.getHttpServer())
-        .get('/finances/my-account/statement/export?format=pdf')
+        .get('/finances/my-account/statement/export?format=csv')
         .set('Authorization', `Bearer ${playerToken}`)
-        .expect(200);
+        .expect(400);
 
       // Anti-IDOR: query injection rejected with 400
       await request(app.getHttpServer())
@@ -378,7 +382,7 @@ describe('Payments & Finances API (e2e - SPEC-016 & SPEC-017)', () => {
         .set('Authorization', `Bearer ${playerToken}`)
         .expect(400);
       await request(app.getHttpServer())
-        .get(`/finances/my-account/statement/export?format=csv&accountKey=${accountBKey}`)
+        .get(`/finances/my-account/statement/export?format=pdf&accountKey=${accountBKey}`)
         .set('Authorization', `Bearer ${playerToken}`)
         .expect(400);
 
@@ -390,9 +394,9 @@ describe('Payments & Finances API (e2e - SPEC-016 & SPEC-017)', () => {
         `/finances/accounts/${accountBKey}/statement/export?format=pdf`,
         `/finances/accounts/player/${playerBKey}`,
         `/charges?accountKey=${accountBKey}`,
-        '/charges/export?format=csv',
+        '/charges/export?format=pdf',
         `/payments?accountKey=${accountBKey}`,
-        '/payments/export?format=xlsx',
+        '/payments/export?format=pdf',
       ];
       for (const path of forbiddenPaths) {
         await request(app.getHttpServer())

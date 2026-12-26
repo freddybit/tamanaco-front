@@ -1,7 +1,7 @@
 # ADR-0006: Arquitectura de Reportes Institucionales Exclusivamente en PDF (Liga de Tenis Tamanaco)
 
 - **Fecha**: 2026-12-26
-- **Estado**: `Propuesto`
+- **Estado**: `Aceptado`
 - **Contexto / Spec**: `docs/specs/SPEC-027-pdf-only-league-reports-and-statement-redesign/`
 
 ## Contexto

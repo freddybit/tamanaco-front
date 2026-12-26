@@ -64,10 +64,7 @@ export class FinancesAccountsController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
     const statement = await this.financesAccountsService.getMyStatement(user, query);
-    const file = await this.statementExportService.exportStatement(
-      statement,
-      query.format,
-    );
+    const file = await this.statementExportService.exportStatement(statement);
     res.setHeader('Content-Type', file.contentType);
     res.setHeader(
       'Content-Disposition',
@@ -114,10 +111,7 @@ export class FinancesAccountsController {
       accountKey,
       query,
     );
-    const file = await this.statementExportService.exportStatement(
-      statement,
-      query.format,
-    );
+    const file = await this.statementExportService.exportStatement(statement);
     res.setHeader('Content-Type', file.contentType);
     res.setHeader(
       'Content-Disposition',

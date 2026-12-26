@@ -1,7 +1,7 @@
 # [DESIGN-027] Diseño Técnico — Reportes Exclusivamente en PDF y Rediseño Institucional (Liga de Tenis Tamanaco)
 
 - **Spec asociado**: `docs/specs/SPEC-027-pdf-only-league-reports-and-statement-redesign/spec.md`
-- **Estado**: `Pendiente Gate 2`
+- **Estado**: `Aprobado`
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 2 — Diseño y Arquitectura
 - **ADRs relacionados**: `docs/adr/0006-pdf-only-institutional-reporting-architecture.md` (reemplaza el alcance multi-formato de `ADR-0004`)
@@ -195,4 +195,4 @@ export function computePeriodPresetRange(preset: PeriodPreset, now?: Date): { fr
 - [x] Alineado con `docs/PROJECT_CONTEXT.md` y reglas de cada capa (`AGENTS.md`).
 - [x] Contratos API ↔ PDF ↔ Angular consistentes (sin cambios BD).
 - [x] Plan de asset de logo en `nest-cli.json` y presupuesto CSS `< 8 kB` verificados.
-- [ ] **Aprobado por el usuario (Gate 2)**.
+- [x] **Aprobado por el usuario (Gate 2)** (2026-12-26).
