@@ -21,6 +21,23 @@
 
 ---
 
+## 2026-12-26 — [SPEC-029] Análisis de Requisitos y Diseño Técnico (Gate 1 y Gate 2 Aprobados)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `feature/SPEC-029-account-statement-pdf-refinements` (creada desde `dev` `77b6758`)
+- **Spec / Diseño**: `docs/specs/SPEC-029-account-statement-pdf-refinements/{spec,design}.md` (extiende `docs/adr/0006-pdf-only-institutional-reporting-architecture.md`; sin nuevo ADR)
+- **Cambios realizados**:
+  - **Notion**: ficha `SPEC-029` (`https://app.notion.com/p/44239948fd44811d9a18ee0cbc97cf0b?pvs=204`) en *Requisitos y Prototipos por Módulo* (`Módulo: Pagos`, `Prioridad: Alta`, `Estado: En Desarrollo y SQA`).
+  - **Git (`docs/specs/`)**: creados `spec.md` (`RN-1..RN-12`, 7 criterios *Given/When/Then*) y `design.md` (arquitectura Mermaid, geometría exacta `532pt` de tablas, helpers de formato sin `$`, cambios en `AccountRepository`/`mapPlayerBrief`/`pdf-layout.util.ts`/`StatementExportService` y estrategia de pruebas).
+- **Decisiones tomadas** (confirmadas por el Product Owner):
+  - **Encabezado y footer unificados** en los 3 PDFs financieros (sin `"Liga de Tenis Tamanaco"` ni `"Gestión de Torneos de Tenis Amateur"`, título/período/emisión a la izquierda, logo oficial `66×66 pt` arriba a la derecha, footer `"Tamanaco Asociación Deportiva · Gestión de Torneos de Tenis · Página X de Y"`).
+  - **KPIs de Relación de Cuenta** en **`USDT`** sin `$` (Cargos en rojo, Pagos en verde, Saldo Final en azul).
+  - **Tablas de Relación de Cuenta**: orden `Movimientos Cronológicos` → `Asignaciones` → `Pagos aplicados`, sin `$` (incluyendo `Recibido` en `USD` y `Aplicación / Destino` en `USDT`; conserva `Bs.`/`€`), cabeceras con `(USDT)`, sin `#paymentKey` (solo `Método`) y sin columna `Referencia`.
+  - **Tarjeta del jugador**: teléfono y correo en lugar de clubes; sin cambios en BD (39 tablas, 56 FKs, 26 permisos RBAC) ni en Frontend.
+- **Verificación y SQA**: contratos contrastados contra `finance.interfaces.ts`, `account.repository.ts`, `finance-mapper.util.ts`, `pdf-layout.util.ts`, `statement-export.service.ts` y `finances-export.service.ts`.
+- **Pendientes / Bloqueos**: Gate 1 y Gate 2 aprobados (2026-12-26); avanzando a Equipo 3 (Implementación + Verificadores) y Equipo 4 (SQA).
+
+---
+
 ## 2026-12-26 — [SPEC-027] Implementación, Verificación Paralela y SQA en Verde (Reportes Exclusivamente en PDF — Liga de Tenis Tamanaco)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
 - **Rama / PR**: `feature/SPEC-027-pdf-only-league-reports-and-statement-redesign` (creada desde `dev` `41ad31b`; **PR #10**: https://github.com/freddybit/tamanaco-tennis-management/pull/10; commits trazables: `6807e32`, `5827405`, `e31a364`, `df13e37`, `a6d6225`, `5b87950`)
