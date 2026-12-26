@@ -1,7 +1,7 @@
 # [DESIGN-030] Diseño Técnico — Sistema de Diseño UI/UX, Iconografía (`<app-icon>`), Login Institucional y Auditoría de Vistas
 
 - **Spec asociado**: `docs/specs/SPEC-030-ui-ux-design-system-icons-and-login/spec.md`
-- **Estado**: `Aprobado (Gate 2) — En Desarrollo y SQA`
+- **Estado**: `Listo para Despliegue` *(Verificación paralela y SQA en verde el 2026-12-26; pendiente Gate 3)*
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 2 — Diseño y Arquitectura
 - **ADRs relacionados**: `docs/adr/0007-frontend-design-system-and-inline-lucide-icons.md`

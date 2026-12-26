@@ -21,6 +21,40 @@
 
 ---
 
+## 2026-12-26 — [SPEC-030] Implementación, Verificación Paralela y SQA en Verde (Sistema de Diseño UI/UX, `<app-icon>`, Login y Auditoría de Vistas)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-030-ui-ux-design-system-icons-and-login` (creada desde `dev` `8477eb6`; commits: `f7d569b`, `03e9d92`)
+- **Spec / Diseño**: `docs/specs/SPEC-030-ui-ux-design-system-icons-and-login/{spec,design}.md`, `docs/adr/0007-frontend-design-system-and-inline-lucide-icons.md`
+- **Cambios realizados**:
+  - **BD (`sql/`) y Backend (`api-tamanaco/`)**: sin cambios (se mantienen **39 tablas, 56 FKs y 26 permisos RBAC**).
+  - **Frontend (`front-tamanaco/` — `03e9d92`)**:
+    - **Tokens y utilidades globales (`src/styles.css`)**: escala estricta de espaciado (`4px`/`8px`), 3 radios estructurales (`--radius-sm`/`--radius-md`/`--radius-lg` + `--radius-pill`), paleta semántica, foco `:focus-visible`, `:disabled`, y capa utilitaria `.ui-*` (incl. `.ui-table` con `thead sticky`), reduciendo `12` de `14` hojas CSS previamente `> 4 kB` por debajo de `4 kB` (`account-details.css` `7.37 kB` → `< 3 kB`, `player-self-profile.css` `6.50 kB` → `< 3 kB`).
+    - **Primitivas compartidas standalone (`shared/ui/` y `shared/services/`)**: `<app-icon>` (`icon-registry.ts` con **43 iconos Lucide inline**, renderizado declarativo con `@for`/`@switch`, 0 XSS, 0 dependencias npm, SSR-safe), `<app-skeleton>` (`kpi`/`table`/`cards`/`detail`/`form`), `<app-empty-state>` (icono + texto + CTA), `<app-error-state>` (`role="alert"` + *Reintentar*) y `ToastService` + `<app-toast-container>` (montado en `app.html`/`app.ts`, timers protegidos con `isPlatformBrowser`).
+    - **Eliminación de iconos estáticos y SVGs heterogéneos**: eliminados los 5 archivos `public/images/icons/{edit,eye,plus,trash,trophy}-icon.svg` y reemplazados todos los SVGs Material/sueltos (conservando solo los SVG de datos `bracket-tree-svg` y `stage-pipeline-map`).
+    - **Rediseño `/auth/login` y `auth-header`**: ruta corregida a `/images/logos/tamanaco-logo.png` (logo oficial con fuego), split-card institucional SSR-safe en `/auth/login` con `<app-icon>` (eliminando refs rotas `user.png`/`padlock.png`), toggle de contraseña y `<app-error-state [compact]="true">`.
+    - **Marca unificada y PDF-only**: unificación a **`Tamanaco Asociación Deportiva`** en `index.html`, headers, footers, sidebar, login, `accounts`, `players`, `finances`, `player-self-profile` y defaults `receptor` de pagos; verificación de 0 botones Excel/CSV en Finanzas; corrección de los 2 fallbacks residuales `estado-cuenta-*.pdf` → **`relacion-cuenta-*.pdf`** (`account-details.ts`, `player-self-profile.ts`).
+    - **Auditoría integral de vistas**: aplicadas mejoras de jerarquía, 4 estados, toasts y `thead sticky` en `accounts`, `players`, `finances`, `player-self-profile` y `tournaments`.
+  - **Notion**: ficha `SPEC-030` (`44239948-fd44-81c5-b5e2-fd55ec311dac`) actualizada a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Build producción + SSR (`ng build --configuration production`)**: exit 0, **`3` rutas SSR prerenderizadas** (`auth/login/index.html` validado: logo OK, marca OK, SVG OK, 0 marca antigua), bundle inicial **`848.86 kB`** (+5.6 kB vs `843.26 kB` previo). Solo 2 hojas CSS superan `4 kB` (`groups-board.css` `4.74 kB`, `stage-pipeline-map.css` `4.33 kB`), ambas muy por debajo del error `8 kB`.
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`) — Ronda 1**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) — Ronda 1**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0.
+    - Jest Backend: **`30/30` suites, `150/150` tests PASSED**.
+    - Vitest Frontend: **`38/44` suites, `88/94` tests PASSED** (**100%** de suites nuevas y actualizadas de `SPEC-030` en verde, incl. fallbacks `relacion-cuenta-100010.pdf`; 6 fallos preexistentes en scaffolds CLI no tocados).
+    - Seguridad: 0 `.env`, 0 secretos, 0 sinks XSS, 0 refs rotas a SVGs estáticos, 0 CSV/Excel en HTML, `lucide-angular` ausente de `package.json`.
+- **Advertencias no bloqueantes registradas**:
+  - `account-action-modal.html` aún conserva glifo textual `✕` y clases `.btn-*`/`.alert` (solo se unificó la marca).
+  - Signals `successMessage`/`actionMessage` redundantes tras `ToastService` en `manage-accounts`, `account-details`, `manage-payments` y `manage-products`.
+  - `account-details.html` presenta 2 `.ui-btn-primary` en la tarjeta resumen (`Generar cargo` y `Descargar Estado PDF`).
+  - `player-self-profile.html` pestaña `tournaments`: `<table class="ui-table">` sin `.ui-table-scroll`.
+  - `confirm()` sin guarda `typeof window !== 'undefined'` en handlers click de `finances/`.
+  - `logo-tamanaco-sin-fuego.png` conservado en `public/images/logos/` (sin refs en `src/`, usado en backend PDF).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de GATE 3** antes de hacer `git push`, abrir PR hacia `dev` o avanzar a `SPEC-031`.
+
+---
+
 ## 2026-12-26 — [DESIGN-030] Cierre Gate 1 y Diseño Técnico de Sistema de Diseño UI/UX, `<app-icon>` y Login (Pendiente Gate 2)
 - **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
 - **Rama / PR**: `dev` (documentación previa a Gate 2; rama objetivo `feature/SPEC-030-ui-ux-design-system-icons-and-login`)
