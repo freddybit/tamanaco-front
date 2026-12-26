@@ -1,15 +1,11 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
-import type { CreateClubDto } from '../dto/create-club.dto';
+import { CreateClubDto } from '../dto/create-club.dto';
 import { ClubService } from '../services/club.service';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
 
 @Controller('clubs')
 export class ClubController {
-  private readonly clubService: ClubService;
-
-  constructor(clubService: ClubService) {
-    this.clubService = clubService;
-  }
+  constructor(private readonly clubService: ClubService) {}
 
   @RequirePermissions('accounts:manage')
   @Post()

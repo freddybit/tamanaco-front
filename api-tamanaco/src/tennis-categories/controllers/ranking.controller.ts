@@ -1,15 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { RankingService } from '../services/ranking.service';
-import type { CreateRankingDto } from '../dto/create-ranking.dto';
+import { CreateRankingDto } from '../dto/create-ranking.dto';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
 
 @Controller('ranking')
 export class RankingController {
-  private readonly rankingService: RankingService;
-
-  constructor(rankingService: RankingService) {
-    this.rankingService = rankingService;
-  }
+  constructor(private readonly rankingService: RankingService) {}
 
   @RequirePermissions('categories:create')
   @Post()
@@ -25,13 +21,13 @@ export class RankingController {
 
   @RequirePermissions('categories:read')
   @Get(':id')
-  async findOne(@Param('id') id: string) {
-    return this.rankingService.findById(+id);
+  async findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.rankingService.findById(id);
   }
 
   @RequirePermissions('categories:delete')
   @Delete(':id')
-  async remove(@Param('id') id: string) {
-    return this.rankingService.delete(+id);
+  async remove(@Param('id', ParseIntPipe) id: number) {
+    return this.rankingService.delete(id);
   }
 }

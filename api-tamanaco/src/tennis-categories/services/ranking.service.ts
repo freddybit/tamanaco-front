@@ -1,44 +1,52 @@
-import { Injectable } from "@nestjs/common";
-import { CreateRankingDto } from "../dto/create-ranking.dto";
-import { Ranking } from "../entities/ranking.entity";
-import { RankingRepository } from "../repositories/ranking.repository";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { CreateRankingDto } from '../dto/create-ranking.dto';
+import { Ranking } from '../entities/ranking.entity';
+import { RankingRepository } from '../repositories/ranking.repository';
 
 @Injectable()
 export class RankingService {
+  constructor(private readonly rankingRepository: RankingRepository) {}
 
-    private readonly rankingRepository: RankingRepository;
-
-    constructor(rankingRepository: RankingRepository) {
-        this.rankingRepository = rankingRepository;
+  async create(ranking: CreateRankingDto): Promise<Ranking> {
+    if (!ranking) {
+      throw new BadRequestException('El cuerpo de la petición no puede estar vacío.');
     }
 
-    async create(ranking: CreateRankingDto) {
-        const newRanking = new Ranking({
-            name: ranking.name,
-        });
-        return await this.rankingRepository.create(newRanking);
+    const name = ranking.name.trim();
+    const existing = await this.rankingRepository.findByNameInsensitive(name);
+    if (existing) {
+      throw new ConflictException(`Ya existe un ranking con el nombre "${name}".`);
     }
 
-    async findById(rankingKey: number) {
-        if (!rankingKey) {
-            throw new Error('Error: rankingKey is null or undefined');
-        }
-        const ranking = await this.rankingRepository.findById(rankingKey);
-        if (!ranking) {
-            throw new Error(`Error: Ranking with key ${rankingKey} not found`);
-        }
-        return ranking;
-    }
+    const newRanking = new Ranking({ name });
+    return await this.rankingRepository.create(newRanking);
+  }
 
-    async findAll() {
-        return await this.rankingRepository.findAll();
+  async findById(rankingKey: number): Promise<Ranking> {
+    if (!rankingKey) {
+      throw new BadRequestException('El identificador del ranking es obligatorio.');
     }
-
-    async delete(rankingKey: number) {
-        if (!rankingKey) {
-            throw new Error('Error: rankingKey is null or undefined');
-        }
-        return await this.rankingRepository.remove(rankingKey);
+    const ranking = await this.rankingRepository.findById(rankingKey);
+    if (!ranking) {
+      throw new NotFoundException(`No se encontró un ranking con el ID ${rankingKey}.`);
     }
+    return ranking;
+  }
 
+  async findAll(): Promise<Ranking[]> {
+    return await this.rankingRepository.findAll();
+  }
+
+  async delete(rankingKey: number): Promise<boolean> {
+    const removed = await this.rankingRepository.remove(rankingKey);
+    if (!removed) {
+      throw new NotFoundException(`No se encontró un ranking con el ID ${rankingKey}.`);
+    }
+    return removed;
+  }
 }
