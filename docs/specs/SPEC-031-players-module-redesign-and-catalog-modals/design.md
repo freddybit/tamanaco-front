@@ -11,7 +11,7 @@
 
 ## 1. Arquitectura General y Flujo
 
-El rediseño del módulo de Jugadores combina mejoras UX/UI en `front-tamanaco/` con el endurecimiento de DTOs, repositorios y errores HTTP de `clubs`, `ranking` y `tennis-categories` en `api-tamanaco/`, **sin cambios DDL en `sql/`**.
+El rediseño del módulo de Jugadores combina mejoras UX/UI en `front-tamanaco/` con el endurecimiento de DTOs, repositorios y errores HTTP de `clubs`, `ranking` y `tennis-categories` en `api-tamanaco/`, y el cambio aditivo no destructivo `Player.Place_placeKey` nullable en `sql/create.sql` (`sql/apply-player-optional-place-update.sql`).
 
 ```mermaid
 sequenceDiagram
@@ -162,7 +162,7 @@ Quitar `import type` en los 3 controladores para que NestJS conserve los metadat
 - **3 modos**:
   - `'club'`: campos `clubName` (obligatorio) y ubicación `Place_placeKey` (cascada País → Estado → Ciudad o preselección de la ubicación actual del formulario de jugador). Llama `ClubService.create(...)`.
   - `'ranking'`: campo `name` (obligatorio). Llama `TennisCategoriesService.createRanking(...)`.
-  - `'category'`: campos `ranking_rankingKey` (obligatorio, **preseleccionado** desde la fila activa), `categoryName` (obligatorio), `type` (`(opcional)`), `description` (`(opcional)`). Llama `TennisCategoriesService.createCategory(...)`.
+  - `'category'`: campos `ranking_rankingKey` (obligatorio, **preseleccionado** desde la fila activa), `categoryName` (obligatorio), `type` (opcional, sin `*`), `description` (opcional, sin `*`). Llama `TennisCategoriesService.createCategory(...)`.
 - **Visibilidad RBAC en `player-create-form`**:
   - `+ Nuevo club`: `@if (authService.hasPermission('accounts:manage'))`
   - `+ Nuevo ranking`: `@if (authService.hasPermission('categories:create'))`
@@ -175,7 +175,7 @@ Quitar `import type` en los 3 controladores para que NestJS conserve los metadat
   - Al recibir `created(entity)` del modal: recarga la lista del catálogo (o `categoriesByRanking` del ranking afectado), asigna el nuevo ID al `FormControl` exacto (`clubs.at(targetIndex)` o `categories.at(targetIndex)`), muestra `ToastService.success(...)` y **no** resetea ningún otro campo del formulario.
 
 ## 5. Estrategia de Pruebas (Insumo para Equipo 4 — SQA)
-- **Estáticas**: `verify-schema-sync.js`, `nest build`, `tsc -p tsconfig.app.json --noEmit`, `ng build --configuration production` (`anyComponentStyle < 4 kB` / `< 8 kB`), grep confirmando `0` `*` rojos en `form-field`/`select-field` y `0` `"Club Tamanaco"` en `details-player`.
+- **Estáticas**: `verify-schema-sync.js`, `nest build`, `tsc -p tsconfig.app.json --noEmit`, `ng build --configuration production` (`anyComponentStyle < 4 kB` / `< 8 kB`), grep confirmando `*` rojo en obligatorios de `form-field`/`select-field`, ausencia de `(opcional)` y `0` `"Club Tamanaco"` en `details-player`.
 - **Unitarias Backend (Jest)**:
   - Nuevas suites: `club.controller.spec.ts` / `club.service.spec.ts`, `ranking.controller.spec.ts` / `ranking.service.spec.ts`, `tennis-categories.controller.spec.ts` / `tennis-categories.service.spec.ts` (probando `ValidationPipe` `400`, `forbidNonWhitelisted`, `ParseIntPipe`, `404` FK inexistente, `409` duplicado, `403` para `STAFF`/`PLAYER`, `201` para `ADMIN`, y filtro `?rankingKey=`).
   - Ampliar `players.service.spec.ts` (crear y editar jugador con múltiples `tennisCategoriesKeys` deduplicados).
@@ -186,6 +186,6 @@ Quitar `import type` en los 3 controladores para que NestJS conserve los metadat
 
 ## 6. Checklist de Aprobación (Gate 2)
 - [x] Alineado con `docs/PROJECT_CONTEXT.md`, `api-tamanaco/AGENTS.md` y `front-tamanaco/AGENTS.md`.
-- [x] Sin cambios en `sql/` (39 tablas, 56 FKs y 26 permisos RBAC intactos).
+- [x] Cambio aditivo mínimo y no destructivo en `sql/create.sql` (`Player.Place_placeKey` nullable + `sql/apply-player-optional-place-update.sql`; 39 tablas, 56 FKs y 26 permisos RBAC intactos).
 - [x] Contratos Backend (`class-validator`, `ParseIntPipe`, `?rankingKey=`, bugfixes de retorno `catKey` y `update()`) ↔ Frontend (`FormArray`, `CatalogCreateModal`, `ClubService`/`TennisCategoriesService`) consistentes.
 - [x] **Aprobado por el usuario (Gate 2)** (2026-12-26).

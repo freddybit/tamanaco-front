@@ -21,6 +21,25 @@
 
 ---
 
+## 2026-12-26 — [SPEC-031 Fix Gate 3] Asteriscos `*` Restaurados y Ubicación Geográfica Opcional
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos Ronda 3) y Equipo 4 (SQA Ronda 2) — Pendiente Gate 3
+- **Rama / PR**: `feature/SPEC-031-players-module-redesign-and-catalog-modals` (commit `30cbbbc`)
+- **Spec / Diseño**: `docs/specs/SPEC-031-players-module-redesign-and-catalog-modals/{spec,design}.md`
+- **Cambios realizados**:
+  - **BD (`sql/` + Neon dev)**: `Player.Place_placeKey` cambiado de `INT NOT NULL` a **`INT` (nullable)** en `sql/create.sql` (manteniendo `Player_Place_FK` en `sql/alter.sql`, **39 tablas, 56 FKs y 26 permisos RBAC**). Agregados `sql/apply-player-optional-place-update.sql` y `.agents/scripts/apply-player-optional-place-db.js` (idempotente, no destructivo) y **aplicado en Neon dev** (`player.place_placekey` → `is_nullable: 'YES'`).
+  - **Backend (`api-tamanaco/`)**: `Player.place_placeKey` y relación `@ManyToOne` `place` actualizados a `nullable: true`; `CreatePlayerDto.place_placeKey` opcional (`@IsOptional`, `@Transform` `""` → `null`, `@IsInt`, `@Min(1)`); `PlayersService.create/update` permiten `null` en `place_placeKey`; +3 pruebas unitarias/DTO en `players.service.spec.ts`.
+  - **Frontend (`front-tamanaco/`)**: restaurado `*` rojo (`required-mark`) y retirada la etiqueta `(opcional)` en `form-field`, `select-field`, `image-upload-field`, `catalog-create-modal` y `player-create-form`; `<option value="" [disabled]="required()">` en `select-field` para permitir limpiar selectores opcionales; `CreatePlayerPayload.place_placeKey?: number | null`; `countryKey`/`place_placeKey` opcionales en formulario y precarga en edición (`null` limpio).
+- **Verificación y SQA**:
+  - `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (39/39 tablas, 56/56 FKs, 0 errores).
+  - **Verificadores paralelos (`verify_implementation.py`) — Ronda 3**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) — Ronda 2**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**):
+    - Backend Jest: **`32/32` suites, `164/164` tests PASSED** | `nest build` exit `0`.
+    - Frontend `tsc` + `ng build --configuration production`: exit `0`, 3 rutas SSR prerenderizadas, 0 nuevas advertencias CSS.
+    - Frontend Vitest: **`43/45` suites, `101/103` tests PASSED** (`player-create-form.spec.ts` **6/6**; solo 2 scaffolds CLI preexistentes: `app.spec.ts`, `players-table.spec.ts`).
+- **Pendientes / Bloqueos**: **Esperando aprobación de Gate 3 (`SPEC-031`)** para push y apertura de PR. (Nota menor no bloqueante: considerar `[ngValue]="null"` en `select-field.html` si un `FormControl` inicia en `null` para mostrar placeholder explícito en lugar de vacío.)
+
+---
+
 ## 2026-12-26 — [SPEC-031] Implementación, Verificación Paralela y SQA en Verde (Módulo de Jugadores, Multi-Categoría y Modales de Catálogos Inline)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico) — Pendiente Gate 3
 - **Rama / PR**: `feature/SPEC-031-players-module-redesign-and-catalog-modals` (apilada sobre `feature/SPEC-030-ui-ux-design-system-icons-and-login` **PR #14**: https://github.com/freddybit/tamanaco-tennis-management/pull/14)
