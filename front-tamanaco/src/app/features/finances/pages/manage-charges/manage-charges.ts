@@ -138,21 +138,21 @@ export class ManageCharges implements OnInit {
     this.applyFilters();
   }
 
-  exportFile(format: 'csv' | 'xlsx'): void {
+  exportPdf(): void {
     if (this.isExporting()) return;
     this.isExporting.set(true);
     this.exportError.set(null);
 
     this.financesService
-      .exportCharges(format, this.appliedFilters())
+      .exportCharges(this.appliedFilters())
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: (response) => {
-          triggerBlobDownload(response, `cargos-tamanaco.${format}`);
+          triggerBlobDownload(response, 'cargos-tamanaco.pdf');
         },
         error: async (err) => {
           this.exportError.set(
-            await extractBlobErrorMessage(err, 'No se pudo exportar el listado de cargos.'),
+            await extractBlobErrorMessage(err, 'No se pudo exportar el reporte PDF de cargos.'),
           );
         },
       });

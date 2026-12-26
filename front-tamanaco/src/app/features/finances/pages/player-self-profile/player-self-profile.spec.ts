@@ -206,10 +206,23 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
     expect(el.textContent).toContain('$30.00');
   });
 
-  it('applies date filter and downloads own statement without playerKey/accountKey', () => {
+  it('SPEC-027: displays Liga de Tenis Tamanaco, applies preset, and downloads PDF-only without CSV button', () => {
     const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
     const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Liga de Tenis Tamanaco');
+    expect(text).not.toContain('Club Tamanaco');
+    expect(text).not.toContain('Descargar CSV');
+    expect(text).toContain('Descargar PDF');
+
+    component.applyPeriodPreset('this_month');
+    const range = component.dateFilterForm.getRawValue();
+    expect(mockFinancesService.getMyStatement).toHaveBeenLastCalledWith({
+      fromDate: range.fromDate,
+      toDate: range.toDate,
+    });
 
     component.dateFilterForm.patchValue({ fromDate: '2026-12-01', toDate: '2026-12-31' });
     component.applyDateFilters();
@@ -221,8 +234,8 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
     });
     expect(fixture.nativeElement.textContent).toContain('Saldo inicial');
 
-    component.downloadStatement('pdf');
-    expect(mockFinancesService.exportMyStatement).toHaveBeenCalledWith('pdf', {
+    component.downloadStatement();
+    expect(mockFinancesService.exportMyStatement).toHaveBeenCalledWith({
       fromDate: '2026-12-01',
       toDate: '2026-12-31',
     });

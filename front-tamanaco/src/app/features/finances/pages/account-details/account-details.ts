@@ -24,6 +24,11 @@ import {
   extractBlobErrorMessage,
   triggerBlobDownload,
 } from '../../utils/download-blob.util';
+import {
+  computePeriodPresetRange,
+  PERIOD_PRESET_OPTIONS,
+  type PeriodPreset,
+} from '../../utils/period-presets.util';
 import type {
   AccountStatus,
   AvailableParticipation,
@@ -74,6 +79,13 @@ export class AccountDetails implements OnInit {
   readonly formatExchangeRate = formatExchangeRate;
   readonly originalAmountLabel = originalAmountLabel;
   readonly exchangeRateLabel = exchangeRateLabel;
+  readonly periodPresets = PERIOD_PRESET_OPTIONS;
+  readonly activePeriodPreset = signal<PeriodPreset | 'custom'>('all');
+
+  readonly statementPeriodForm = new FormGroup({
+    fromDate: new FormControl('', { nonNullable: true }),
+    toDate: new FormControl('', { nonNullable: true }),
+  });
 
   readonly openCharges = computed(() =>
     (this.account()?.charges ?? []).filter(
@@ -131,7 +143,7 @@ export class AccountDetails implements OnInit {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
-    receptor: new FormControl('Club Tamanaco', {
+    receptor: new FormControl('Liga de Tenis Tamanaco', {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
@@ -262,7 +274,7 @@ export class AccountDetails implements OnInit {
         originalAmount: 0,
         bolivarExchange: 1,
         transmitter: this.account()?.player.fullName ?? '',
-        receptor: 'Club Tamanaco',
+        receptor: 'Liga de Tenis Tamanaco',
         paymentDate: new Date().toISOString().slice(0, 10),
       });
       this.syncRateControlState('USD', 1);
@@ -564,64 +576,38 @@ export class AccountDetails implements OnInit {
     });
   }
 
-  exportStatement(format: 'pdf' | 'csv'): void {
+  applyPeriodPreset(preset: PeriodPreset): void {
+    const range = computePeriodPresetRange(preset);
+    this.statementPeriodForm.reset(range);
+    this.activePeriodPreset.set(preset);
+  }
+
+  onStatementDateChange(): void {
+    this.activePeriodPreset.set('custom');
+  }
+
+  exportStatement(): void {
     const acc = this.account();
     if (!acc || this.isExporting()) return;
     this.isExporting.set(true);
     this.errorMessage.set(null);
 
+    const raw = this.statementPeriodForm.getRawValue();
+    const filters = {
+      fromDate: raw.fromDate || undefined,
+      toDate: raw.toDate || undefined,
+    };
+
     this.financesService
-      .exportAccountStatement(acc.accountKey, format)
+      .exportAccountStatement(acc.accountKey, filters)
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: (res) => {
-          triggerBlobDownload(res, `estado-cuenta-${acc.accountNumber}.${format}`);
+          triggerBlobDownload(res, `estado-cuenta-${acc.accountNumber}.pdf`);
         },
         error: async (err) => {
           this.errorMessage.set(
             await extractBlobErrorMessage(err, 'No se pudo descargar el estado de cuenta.'),
-          );
-        },
-      });
-  }
-
-  exportAccountCharges(format: 'csv' | 'xlsx'): void {
-    const acc = this.account();
-    if (!acc || this.isExporting()) return;
-    this.isExporting.set(true);
-    this.errorMessage.set(null);
-
-    this.financesService
-      .exportCharges(format, { accountKey: acc.accountKey })
-      .pipe(finalize(() => this.isExporting.set(false)))
-      .subscribe({
-        next: (res) => {
-          triggerBlobDownload(res, `cargos-cuenta-${acc.accountNumber}.${format}`);
-        },
-        error: async (err) => {
-          this.errorMessage.set(
-            await extractBlobErrorMessage(err, 'No se pudieron exportar los cargos de la cuenta.'),
-          );
-        },
-      });
-  }
-
-  exportAccountPayments(format: 'csv' | 'xlsx'): void {
-    const acc = this.account();
-    if (!acc || this.isExporting()) return;
-    this.isExporting.set(true);
-    this.errorMessage.set(null);
-
-    this.financesService
-      .exportPayments(format, { accountKey: acc.accountKey })
-      .pipe(finalize(() => this.isExporting.set(false)))
-      .subscribe({
-        next: (res) => {
-          triggerBlobDownload(res, `pagos-cuenta-${acc.accountNumber}.${format}`);
-        },
-        error: async (err) => {
-          this.errorMessage.set(
-            await extractBlobErrorMessage(err, 'No se pudieron exportar los pagos de la cuenta.'),
           );
         },
       });

@@ -3,7 +3,7 @@
     <div class="hero-identity">
       <div class="avatar">{{ getInitials(statement()?.player?.fullName || authService.displayName()) }}</div>
       <div>
-        <p class="eyebrow">Club Tamanaco · Mi Perfil de Jugador</p>
+        <p class="eyebrow">Liga de Tenis Tamanaco · Mi Perfil de Jugador</p>
         <h1>{{ statement()?.player?.fullName || authService.displayName() }}</h1>
         @if (statement()?.player?.docNumber) {
           <p class="doc">{{ statement()?.player?.docType }}-{{ statement()?.player?.docNumber }}</p>
@@ -45,7 +45,7 @@
         <span>No presentas deuda vencida por encima de tu límite de crédito.</span>
       } @else {
         <strong>Tienes {{ data.totalPending | currency: 'USD' : 'symbol' : '1.2-2' }} en cargos pendientes.</strong>
-        <span>Revisa el detalle abajo y coordina tu pago con la administración del club.</span>
+        <span>Revisa el detalle abajo y coordina tu pago con la administración de la liga.</span>
       }
     </section>
 
@@ -74,19 +74,29 @@
       </div>
     </section>
 
-    <section class="toolbar-card" aria-label="Filtros y descargas">
+    <section class="toolbar-card" aria-label="Filtros y descargas" style="flex-wrap: wrap;">
+      <div style="display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;">
+        @for (preset of periodPresets; track preset.id) {
+          <button
+            type="button"
+            class="btn-outline"
+            [style.background]="activePeriodPreset() === preset.id ? '#041162' : ''"
+            [style.color]="activePeriodPreset() === preset.id ? '#ffffff' : ''"
+            (click)="applyPeriodPreset(preset.id)"
+          >
+            {{ preset.label }}
+          </button>
+        }
+      </div>
       <form [formGroup]="dateFilterForm" (ngSubmit)="applyDateFilters()" class="date-filter-form">
-        <input type="date" formControlName="fromDate" aria-label="Desde fecha" />
-        <input type="date" formControlName="toDate" aria-label="Hasta fecha" />
+        <input type="date" formControlName="fromDate" aria-label="Desde fecha" (change)="onDateInputChange()" />
+        <input type="date" formControlName="toDate" aria-label="Hasta fecha" (change)="onDateInputChange()" />
         <button type="submit" class="btn-outline">Aplicar</button>
         <button type="button" class="btn-outline" (click)="clearDateFilters()">Limpiar</button>
       </form>
       <div class="export-actions">
-        <button type="button" class="btn-download-primary" [disabled]="isExporting()" (click)="downloadStatement('pdf')">
-          {{ isExporting() ? 'Generando...' : 'Descargar PDF' }}
-        </button>
-        <button type="button" class="btn-outline" [disabled]="isExporting()" (click)="downloadStatement('csv')">
-          Descargar CSV
+        <button type="button" class="btn-download-primary" [disabled]="isExporting()" (click)="downloadStatement()">
+          {{ isExporting() ? 'Generando PDF...' : 'Descargar PDF' }}
         </button>
       </div>
     </section>

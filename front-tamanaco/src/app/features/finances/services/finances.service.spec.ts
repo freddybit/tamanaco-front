@@ -60,7 +60,7 @@ describe('FinancesService (SPEC-018)', () => {
     pReq.flush({});
   });
 
-  it('SPEC-025: requests charges, exports, and self statements with proper params and blob responseType', () => {
+  it('SPEC-027: requests charges, PDF-only exports, and self statements with proper params and blob responseType', () => {
     service.getCharges({ origin: 'doubles', chargeStatus: 'PENDING' }).subscribe();
     const chReq = httpMock.expectOne(
       `${environment.apiUrl}/charges?chargeStatus=PENDING&origin=doubles`,
@@ -68,16 +68,16 @@ describe('FinancesService (SPEC-018)', () => {
     expect(chReq.request.method).toBe('GET');
     chReq.flush([]);
 
-    service.exportCharges('xlsx', { origin: 'doubles', fromDate: '2026-12-01' }).subscribe();
+    service.exportCharges({ origin: 'doubles', fromDate: '2026-12-01' }).subscribe();
     const exChReq = httpMock.expectOne(
-      `${environment.apiUrl}/charges/export?origin=doubles&fromDate=2026-12-01&format=xlsx`,
+      `${environment.apiUrl}/charges/export?origin=doubles&fromDate=2026-12-01&format=pdf`,
     );
     expect(exChReq.request.responseType).toBe('blob');
     exChReq.flush(new Blob());
 
-    service.exportPayments('csv', { accountKey: 5, badge: 'VES' }).subscribe();
+    service.exportPayments({ accountKey: 5, badge: 'VES' }).subscribe();
     const exPayReq = httpMock.expectOne(
-      `${environment.apiUrl}/payments/export?accountKey=5&badge=VES&format=csv`,
+      `${environment.apiUrl}/payments/export?accountKey=5&badge=VES&format=pdf`,
     );
     expect(exPayReq.request.responseType).toBe('blob');
     exPayReq.flush(new Blob());
@@ -90,7 +90,7 @@ describe('FinancesService (SPEC-018)', () => {
     expect(stmtReq.request.params.has('accountKey')).toBe(false);
     stmtReq.flush({});
 
-    service.exportMyStatement('pdf', { fromDate: '2026-12-01' }).subscribe();
+    service.exportMyStatement({ fromDate: '2026-12-01' }).subscribe();
     const exSelfReq = httpMock.expectOne(
       `${environment.apiUrl}/finances/my-account/statement/export?fromDate=2026-12-01&format=pdf`,
     );
@@ -99,9 +99,9 @@ describe('FinancesService (SPEC-018)', () => {
     expect(exSelfReq.request.params.has('accountKey')).toBe(false);
     exSelfReq.flush(new Blob());
 
-    service.exportAccountStatement(5, 'pdf').subscribe();
+    service.exportAccountStatement(5, { fromDate: '2026-12-01', toDate: '2026-12-31' }).subscribe();
     const exAccReq = httpMock.expectOne(
-      `${environment.apiUrl}/finances/accounts/5/statement/export?format=pdf`,
+      `${environment.apiUrl}/finances/accounts/5/statement/export?fromDate=2026-12-01&toDate=2026-12-31&format=pdf`,
     );
     expect(exAccReq.request.responseType).toBe('blob');
     exAccReq.flush(new Blob());
