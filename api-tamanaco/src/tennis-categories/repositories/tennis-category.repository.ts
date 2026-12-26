@@ -46,7 +46,7 @@ export class TennisCategoryRepository {
 
   async findAll(rankingKey?: number): Promise<TennisCategory[]> {
     return await this.typeOrmRepository.find({
-      where: rankingKey ? { ranking_rankingKey: rankingKey } : {},
+      where: rankingKey !== undefined ? { ranking_rankingKey: rankingKey } : {},
       relations: { ranking: true },
       order: { categoryName: 'ASC' },
     });

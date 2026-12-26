@@ -14,9 +14,7 @@
 
   @if (errorMessage(); as errMsg) {
     <app-error-state [message]="errMsg" (retry)="fetchPlayers()" />
-  }
-
-  @if (isLoading()) {
+  } @else if (isLoading()) {
     <app-skeleton variant="kpi" [count]="3" />
     <app-skeleton variant="table" [rows]="6" [columns]="5" />
   } @else {

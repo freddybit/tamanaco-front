@@ -53,6 +53,9 @@ export class TennisCategoriesService {
   }
 
   async findAll(rankingKey?: number): Promise<TennisCategory[]> {
+    if (rankingKey !== undefined && (!Number.isInteger(rankingKey) || rankingKey < 1)) {
+      throw new BadRequestException('El parámetro rankingKey debe ser un entero positivo.');
+    }
     return await this.tennisCategoriesRepository.findAll(rankingKey);
   }
 
@@ -73,6 +76,13 @@ export class TennisCategoriesService {
       throw new NotFoundException(`No se encontró una categoría con el ID ${catKey}.`);
     }
 
+    if (updateTennisCategoryDto.categoryName === null) {
+      throw new BadRequestException('El nombre de la categoría no puede ser nulo.');
+    }
+    if (updateTennisCategoryDto.ranking_rankingKey === null) {
+      throw new BadRequestException('El ranking de la categoría no puede ser nulo.');
+    }
+
     const targetRankingKey =
       updateTennisCategoryDto.ranking_rankingKey ?? tennisCategory.ranking_rankingKey;
     if (updateTennisCategoryDto.ranking_rankingKey !== undefined) {
@@ -80,6 +90,7 @@ export class TennisCategoriesService {
       if (!ranking) {
         throw new NotFoundException(`No se encontró el ranking con ID ${targetRankingKey}.`);
       }
+      tennisCategory.ranking = ranking;
     }
 
     const targetName =

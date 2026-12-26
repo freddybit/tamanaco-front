@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
@@ -95,27 +96,33 @@ export class CatalogCreateModal {
   });
 
   constructor() {
-    this.clubForm.controls.countryKey.valueChanges.subscribe((countryId) => {
-      this.clubForm.controls.stateKey.reset(null, { emitEvent: false });
-      this.clubForm.controls.Place_placeKey.reset(null, { emitEvent: false });
-      this.stateOptions.set([]);
-      this.cityOptions.set([]);
-      if (countryId) {
-        this.placesService.getOptionsByParent(Number(countryId)).subscribe({
-          next: (states) => this.stateOptions.set(states),
-        });
-      }
-    });
+    this.clubForm.controls.countryKey.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((countryId) => {
+        this.clubForm.controls.stateKey.reset(null, { emitEvent: false });
+        this.clubForm.controls.Place_placeKey.reset(null, { emitEvent: false });
+        this.stateOptions.set([]);
+        this.cityOptions.set([]);
+        if (countryId) {
+          this.placesService.getOptionsByParent(Number(countryId)).subscribe({
+            next: (states) => this.stateOptions.set(states),
+            error: () => this.errorMessage.set('No se pudieron cargar los estados.'),
+          });
+        }
+      });
 
-    this.clubForm.controls.stateKey.valueChanges.subscribe((stateId) => {
-      this.clubForm.controls.Place_placeKey.reset(null, { emitEvent: false });
-      this.cityOptions.set([]);
-      if (stateId) {
-        this.placesService.getOptionsByParent(Number(stateId)).subscribe({
-          next: (cities) => this.cityOptions.set(cities),
-        });
-      }
-    });
+    this.clubForm.controls.stateKey.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((stateId) => {
+        this.clubForm.controls.Place_placeKey.reset(null, { emitEvent: false });
+        this.cityOptions.set([]);
+        if (stateId) {
+          this.placesService.getOptionsByParent(Number(stateId)).subscribe({
+            next: (cities) => this.cityOptions.set(cities),
+            error: () => this.errorMessage.set('No se pudieron cargar las ciudades.'),
+          });
+        }
+      });
 
     effect(() => {
       const ctx = this.context();
@@ -133,12 +140,18 @@ export class CatalogCreateModal {
         if (countryKey) {
           this.placesService.getOptionsByParent(Number(countryKey)).subscribe({
             next: (states) => this.stateOptions.set(states),
+            error: () => this.errorMessage.set('No se pudieron cargar los estados.'),
           });
+        } else {
+          this.stateOptions.set([]);
         }
         if (stateKey) {
           this.placesService.getOptionsByParent(Number(stateKey)).subscribe({
             next: (cities) => this.cityOptions.set(cities),
+            error: () => this.errorMessage.set('No se pudieron cargar las ciudades.'),
           });
+        } else {
+          this.cityOptions.set([]);
         }
       } else if (ctx.mode === 'ranking') {
         this.rankingForm.reset({ name: '' });

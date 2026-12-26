@@ -13,11 +13,11 @@ import { TennisCategoriesController } from '../controllers/tennis-categories.con
 import { TennisCategoriesService } from '../services/tennis-categories.service';
 import { TennisCategoryRepository } from '../repositories/tennis-category.repository';
 import { PermissionsGuard } from '../../auth/guards/permissions.guard';
-import type { AuthenticatedUser } from '../../auth/interfaces/auth.interfaces';
+import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 
 describe('Catalogs Validation & RBAC HTTP Integration (SPEC-031)', () => {
   let app: INestApplication;
-  let currentUser: AuthenticatedUser;
+  let currentUser: AuthUserDto;
 
   const placeRepoMock = { findById: jest.fn() };
   const clubRepoMock = {
@@ -210,5 +210,45 @@ describe('Catalogs Validation & RBAC HTTP Integration (SPEC-031)', () => {
       });
 
     expect(catRepoMock.findAll).toHaveBeenCalledWith(3);
+  });
+
+  it('rejects null categoryName/ranking_rankingKey on PATCH and invalid rankingKey=0 on GET', async () => {
+    await request(app.getHttpServer())
+      .patch('/tennis-categories/10')
+      .send({ categoryName: null })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .patch('/tennis-categories/10')
+      .send({ ranking_rankingKey: null })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .get('/tennis-categories?rankingKey=0')
+      .expect(400);
+  });
+
+  it('updates tennisCategory.ranking relation when PATCH changes ranking_rankingKey', async () => {
+    const existing = {
+      catKey: 10,
+      categoryName: '2da',
+      ranking_rankingKey: 1,
+      ranking: { rankingKey: 1, name: 'FVT' },
+    };
+    const newRanking = { rankingKey: 2, name: 'Club' };
+
+    catRepoMock.findById.mockResolvedValueOnce({ ...existing });
+    rankingRepoMock.findById.mockResolvedValueOnce(newRanking);
+    catRepoMock.findByNameAndRankingInsensitive.mockResolvedValueOnce(null);
+    catRepoMock.update.mockImplementationOnce(async (entity) => entity);
+
+    await request(app.getHttpServer())
+      .patch('/tennis-categories/10')
+      .send({ ranking_rankingKey: 2 })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.ranking_rankingKey).toBe(2);
+        expect(body.ranking).toEqual(newRanking);
+      });
   });
 });

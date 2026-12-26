@@ -70,7 +70,10 @@ describe('PlayerCreateForm (SPEC-031)', () => {
 
   it('renders no red asterisks and shows (opcional) only on optional fields', () => {
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelectorAll('.required-star').length).toBe(0);
+    expect(el.querySelectorAll('.required-mark').length).toBe(0);
+    const labels = Array.from(el.querySelectorAll('label'));
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.some((lbl) => (lbl.textContent ?? '').includes('*'))).toBe(false);
 
     const optionalTags = Array.from(el.querySelectorAll('.optional-tag')).map((node) =>
       node.textContent?.trim(),
