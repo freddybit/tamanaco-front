@@ -21,6 +21,22 @@
 
 ---
 
+## 2026-12-26 — [SPEC-030 Fix] Nuevo Logo Oficial Recortado, Favicon Multi-Resolución y Escala de `auth-header`/`login`
+- **Equipo / Fase**: Equipo 3 (Fix solicitado en Gate 3) — Pendiente re-aprobación de Gate 3
+- **Rama / PR**: `feature/SPEC-030-ui-ux-design-system-icons-and-login`
+- **Cambios realizados**:
+  - **Assets (`front-tamanaco/public/`)**: generado desde la imagen oficial adjuntada (`2000×1323` RGBA con márgenes vacíos, recortado al bounding box exacto `1279×1051` + `12px` de margen):
+    - `public/images/logos/tamanaco-logo.png`: **`960×789` RGBA** (`814 KB`, alta nitidez sin recortar la llama ni el aro).
+    - `public/images/logos/tamanaco-favicon.png`: **`192×192` RGBA** (`39 KB`, cobertura ~`92%`).
+    - `public/favicon.ico`: icono multi-resolución (**`16×16`**, **`32×32`**, **`48×48`** con PNG RGBA embebidos, `6.2 KB`).
+  - **`src/index.html`**: añadidos `<link rel="icon" type="image/png" sizes="192x192" href="/images/logos/tamanaco-favicon.png">` y `<link rel="apple-touch-icon" href="/images/logos/tamanaco-favicon.png">`.
+  - **`auth-header.css`**: altura de encabezado `84px` y logo ampliado a **`height: 64px; width: auto;`** (`50px` en móvil) con `drop-shadow` sutil y título `1.15rem`.
+  - **`login.css`**: contenedor `.brand-crest` ampliado de `104×104px` a **`width: min(260px, 82%)`** (`180px` en móvil) centrado en panel izquierdo (`max-width: 960px`) con `.brand-logo` al `100%` y CSS compacto (`< 4 kB`).
+- **Verificación y SQA**: verificación visual de los PNGs generados (sin cortes), `tsc --noEmit`, `ng build --configuration production`, tests de `auth-header`/`login` y re-ejecución de `verify_implementation.py`.
+- **Pendientes / Bloqueos**: **Esperando aprobación del login actualizado y Gate 3** para push/PR hacia `dev`.
+
+---
+
 ## 2026-12-26 — [SPEC-030] Implementación, Verificación Paralela y SQA en Verde (Sistema de Diseño UI/UX, `<app-icon>`, Login y Auditoría de Vistas)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
 - **Rama / PR**: `feature/SPEC-030-ui-ux-design-system-icons-and-login` (creada desde `dev` `8477eb6`; commits: `f7d569b`, `03e9d92`)
