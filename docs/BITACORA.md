@@ -21,6 +21,41 @@
 
 ---
 
+## 2026-12-26 — [SPEC-028] Implementación, Verificación Paralela y SQA en Verde (Gestor de Cuentas de Administradores, Staff y Activación de Jugadores)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura) y Equipo 4 (SQA Estático y Dinámico)
+- **Rama / PR**: `feature/SPEC-028-accounts-and-staff-manager` (creada desde `dev` `77b6758`; commits trazables: `0b3f65f`, `12a7923`, `874ff86`; pendiente Gate 3 antes de push/PR)
+- **Spec / Diseño**: `docs/specs/SPEC-028-accounts-and-staff-manager/{spec,design}.md` (extiende `docs/adr/0001-rbac-jwt-architecture.md`)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: sin cambios DDL ni semillas (se mantienen **39 tablas, 56 FKs y 26 permisos RBAC** en `sql/insert-rbac.sql`).
+  - **Backend (`api-tamanaco/` — `12a7923`)**:
+    - Nuevas interfaces en `auth.interfaces.ts` (`UnlinkedPlayerDto`, `ResetPasswordResponseDto`, `DeleteAccountResponseDto`).
+    - Nuevos DTOs `class-validator`: `UpdateProfileEmailDto` (`@IsEmail()`, `@MaxLength(255)`) y `ResetProfilePasswordDto` (`@IsString()`, `@MinLength(8)`, `@MaxLength(72)`).
+    - `AuthRepository`: inyectado `@InjectRepository(Player)` y añadido `findUnlinkedPlayers()`.
+    - `AccountsService`: endurecido `createProfile`/`updateProfileRoles` (rechaza `400 Bad Request` rol `PLAYER` en cuenta sin `playerKey`); añadidos `listUnlinkedPlayers()`, `updateProfileEmail()` (normalización, no-op, re-apunte seguro de correo propio del jugador, `409 Conflict`), `resetProfilePassword()` (hash `bcryptjs`, nunca expone hash) y `deleteProfile()` (anti-lockout último `ADMIN`, preserva al `Player` y sus datos si está vinculado, elimina `Email` huérfano si `Player_profileKey IS NULL`).
+    - `AccountsController`: 8 endpoints bajo `@Controller('accounts')` protegidos con `accounts:read` / `accounts:manage` + `ParseIntPipe`.
+    - Pruebas: ampliados `accounts.service.spec.ts` y `test/auth-rbac.e2e-spec.ts`; creada suite de integración HTTP `accounts-rbac.integration.spec.ts` validando `401` sin token, `403` para `STAFF` y `PLAYER`, `200`/`201` para `ADMIN` y `400` DTOs/`forbidNonWhitelisted` en los **8 endpoints**.
+  - **Frontend (`front-tamanaco/` — `874ff86`)**:
+    - Nuevo modelo `src/app/shared/models/account.model.ts` y método `AuthService.refreshSession()`.
+    - Feature modular `src/app/features/accounts/`: `AccountsService` (8 métodos HTTP), `AccountActionModal` (6 modos in-place con `ReactiveFormsModule`, Signals, protección visual último `ADMIN`, confirmación reforzada en auto-modificación/auto-eliminación, CSS `3.71 kB` crudo) y `ManageAccounts` (5 KPIs, panel desplegable de matriz de roles, 2 pestañas **Cuentas activas** y **Jugadores sin acceso**, filtros combinados, indicador `(Tú)`, identidad **`Liga de Tenis Tamanaco`**, manejo de `refreshSession()`/`logout()` ante auto-modificación, CSS `5.34 kB` compilado).
+    - Ruta `/backoffice/accounts` (`RenderMode.Client`, `permissionGuard('accounts:read')`) en `app.routes.ts`.
+    - `BackofficeSidebar`: enlace `Cuentas` → `Gestor de cuentas` estrictamente oculto sin `accounts:read` (`STAFF`).
+    - Vitest: nuevos `accounts.service.spec.ts`, `manage-accounts.spec.ts` y ampliación de `backoffice-sidebar.spec.ts`.
+  - **Notion**: ficha `SPEC-028` (`44239948fd4481c38142c374619175d1`) movida a `Listo para Despliegue`.
+- **Verificación y SQA**:
+  - **Verificadores paralelos solo-lectura (`verify_implementation.py`) — Ronda 1**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) sobre `874ff86`**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**):
+    - `verify-schema-sync.js`: **39/39 tablas, 39 drop tables, 56/56 FKs, 0 errores (`SCHEMA_SYNC_PASS`)**.
+    - `nest build`: exit 0 | `tsc -p tsconfig.app.json --noEmit`: exit 0 | `ng build --configuration production`: exit 0 (3 rutas prerenderizadas; bundle inicial `843.26 kB`; `manage-accounts.css` `5.34 kB`, `account-action-modal.css` `< 4 kB` — todos `< 8 kB`).
+    - Jest Backend: **`30/30` suites, `148/148` tests PASSED**.
+    - Vitest Frontend (`accounts/` + `backoffice-sidebar`): **`3/3` suites, `9/9` tests PASSED**.
+    - Seguridad: 0 `.env`, 0 secretos, 0 SQL sin parametrizar, 0 sinks XSS, 8/8 endpoints `/accounts/**` protegidos por RBAC + `ParseIntPipe` + `ValidationPipe`.
+- **Pendientes / Bloqueos**:
+  - **Docker Desktop apagado** (`localhost:5433` cerrado, `DATABASE_URL_TEST` sin definir): `test/auth-rbac.e2e-spec.ts` no corrió contra PostgreSQL vivo en esta máquina (matriz HTTP RBAC validada vía Jest en `accounts-rbac.integration.spec.ts`).
+  - Advertencias menores no bloqueantes registradas en `PROJECT_CONTEXT.md` (TOCTOU teórico entre últimos 2 `ADMIN`, `result.affected`, `@MaxLength(255)` en `CreateProfileDto.email`, `refreshSession` ante 5xx, Prettier en `src/auth/**`, pipe `date` sin `'UTC'`, agrupar matriz de permisos por `perm.module`).
+  - **Gate 3**: esperando aprobación humana explícita antes de `git push`, apertura de PR y merge hacia `dev`.
+
+---
+
 ## 2026-12-26 — [DESIGN-028] Cierre Gate 1 y Diseño Técnico del Gestor de Cuentas y Staff (Pendiente Gate 2)
 - **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
 - **Rama / PR**: `dev` (documentación de diseño antes de Gate 2; rama objetivo `feature/SPEC-028-accounts-and-staff-manager`)

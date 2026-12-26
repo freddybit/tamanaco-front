@@ -1,7 +1,7 @@
 # [DESIGN-028] Diseño Técnico — Gestor de Cuentas de Administradores, Staff y Activación de Jugadores (RBAC)
 
 - **Spec asociado**: `docs/specs/SPEC-028-accounts-and-staff-manager/spec.md`
-- **Estado**: `Aprobado`
+- **Estado**: `Listo para Despliegue` *(Verificación paralela y SQA en verde el 2026-12-26; pendiente Gate 3)*
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 2 — Diseño y Arquitectura
 - **ADRs relacionados**: `docs/adr/0001-rbac-jwt-architecture.md` *(sin nuevo ADR: extiende directamente la arquitectura RBAC + JWT re-hidratado desde BD)*

@@ -1,6 +1,6 @@
 # [SPEC-028] Gestor de Cuentas de Administradores, Staff y Activación de Jugadores (RBAC)
 
-- **Estado**: `En Implementación`
+- **Estado**: `Listo para Despliegue` *(Verificación paralela y SQA en verde el 2026-12-26; pendiente Gate 3)*
 - **Fecha**: 2026-12-26
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
 - **Enlace Notion**: https://app.notion.com/p/44239948fd4481c38142c374619175d1?pvs=204
