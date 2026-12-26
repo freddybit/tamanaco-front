@@ -3,17 +3,22 @@ import { RouterLink } from '@angular/router';
 import { PlayersTable } from '../../components/players-table/players-table';
 import { PlayersService } from '../../services/players.service';
 import { AuthService } from '../../../auth/services/auth.service';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { Player, PlayerTable } from '../../../../shared/models/player.model';
 
 @Component({
   selector: 'app-manage-players',
   standalone: true,
-  imports: [PlayersTable, RouterLink],
+  imports: [PlayersTable, RouterLink, AppIcon, AppSkeleton, ErrorState],
   templateUrl: './manage-players.html',
   styleUrl: './manage-players.css',
 })
 export class ManagePlayers implements OnInit {
   private readonly playersService = inject(PlayersService);
+  private readonly toastService = inject(ToastService);
   readonly authService = inject(AuthService);
 
   readonly players = signal<Player[]>([]);
@@ -66,12 +71,13 @@ export class ManagePlayers implements OnInit {
     this.playersService.delete(player.profileKey).subscribe({
       next: () => {
         this.players.update((list) => list.filter((p) => p.profileKey !== player.profileKey));
+        this.toastService.success(`Jugador ${fullName} eliminado correctamente.`);
       },
       error: (err) => {
         console.error('Error eliminando jugador:', err);
-        this.errorMessage.set(
-          err?.error?.message || `No se pudo eliminar al jugador ${fullName}.`,
-        );
+        const msg = err?.error?.message || `No se pudo eliminar al jugador ${fullName}.`;
+        this.errorMessage.set(msg);
+        this.toastService.error(msg);
       },
     });
   }

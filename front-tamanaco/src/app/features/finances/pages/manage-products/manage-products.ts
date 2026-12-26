@@ -3,6 +3,11 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { finalize } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { FinancesNav } from '../../components/finances-nav/finances-nav';
 import { FinanceModal } from '../../components/finance-modal/finance-modal';
 import { ProductCreateForm } from '../../components/product-create-form/product-create-form';
@@ -10,12 +15,13 @@ import type { CreateProductPayload, ProductItem } from '../../../../shared/model
 
 @Component({
   selector: 'app-manage-products',
-  imports: [CurrencyPipe, DatePipe, FinancesNav, FinanceModal, ProductCreateForm],
+  imports: [CurrencyPipe, DatePipe, FinancesNav, FinanceModal, ProductCreateForm, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './manage-products.html',
   styleUrl: './manage-products.css',
 })
 export class ManageProducts implements OnInit {
   private readonly financesService = inject(FinancesService);
+  private readonly toastService = inject(ToastService);
   readonly authService = inject(AuthService);
 
   readonly products = signal<ProductItem[]>([]);
@@ -100,11 +106,11 @@ export class ManageProducts implements OnInit {
       next: () => {
         this.isModalOpen.set(false);
         this.editingProduct.set(null);
-        this.actionMessage.set(
-          existing
-            ? `Producto "${payload.productDescription}" actualizado correctamente.`
-            : `Producto "${payload.productDescription}" creado correctamente.`,
-        );
+        const msg = existing
+          ? `Producto "${payload.productDescription}" actualizado correctamente.`
+          : `Producto "${payload.productDescription}" creado correctamente.`;
+        this.actionMessage.set(msg);
+        this.toastService.success(msg);
         this.loadProducts();
       },
       error: (err) => {
@@ -128,6 +134,7 @@ export class ManageProducts implements OnInit {
       .subscribe({
         next: (res) => {
           this.actionMessage.set(res.message);
+          this.toastService.success(res.message);
           this.loadProducts();
         },
         error: (err) => {

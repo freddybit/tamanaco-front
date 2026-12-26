@@ -125,10 +125,11 @@ describe('ManageAccounts (SPEC-028)', () => {
     await fixture.whenStable();
   });
 
-  it('renders Liga de Tenis Tamanaco branding, KPIs, (Tú) badge, and hides hashPassword', () => {
+  it('renders Tamanaco Asociación Deportiva branding, KPIs, (Tú) badge, and hides hashPassword', () => {
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Liga de Tenis Tamanaco');
+    expect(text).toContain('Tamanaco Asociación Deportiva');
     expect(text).not.toContain('Club Tamanaco');
+    expect(text).not.toContain('Liga de Tenis Tamanaco');
     expect(text).toContain('(Tú)');
     expect(component.adminCount()).toBe(1);
     expect(component.staffCount()).toBe(1);

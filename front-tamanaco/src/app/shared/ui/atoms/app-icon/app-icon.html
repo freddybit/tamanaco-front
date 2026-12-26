@@ -1,0 +1,42 @@
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  [attr.width]="size()"
+  [attr.height]="size()"
+  [attr.stroke-width]="strokeWidth()"
+  [attr.aria-hidden]="ariaLabel() ? null : 'true'"
+  [attr.role]="ariaLabel() ? 'img' : null"
+  [attr.aria-label]="ariaLabel()"
+>
+  @for (item of primitives(); track $index) {
+    @switch (item.tag) {
+      @case ('path') {
+        <path [attr.d]="item.d" />
+      }
+      @case ('circle') {
+        <circle [attr.cx]="item.cx" [attr.cy]="item.cy" [attr.r]="item.r" />
+      }
+      @case ('rect') {
+        <rect
+          [attr.x]="item.x"
+          [attr.y]="item.y"
+          [attr.width]="item.width"
+          [attr.height]="item.height"
+          [attr.rx]="item.rx ?? null"
+        />
+      }
+      @case ('line') {
+        <line [attr.x1]="item.x1" [attr.y1]="item.y1" [attr.x2]="item.x2" [attr.y2]="item.y2" />
+      }
+      @case ('polyline') {
+        <polyline [attr.points]="item.points" />
+      }
+      @case ('polygon') {
+        <polygon [attr.points]="item.points" />
+      }
+    }
+  }
+</svg>

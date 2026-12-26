@@ -143,4 +143,17 @@ describe('Login (SPEC-015 & SPEC-018)', () => {
 
     expect(component.errorMessage()).toBe('Credenciales inválidas. Verifica tus datos.');
   });
+
+  it('SPEC-030: renders Tamanaco Asociación Deportiva branding, official logo, and password toggle', () => {
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Tamanaco Asociación Deportiva');
+    expect(el.querySelector('img')?.getAttribute('src')).toBe('/images/logos/tamanaco-logo.png');
+
+    const pwInput = el.querySelector('#password') as HTMLInputElement;
+    expect(pwInput.type).toBe('password');
+    component.togglePasswordVisibility();
+    fixture.detectChanges();
+    expect(pwInput.type).toBe('text');
+  });
 });

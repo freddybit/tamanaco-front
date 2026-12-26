@@ -5,6 +5,11 @@ import { RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { FinanceModal } from '../../components/finance-modal/finance-modal';
 import {
   accountStatusLabel,
@@ -43,12 +48,13 @@ import type {
 
 @Component({
   selector: 'app-account-details',
-  imports: [RouterLink, ReactiveFormsModule, FormsModule, CurrencyPipe, DatePipe, FinanceModal],
+  imports: [RouterLink, ReactiveFormsModule, FormsModule, CurrencyPipe, DatePipe, FinanceModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './account-details.html',
   styleUrl: './account-details.css',
 })
 export class AccountDetails implements OnInit {
   private readonly financesService = inject(FinancesService);
+  private readonly toastService = inject(ToastService);
   readonly authService = inject(AuthService);
 
   readonly accountKey = input.required<string>();
@@ -143,7 +149,7 @@ export class AccountDetails implements OnInit {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
-    receptor: new FormControl('Liga de Tenis Tamanaco', {
+    receptor: new FormControl('Tamanaco Asociación Deportiva', {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
@@ -274,7 +280,7 @@ export class AccountDetails implements OnInit {
         originalAmount: 0,
         bolivarExchange: 1,
         transmitter: this.account()?.player.fullName ?? '',
-        receptor: 'Liga de Tenis Tamanaco',
+        receptor: 'Tamanaco Asociación Deportiva',
         paymentDate: new Date().toISOString().slice(0, 10),
       });
       this.syncRateControlState('USD', 1);
@@ -358,7 +364,9 @@ export class AccountDetails implements OnInit {
       .subscribe({
         next: () => {
           this.isSubmitting.set(false);
-          this.successMessage.set('Configuración de cuenta actualizada.');
+          const msg = 'Configuración de cuenta actualizada.';
+          this.successMessage.set(msg);
+          this.toastService.success(msg);
           this.closePanel();
           this.loadAll();
         },
@@ -417,7 +425,9 @@ export class AccountDetails implements OnInit {
     this.financesService.createCharge(payload).subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        this.successMessage.set('Cargo generado correctamente.');
+        const msg = 'Cargo generado correctamente.';
+        this.successMessage.set(msg);
+        this.toastService.success(msg);
         this.closePanel();
         this.loadAll();
       },
@@ -524,9 +534,9 @@ export class AccountDetails implements OnInit {
     request$.subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        this.successMessage.set(
-          editing ? 'Pago actualizado e imputaciones recalculadas.' : 'Pago registrado correctamente.',
-        );
+        const msg = editing ? 'Pago actualizado e imputaciones recalculadas.' : 'Pago registrado correctamente.';
+        this.successMessage.set(msg);
+        this.toastService.success(msg);
         this.closePanel();
         this.loadAll();
       },
@@ -541,7 +551,9 @@ export class AccountDetails implements OnInit {
     if (!confirm(`¿Anular el cargo #${charge.chargeKey} (${charge.description})?`)) return;
     this.financesService.updateCharge(charge.chargeKey, { chargeStatus: 'CANCELLED' }).subscribe({
       next: () => {
-        this.successMessage.set(`Cargo #${charge.chargeKey} anulado y saldo recalculado.`);
+        const msg = `Cargo #${charge.chargeKey} anulado y saldo recalculado.`;
+        this.successMessage.set(msg);
+        this.toastService.success(msg);
         this.loadAll();
       },
       error: (err) => {
@@ -555,6 +567,7 @@ export class AccountDetails implements OnInit {
     this.financesService.deleteCharge(charge.chargeKey).subscribe({
       next: (res) => {
         this.successMessage.set(res.message);
+        this.toastService.success(res.message);
         this.loadAll();
       },
       error: (err) => {
@@ -568,6 +581,7 @@ export class AccountDetails implements OnInit {
     this.financesService.deletePayment(payment.paymentKey).subscribe({
       next: (res) => {
         this.successMessage.set(res.message);
+        this.toastService.success(res.message);
         this.loadAll();
       },
       error: (err) => {
@@ -603,7 +617,8 @@ export class AccountDetails implements OnInit {
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: (res) => {
-          triggerBlobDownload(res, `estado-cuenta-${acc.accountNumber}.pdf`);
+          triggerBlobDownload(res, `relacion-cuenta-${acc.accountNumber}.pdf`);
+          this.toastService.success('Relación de cuenta PDF descargada.');
         },
         error: async (err) => {
           this.errorMessage.set(

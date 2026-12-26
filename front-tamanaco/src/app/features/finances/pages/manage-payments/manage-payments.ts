@@ -5,6 +5,11 @@ import { RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { FinancesNav } from '../../components/finances-nav/finances-nav';
 import { FinanceModal } from '../../components/finance-modal/finance-modal';
 import {
@@ -28,12 +33,13 @@ import type {
 
 @Component({
   selector: 'app-manage-payments',
-  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe, FinancesNav, FinanceModal],
+  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe, FinancesNav, FinanceModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './manage-payments.html',
   styleUrl: './manage-payments.css',
 })
 export class ManagePayments implements OnInit {
   private readonly financesService = inject(FinancesService);
+  private readonly toastService = inject(ToastService);
   readonly authService = inject(AuthService);
 
   readonly payments = signal<PaymentDetail[]>([]);
@@ -82,7 +88,7 @@ export class ManagePayments implements OnInit {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
-    receptor: new FormControl('Liga de Tenis Tamanaco', {
+    receptor: new FormControl('Tamanaco Asociación Deportiva', {
       nonNullable: true,
       validators: [Validators.required, Validators.pattern(/\S+/), Validators.maxLength(100)],
     }),
@@ -213,6 +219,7 @@ export class ManagePayments implements OnInit {
       .subscribe({
         next: (response) => {
           triggerBlobDownload(response, 'pagos-tamanaco.pdf');
+          this.toastService.success('Reporte PDF de pagos descargado.');
         },
         error: async (err) => {
           this.errorMessage.set(
@@ -232,7 +239,7 @@ export class ManagePayments implements OnInit {
       originalAmount: 0,
       bolivarExchange: 1,
       transmitter: '',
-      receptor: 'Liga de Tenis Tamanaco',
+      receptor: 'Tamanaco Asociación Deportiva',
       paymentDate: new Date().toISOString().slice(0, 10),
     });
     this.syncRateControlState('USD', 1);
@@ -277,7 +284,9 @@ export class ManagePayments implements OnInit {
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: () => {
-          this.successMessage.set('Pago registrado exitosamente con imputación FIFO.');
+          const msg = 'Pago registrado exitosamente con imputación FIFO.';
+          this.successMessage.set(msg);
+          this.toastService.success(msg);
           this.showCreateModal.set(false);
           this.applyFilters();
         },
@@ -293,6 +302,7 @@ export class ManagePayments implements OnInit {
     this.financesService.deletePayment(payment.paymentKey).subscribe({
       next: (res) => {
         this.successMessage.set(res.message);
+        this.toastService.success(res.message);
         this.applyFilters();
       },
       error: (err) => {

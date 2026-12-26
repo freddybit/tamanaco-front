@@ -1,10 +1,11 @@
 import { Component, effect, input, output } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import type { CreateProductPayload, ProductItem } from '../../../../shared/models/finance.model';
 
 @Component({
   selector: 'app-product-create-form',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, AppIcon],
   templateUrl: './product-create-form.html',
   styleUrl: './product-create-form.css',
 })

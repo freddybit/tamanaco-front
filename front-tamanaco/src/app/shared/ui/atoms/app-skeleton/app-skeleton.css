@@ -1,0 +1,109 @@
+.skel-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.skel-block {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, #e9edf5 25%, #f4f6fb 50%, #e9edf5 75%);
+  background-size: 200% 100%;
+  animation: skel-shimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes skel-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel-block {
+    animation: none;
+  }
+}
+
+.skel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.skel-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.skel-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-4);
+}
+
+.skel-kpi-card,
+.skel-card,
+.skel-hero,
+.skel-table {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.skel-kpi-card,
+.skel-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.skel-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4);
+}
+
+.skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.skel-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+}
+
+.skel-table {
+  padding: 0;
+  overflow: hidden;
+}
+
+.skel-table-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.skel-table-row:last-child {
+  border-bottom: none;
+}
+
+.skel-table-head {
+  background: var(--bg-subtle);
+}
+
+.skel-icon { width: 40px; height: 40px; flex-shrink: 0; }
+.skel-avatar { width: 68px; height: 68px; border-radius: var(--radius-pill); flex-shrink: 0; }
+.skel-input { height: 38px; width: 100%; }
+.skel-line-sm { height: 11px; width: 48%; }
+.skel-line-md { height: 14px; width: 68%; }
+.skel-line-lg { height: 22px; width: 42%; }
+.skel-line-xl { height: 26px; width: 55%; }
+.skel-line-full { height: 13px; width: 100%; }

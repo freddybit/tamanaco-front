@@ -3,6 +3,11 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../auth/services/auth.service';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
 import type {
   CategoryOption,
@@ -15,12 +20,13 @@ import { MODALITY_LABELS, TOURNAMENT_STATUS_LABELS } from '../../utils/tournamen
 
 @Component({
   selector: 'manage-tournaments',
-  imports: [CurrencyPipe, DatePipe, FormsModule, ReactiveFormsModule, RouterLink, FinanceModal],
+  imports: [CurrencyPipe, DatePipe, FormsModule, ReactiveFormsModule, RouterLink, FinanceModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './manage-tournaments.html',
   styleUrl: './manage-tournaments.css',
 })
 export class ManageTournaments implements OnInit {
   private readonly tournamentsService = inject(TournamentsService);
+  private readonly toastService = inject(ToastService);
   readonly authService = inject(AuthService);
 
   readonly tournaments = signal<TournamentItem[]>([]);
@@ -146,6 +152,13 @@ export class ManageTournaments implements OnInit {
     this.modalOpen.set(true);
   }
 
+  resetFilters(): void {
+    this.search.set('');
+    this.statusFilter.set('');
+    this.modalityFilter.set('');
+    this.categoryFilter.set('');
+  }
+
   saveTournament(): void {
     const raw = this.form.getRawValue();
     if (!raw.tourName.trim() || !raw.categoryKey || this.form.invalid) {
@@ -180,6 +193,9 @@ export class ManageTournaments implements OnInit {
       next: () => {
         this.isSubmitting.set(false);
         this.modalOpen.set(false);
+        this.toastService.success(
+          editingId ? 'Torneo actualizado correctamente.' : 'Torneo creado correctamente.',
+        );
         this.loadTournaments();
       },
       error: (err) => {

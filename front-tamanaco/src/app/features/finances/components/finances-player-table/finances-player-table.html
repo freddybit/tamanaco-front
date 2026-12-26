@@ -1,15 +1,12 @@
-<article class="table-container">
-  <section class="table-toolbar">
-    <div class="search-box">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-        <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
-      </svg>
+<article class="ui-table-card">
+  <section class="ui-toolbar table-toolbar">
+    <div class="ui-search-box">
+      <app-icon name="search" [size]="16" />
       <input
         type="text"
         placeholder="Buscar por jugador, cédula o nro. de cuenta..."
         [value]="table.getState().globalFilter ?? ''"
         (input)="onSearch($event)"
-        class="search-input"
         aria-label="Buscar cuentas corrientes"
       />
     </div>
@@ -19,9 +16,9 @@
     </div>
   </section>
 
-  <div class="table-scroll">
-    <table class="data-table">
-      <caption>Cuentas corrientes financieras de jugadores</caption>
+  <div class="ui-table-scroll">
+    <table class="ui-table">
+      <caption class="sr-only">Cuentas corrientes financieras de jugadores</caption>
       <thead>
         @for (headerGroup of table.getHeaderGroups(); track headerGroup.id) {
           <tr>
@@ -61,26 +58,26 @@
                     {{ row.original.balance | currency: 'USD' : 'symbol' : '1.2-2' }}
                   </span>
                 } @else if (cell.column.id === 'creditLimit') {
-                  {{ row.original.creditLimit | currency: 'USD' : 'symbol' : '1.2-2' }}
+                  <span class="ui-money">{{ row.original.creditLimit | currency: 'USD' : 'symbol' : '1.2-2' }}</span>
                 } @else if (cell.column.id === 'accountNumber') {
                   <span class="acc-num">#{{ row.original.accountNumber }}</span>
                 } @else if (cell.column.id === 'delinquencyStatus') {
                   <span
-                    class="status-pill"
-                    [class.pill-delinquent]="row.original.delinquencyStatus === 'Moroso'"
-                    [class.pill-ok]="row.original.delinquencyStatus === 'Al día'"
+                    class="ui-badge"
+                    [class.ui-badge-danger]="row.original.delinquencyStatus === 'Moroso'"
+                    [class.ui-badge-success]="row.original.delinquencyStatus === 'Al día'"
                   >
-                    <span class="dot"></span>
                     {{ row.original.delinquencyStatus }}
                   </span>
                 } @else if (cell.column.id === 'actions') {
                   <button
                     type="button"
-                    class="btn-view"
-                    title="Ver estado de cuenta"
+                    class="ui-btn ui-btn-secondary ui-btn-sm"
+                    title="Ver relación de cuenta"
                     (click)="$event.stopPropagation(); viewAccount(row.original.accountKey)"
                   >
-                    Ver cuenta →
+                    <span>Ver cuenta</span>
+                    <app-icon name="arrow-right" [size]="14" />
                   </button>
                 } @else {
                   <ng-container *flexRender="cell.column.columnDef.cell; props: cell.getContext(); let renderCell">
@@ -92,8 +89,16 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="8" class="empty-message">
-              No se encontraron cuentas corrientes que coincidan con el filtro.
+            <td colspan="8">
+              <app-empty-state
+                icon="wallet"
+                title="No se encontraron cuentas corrientes"
+                description="Ajusta el término de búsqueda o el filtro de morosidad."
+                actionLabel="Limpiar búsqueda"
+                actionIcon="refresh-cw"
+                [compact]="true"
+                (action)="table.setGlobalFilter('')"
+              />
             </td>
           </tr>
         }
@@ -102,27 +107,27 @@
   </div>
 
   <footer class="pagination-bar">
-    <div class="pagination-info">
+    <div>
       Página <strong>{{ table.getState().pagination.pageIndex + 1 }}</strong> de
       <strong>{{ table.getPageCount() || 1 }}</strong>
-      ({{ table.getPrePaginationRowModel().rows.length }} registros en total)
+      ({{ table.getPrePaginationRowModel().rows.length }} registros)
     </div>
 
     <div class="pagination-controls">
       <select
         [value]="table.getState().pagination.pageSize"
         (change)="table.setPageSize(+$any($event.target).value)"
-        class="select-size"
+        class="ui-select"
         aria-label="Filas por página"
       >
         <option [value]="5">5 filas</option>
         <option [value]="10">10 filas</option>
         <option [value]="20">20 filas</option>
       </select>
-      <button type="button" class="btn-page" [disabled]="!table.getCanPreviousPage()" (click)="table.setPageIndex(0)">«</button>
-      <button type="button" class="btn-page" [disabled]="!table.getCanPreviousPage()" (click)="table.previousPage()">‹ Anterior</button>
-      <button type="button" class="btn-page" [disabled]="!table.getCanNextPage()" (click)="table.nextPage()">Siguiente ›</button>
-      <button type="button" class="btn-page" [disabled]="!table.getCanNextPage()" (click)="table.setPageIndex(table.getPageCount() - 1)">»</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!table.getCanPreviousPage()" (click)="table.setPageIndex(0)">«</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!table.getCanPreviousPage()" (click)="table.previousPage()">Anterior</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!table.getCanNextPage()" (click)="table.nextPage()">Siguiente</button>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!table.getCanNextPage()" (click)="table.setPageIndex(table.getPageCount() - 1)">»</button>
     </div>
   </footer>
 </article>

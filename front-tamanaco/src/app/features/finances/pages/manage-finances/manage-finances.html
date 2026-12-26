@@ -1,70 +1,56 @@
-<article class="finances-page">
+<article class="ui-page">
   <app-finances-nav />
 
-  <header class="page-header">
+  <header class="ui-page-header">
     <div>
       <h1>Finanzas y Cuentas Corrientes</h1>
-      <p class="subtitle">Control centralizado de saldos, morosidad, productos y pagos de la Liga de Tenis Tamanaco (USD).</p>
+      <p class="ui-page-subtitle">Control centralizado de saldos, morosidad, productos y pagos de Tamanaco Asociación Deportiva (USD).</p>
     </div>
   </header>
 
-  @if (errorMessage()) {
-    <section class="error-banner" role="alert">
-      <p>{{ errorMessage() }}</p>
-      <button type="button" class="btn-retry" (click)="loadData()">Reintentar</button>
-    </section>
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadData()" />
   }
 
   @if (isLoading()) {
-    <section class="loading-card">
-      <p>Cargando información financiera...</p>
-    </section>
+    <app-skeleton variant="kpi" [count]="5" />
+    <app-skeleton variant="table" [rows]="6" [columns]="6" />
   } @else {
     @if (summary(); as s) {
-      <section class="kpi-grid" aria-label="Indicadores financieros">
-        <div class="kpi-card kpi-danger">
-          <div class="kpi-icon icon-red">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>
-          </div>
+      <section class="ui-kpi-grid" aria-label="Indicadores financieros">
+        <div class="ui-kpi-card">
+          <div class="ui-kpi-icon is-danger"><app-icon name="alert-triangle" [size]="18" /></div>
           <div>
-            <span class="kpi-label">Total por cobrar</span>
-            <strong class="kpi-value">{{ s.totalReceivable | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+            <span class="ui-kpi-label">Total por cobrar</span>
+            <strong class="ui-kpi-value">{{ s.totalReceivable | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
           </div>
         </div>
-        <div class="kpi-card kpi-success">
-          <div class="kpi-icon icon-green">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-          </div>
+        <div class="ui-kpi-card">
+          <div class="ui-kpi-icon is-success"><app-icon name="dollar-sign" [size]="18" /></div>
           <div>
-            <span class="kpi-label">Total recaudado</span>
-            <strong class="kpi-value">{{ s.totalCollected | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+            <span class="ui-kpi-label">Total recaudado</span>
+            <strong class="ui-kpi-value">{{ s.totalCollected | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
           </div>
         </div>
-        <div class="kpi-card kpi-info">
-          <div class="kpi-icon icon-blue">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4M3 5v14a2 2 0 0 0 2 2h16v-5M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
-          </div>
+        <div class="ui-kpi-card">
+          <div class="ui-kpi-icon is-info"><app-icon name="wallet" [size]="18" /></div>
           <div>
-            <span class="kpi-label">Saldo a favor</span>
-            <strong class="kpi-value">{{ s.totalCreditBalance | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+            <span class="ui-kpi-label">Saldo a favor</span>
+            <strong class="ui-kpi-value">{{ s.totalCreditBalance | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
           </div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-icon icon-red">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>
-          </div>
+        <div class="ui-kpi-card">
+          <div class="ui-kpi-icon is-danger"><app-icon name="x-circle" [size]="18" /></div>
           <div>
-            <span class="kpi-label">Jugadores morosos</span>
-            <strong class="kpi-value">{{ s.delinquentPlayersCount }}</strong>
+            <span class="ui-kpi-label">Jugadores morosos</span>
+            <strong class="ui-kpi-value">{{ s.delinquentPlayersCount }}</strong>
           </div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-icon icon-green">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-          </div>
+        <div class="ui-kpi-card">
+          <div class="ui-kpi-icon is-success"><app-icon name="check-circle" [size]="18" /></div>
           <div>
-            <span class="kpi-label">Jugadores al día</span>
-            <strong class="kpi-value">{{ s.upToDatePlayersCount }}</strong>
+            <span class="ui-kpi-label">Jugadores al día</span>
+            <strong class="ui-kpi-value">{{ s.upToDatePlayersCount }}</strong>
           </div>
         </div>
       </section>

@@ -4,6 +4,11 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { TournamentsService } from '../../../tournaments/services/tournaments.service';
 import { BracketTreeSvg } from '../../../tournaments/components/bracket-tree-svg/bracket-tree-svg';
 import {
@@ -37,13 +42,14 @@ import type {
 
 @Component({
   selector: 'app-player-self-profile',
-  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, BracketTreeSvg],
+  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, BracketTreeSvg, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './player-self-profile.html',
   styleUrl: './player-self-profile.css',
 })
 export class PlayerSelfProfile implements OnInit {
   private readonly financesService = inject(FinancesService);
   private readonly tournamentsService = inject(TournamentsService);
+  private readonly toastService = inject(ToastService);
   readonly authService = inject(AuthService);
 
   readonly statement = signal<PlayerAccountStatement | null>(null);
@@ -148,7 +154,8 @@ export class PlayerSelfProfile implements OnInit {
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: (response) => {
-          triggerBlobDownload(response, `estado-cuenta-${accNum}.pdf`);
+          triggerBlobDownload(response, `relacion-cuenta-${accNum}.pdf`);
+          this.toastService.success('Relación de cuenta PDF descargada.');
         },
         error: async (err) => {
           this.errorMessage.set(

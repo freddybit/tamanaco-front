@@ -92,7 +92,7 @@ describe('ManagePayments (SPEC-025)', () => {
     await fixture.whenStable();
   });
 
-  it('SPEC-027: displays PDF-only export, Liga de Tenis Tamanaco default receptor, and exports with filters', () => {
+  it('SPEC-027/030: displays PDF-only export, Tamanaco Asociación Deportiva default receptor, and exports with filters', () => {
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Bs. 2,625.00');
     expect(text).toContain('52.5000');
@@ -100,7 +100,7 @@ describe('ManagePayments (SPEC-025)', () => {
     expect(text).toContain('Exportar PDF');
     expect(text).not.toContain('Exportar CSV');
     expect(text).not.toContain('Exportar Excel');
-    expect(component.paymentForm.controls.receptor.value).toBe('Liga de Tenis Tamanaco');
+    expect(component.paymentForm.controls.receptor.value).toBe('Tamanaco Asociación Deportiva');
 
     const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
     const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});

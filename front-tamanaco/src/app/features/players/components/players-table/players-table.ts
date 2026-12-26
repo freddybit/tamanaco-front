@@ -10,12 +10,14 @@ import {
   SortingState,
 } from '@tanstack/angular-table';
 import { Player, PlayerTable } from '../../../../shared/models/player.model';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import { Router } from '@angular/router';
 
 @Component({
   selector: 'players-table',
   standalone: true,
-  imports: [FlexRenderDirective],
+  imports: [FlexRenderDirective, AppIcon, EmptyState],
   templateUrl: './players-table.html',
   styleUrl: './players-table.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -3,6 +3,11 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../../auth/services/auth.service';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { AccountsService } from '../../services/accounts.service';
 import {
   AccountActionModal,
@@ -21,12 +26,13 @@ type RoleFilter = 'ALL' | 'ADMIN' | 'STAFF' | 'PLAYER';
 
 @Component({
   selector: 'app-manage-accounts',
-  imports: [DatePipe, AccountActionModal],
+  imports: [DatePipe, AccountActionModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './manage-accounts.html',
   styleUrl: './manage-accounts.css',
 })
 export class ManageAccounts implements OnInit {
   private readonly accountsService = inject(AccountsService);
+  private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   readonly authService = inject(AuthService);
 
@@ -196,9 +202,16 @@ export class ManageAccounts implements OnInit {
     this.modalState.set(null);
   }
 
+  resetFilters(): void {
+    this.searchQuery.set('');
+    this.typeFilter.set('ALL');
+    this.roleFilter.set('ALL');
+  }
+
   onModalSaved(event: AccountModalSavedEvent): void {
     this.modalState.set(null);
     this.successMessage.set(event.message);
+    this.toastService.success(event.message);
 
     if (event.selfAffected && event.mode === 'delete-account') {
       this.authService.logout();

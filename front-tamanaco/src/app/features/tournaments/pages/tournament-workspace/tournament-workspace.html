@@ -1,25 +1,30 @@
-<article class="workspace-page">
+<article class="ui-page">
   <div class="topbar">
-    <a routerLink="/backoffice/tournaments" class="back-link">← Volver a Torneos</a>
+    <a routerLink="/backoffice/tournaments" class="ui-btn ui-btn-secondary ui-btn-sm">
+      <app-icon name="arrow-left" [size]="15" />
+      <span>Volver a Torneos</span>
+    </a>
   </div>
 
-  @if (errorMessage()) {
-    <section class="alert-error" role="alert">
-      <span>{{ errorMessage() }}</span>
-      <button type="button" class="btn-retry" (click)="reloadAll()">Reintentar</button>
-    </section>
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="reloadAll()" />
   }
 
   @if (warningsBanner().length > 0) {
     <section class="alert-warning" role="status">
-      <strong>Inscripción completada con alerta financiera:</strong>
-      @for (w of warningsBanner(); track w.playerKey) { <span>{{ w.message }}</span> }
-      <button type="button" class="btn-dismiss" (click)="warningsBanner.set([])">✕</button>
+      <div>
+        <app-icon name="alert-triangle" [size]="16" />
+        <strong>Inscripción completada con alerta financiera:</strong>
+        @for (w of warningsBanner(); track w.playerKey) { <span>{{ w.message }}</span> }
+      </div>
+      <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Cerrar alerta" (click)="warningsBanner.set([])">
+        <app-icon name="x" [size]="15" />
+      </button>
     </section>
   }
 
   @if (isLoading()) {
-    <section class="state-card">Cargando workspace del torneo...</section>
+    <app-skeleton variant="detail" />
   } @else if (tournament(); as tour) {
     <header class="hero">
       <div class="hero-left">
@@ -27,44 +32,45 @@
         <h1>{{ tour.tourName }}</h1>
         <p class="hero-sub">
           {{ tour.tourDescription || 'Sin descripción registrada.' }}
-          @if (tour.startDate) { · {{ tour.startDate | date: 'dd/MM/yyyy' }} }
-          @if (tour.endDate) { — {{ tour.endDate | date: 'dd/MM/yyyy' }} }
+          @if (tour.startDate) { · {{ tour.startDate | date: 'dd/MM/yyyy' : 'UTC' }} }
+          @if (tour.endDate) { — {{ tour.endDate | date: 'dd/MM/yyyy' : 'UTC' }} }
         </p>
       </div>
       <div class="hero-badges">
-        <span class="status-badge">{{ statusLabels[tour.status] || tour.status }}</span>
-        <span class="fee-badge">Cuota: {{ tour.defaultFee | currency: 'USD' : 'symbol' : '1.2-2' }}</span>
-        <span class="fee-badge">{{ tour.participations.length }} inscritos</span>
+        <span class="ui-badge ui-badge-info">{{ statusLabels[tour.status] || tour.status }}</span>
+        <span class="hero-pill">Cuota: {{ tour.defaultFee | currency: 'USD' : 'symbol' : '1.2-2' }}</span>
+        <span class="hero-pill">{{ tour.participations.length }} inscritos</span>
       </div>
     </header>
 
     <nav class="tabs" role="tablist">
-      <button type="button" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
+      <button type="button" class="tab-btn" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
         Inscripciones ({{ tour.participations.length }})
       </button>
-      <button type="button" [class.active]="activeTab() === 'pipeline'" (click)="activeTab.set('pipeline')">
+      <button type="button" class="tab-btn" [class.active]="activeTab() === 'pipeline'" (click)="activeTab.set('pipeline')">
         Mapa de Fases ({{ graph().stages.length }})
       </button>
-      <button type="button" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
+      <button type="button" class="tab-btn" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
         Fase de Grupos
       </button>
-      <button type="button" [class.active]="activeTab() === 'bracket'" (click)="activeTab.set('bracket')">
+      <button type="button" class="tab-btn" [class.active]="activeTab() === 'bracket'" (click)="activeTab.set('bracket')">
         Árbol de Llaves (SVG)
       </button>
     </nav>
 
     @if (activeTab() === 'inscriptions') {
-      <section class="card">
+      <section class="ui-table-card">
         <header class="card-head">
           <h2>Participantes inscritos</h2>
           @if (authService.hasPermission('tournaments:create')) {
-            <button type="button" class="btn-primary" (click)="inscriptionModalOpen.set(true)">
-              + Inscribir {{ tour.modality === 'DOUBLES' ? 'pareja' : 'jugador' }}
+            <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="inscriptionModalOpen.set(true)">
+              <app-icon name="plus" [size]="15" />
+              <span>Inscribir {{ tour.modality === 'DOUBLES' ? 'pareja' : 'jugador' }}</span>
             </button>
           }
         </header>
-        <div class="table-scroll">
-          <table class="data-table">
+        <div class="ui-table-scroll">
+          <table class="ui-table">
             <thead>
               <tr>
                 <th>#</th><th>Participante</th><th>Estado financiero</th><th>Cuota</th><th>Cargos generados</th><th></th>
@@ -77,27 +83,42 @@
                   <td><strong>{{ p.label }}</strong></td>
                   <td>
                     @for (pl of p.players; track pl.profileKey) {
-                      <span class="fin-pill" [class.moroso]="pl.delinquencyStatus === 'Moroso'">
+                      <span class="ui-badge" [class.ui-badge-danger]="pl.delinquencyStatus === 'Moroso'" [class.ui-badge-success]="pl.delinquencyStatus !== 'Moroso'">
                         {{ pl.fullName }}: {{ pl.delinquencyStatus }}
                       </span>
                     }
                   </td>
-                  <td class="money">{{ p.tournamentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                  <td class="ui-money">{{ p.tournamentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
                   <td>
                     @for (ch of p.charges; track ch.chargeKey) {
-                      <span class="charge-chip">
+                      <span class="ui-badge ui-badge-neutral">
                         {{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }} ({{ ch.chargeStatus }})
                       </span>
-                    } @empty { <span class="muted">Sin cargo</span> }
+                    } @empty { <span class="ui-muted">Sin cargo</span> }
                   </td>
                   <td>
                     @if (authService.hasPermission('tournaments:delete')) {
-                      <button type="button" class="btn-del" (click)="removeParticipation(p.partKey)">Retirar</button>
+                      <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-sm" (click)="removeParticipation(p.partKey)">
+                        <app-icon name="trash-2" [size]="14" />
+                        <span>Retirar</span>
+                      </button>
                     }
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="6" class="empty">Aún no hay inscritos en este torneo.</td></tr>
+                <tr>
+                  <td colspan="6">
+                    <app-empty-state
+                      icon="users"
+                      title="Sin inscritos todavía"
+                      description="Inscribe el primer jugador o pareja para iniciar este torneo."
+                      [actionLabel]="authService.hasPermission('tournaments:create') ? 'Inscribir participante' : null"
+                      actionIcon="plus"
+                      [compact]="true"
+                      (action)="inscriptionModalOpen.set(true)"
+                    />
+                  </td>
+                </tr>
               }
             </tbody>
           </table>
@@ -125,8 +146,9 @@
           @for (bs of bracketStages(); track bs.tournamentStageKey) {
             <button
               type="button"
-              class="chip"
-              [class.active]="activeBracketStage()?.tournamentStageKey === bs.tournamentStageKey"
+              class="ui-btn ui-btn-sm"
+              [class.ui-btn-primary]="activeBracketStage()?.tournamentStageKey === bs.tournamentStageKey"
+              [class.ui-btn-secondary]="activeBracketStage()?.tournamentStageKey !== bs.tournamentStageKey"
               (click)="selectedBracketStageKey.set(bs.tournamentStageKey)"
             >
               {{ bs.stageName }}

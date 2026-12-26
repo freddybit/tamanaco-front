@@ -1,0 +1,19 @@
+<div class="error-state" [class.is-compact]="compact()" role="alert">
+  <div class="error-body">
+    <div class="error-icon">
+      <app-icon name="alert-circle" [size]="compact() ? 18 : 20" />
+    </div>
+    <div class="error-text">
+      @if (!compact() && title()) {
+        <strong class="error-title">{{ title() }}</strong>
+      }
+      <p class="error-msg">{{ message() }}</p>
+    </div>
+  </div>
+  @if (showRetry() && !compact()) {
+    <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-sm" (click)="retry.emit()">
+      <app-icon name="refresh-cw" [size]="14" />
+      <span>{{ retryLabel() }}</span>
+    </button>
+  }
+</div>
