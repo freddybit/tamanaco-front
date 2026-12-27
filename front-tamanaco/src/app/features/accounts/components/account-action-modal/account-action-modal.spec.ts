@@ -70,7 +70,11 @@ describe('AccountActionModal (delete-account)', () => {
     fixture.componentRef.setInput('adminCount', 2);
     fixture.detectChanges();
 
-    component.submit();
+    const deleteBtn = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    expect(deleteBtn).not.toBeNull();
+    deleteBtn.click();
 
     expect(accountsServiceMock.deleteProfile).toHaveBeenCalledWith(8);
     expect(savedSpy).toHaveBeenCalledWith(
@@ -81,6 +85,34 @@ describe('AccountActionModal (delete-account)', () => {
       }),
     );
     expect(savedSpy.mock.calls[0][0].message).toContain('permanecen intactos');
+  });
+
+  it('submits edit-roles form via real button click without FormsModule', () => {
+    const updateRolesSpy = vi.fn().mockReturnValueOnce(
+      of({ ...staffProfile, roles: ['STAFF'] }),
+    );
+    (accountsServiceMock as Record<string, unknown>)['updateProfileRoles'] = updateRolesSpy;
+    const savedSpy = vi.fn();
+    component.saved.subscribe(savedSpy);
+
+    fixture.componentRef.setInput('state', { mode: 'edit-roles', profile: staffProfile });
+    fixture.componentRef.setInput('currentProfileKey', 1);
+    fixture.componentRef.setInput('adminCount', 2);
+    fixture.detectChanges();
+
+    const submitBtn = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    expect(submitBtn).not.toBeNull();
+    submitBtn.click();
+
+    expect(updateRolesSpy).toHaveBeenCalledWith(7, { roleNames: ['STAFF'] });
+    expect(savedSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: 'edit-roles',
+        profileKey: 7,
+      }),
+    );
   });
 
   it('shows backend 409/500 messages and HTTP 0 network fallback without closing modal', () => {

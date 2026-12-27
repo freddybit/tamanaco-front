@@ -28,13 +28,15 @@
 - **Causa raíz y hallazgos en las 3 capas**:
   - **BD (`sql/alter.sql` vs Neon dev)**: verificados sin diferencias. Las 5 FKs de `Profile`, `ProfileRole` y `Email` (`email_player_fk`, `profile_email_fk`, `profile_player_fk`, `profilerole_profile_fk`, `profilerole_role_fk`) tienen `ON DELETE CASCADE` y 0 triggers. Reproducción en transacción con `ROLLBACK` sobre Neon dev mediante `AccountsService.deleteProfile()` resultó `OK` para `STAFF` (`profileKey=2`, elimina `ProfileRole` → `Profile` → `Email`), `PLAYER` (`profileKey=3`, preserva `Player` y `Email`) y `ADMIN+PLAYER` (`profileKey=4`, preserva `Player` y `Email`).
   - **Frontend (`front-tamanaco/`)**:
-    1. **`src/environments/environment.prod.ts` tenía barra final** (`https://api-tamanaco-206025045124.us-east5.run.app/`), lo que provocaba URLs con doble barra (`//accounts/profiles/:profileKey`) en producción.
-    2. `AccountsService.baseUrl` concatenaba `${environment.apiUrl}/accounts` sin normalizar barras finales.
-    3. `AccountActionModal.extractError()` devolvía solo el mensaje genérico cuando ocurría un error de red (`status: 0`) o un cuerpo HTTP no-JSON (`404`/`500`).
+    1. **Causa raíz principal (`account-action-modal.html`)**: los formularios de los modos `delete-account` y `edit-roles` usaban `<form (ngSubmit)="submit()">` **sin `[formGroup]` y sin `FormsModule`** importado en `AccountActionModal` (solo `ReactiveFormsModule`). En Angular, `(ngSubmit)` solo lo emiten `FormGroupDirective` o `NgForm`, por lo que al confirmar con `Eliminar cuenta` (o `Guardar roles`) **nunca se invocaba `submit()` ni se enviaba la petición HTTP al backend**.
+    2. `src/environments/environment.prod.ts` tenía barra final (`https://api-tamanaco-206025045124.us-east5.run.app/`), lo que provocaba URLs con doble barra (`//accounts/profiles/:profileKey`) en producción.
+    3. `AccountsService.baseUrl` concatenaba `${environment.apiUrl}/accounts` sin normalizar barras finales.
+    4. `AccountActionModal.extractError()` devolvía solo el mensaje genérico cuando ocurría un error de red (`status: 0`) o un cuerpo HTTP no-JSON (`404`/`500`).
   - **Backend (`api-tamanaco/`)**:
     1. `AccountsService.deleteProfile()` no validaba `deleteResult.affected` en `profileRepo.delete({ profileKey })` (ante borrado concurrente o fila ausente devolvía `200 OK` e intentaba borrar `Email`).
     2. `handlePersistenceError()` mapeaba `23503` (violación FK) a `400` genérico en lugar de `409 Conflict` y no registraba en `Logger` los errores de persistencia ni inesperados.
 - **Cambios realizados**:
+  - **`front-tamanaco/src/app/features/accounts/components/account-action-modal/account-action-modal.html`**: reemplazado `(ngSubmit)="submit()"` por `(submit)="$event.preventDefault(); submit()"` en `delete-account` y `edit-roles` para disparar `submit()` al hacer clic o presionar Enter sin importar `FormsModule`.
   - **`front-tamanaco/src/environments/environment.prod.ts`**: eliminada la barra final de `apiUrl`.
   - **`front-tamanaco/src/app/features/accounts/services/accounts.service.ts`**: normalización `environment.apiUrl.replace(/\/+$/, '')`.
   - **`front-tamanaco/src/app/features/accounts/components/account-action-modal/account-action-modal.ts`**: mejorado `extractError()` para mostrar mensajes `400`/`404`/`409`/`500` (string o array), `status === 0` (*No se pudo conectar con el servidor.*) y `(HTTP <status>)` en cuerpos no-JSON.
@@ -48,7 +50,7 @@
   - `node .agents/scripts/verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (39/39 tablas, 56/56 FKs, 0 errores).
   - `nest build`: exit `0` | Jest: **32/32 suites, 167/167 tests PASSED**.
   - `tsc -p tsconfig.app.json --noEmit`: exit `0` | `ng build --configuration production`: exit `0` (3 rutas SSR prerenderizadas).
-  - Vitest (`src/app/features/accounts/**/*.spec.ts`): **3/3 suites, 8/8 tests PASSED**.
+  - Vitest (`src/app/features/accounts/**/*.spec.ts`): **3/3 suites, 9/9 tests PASSED** (incl. clic real en `button[type="submit"]` para `delete-account` y `edit-roles`).
 - **Pendientes / Bloqueos**: detenido antes de `push`/PR para revisión y aprobación del usuario. Nota: si el error original ocurre en producción contra Cloud Run por una causa distinta (p. ej. CORS/5xx específico), revisar los logs en Cloud Run ahora que `handlePersistenceError` emite `Logger.error(...)` y la UI muestra `(HTTP <status>)`.
 
 ---
