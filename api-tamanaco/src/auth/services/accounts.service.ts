@@ -4,6 +4,7 @@ import {
   HttpException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, QueryFailedError } from 'typeorm';
@@ -28,6 +29,8 @@ import type {
 
 @Injectable()
 export class AccountsService {
+  private readonly logger = new Logger(AccountsService.name);
+
   constructor(
     private readonly authRepository: AuthRepository,
     private readonly authService: AuthService,
@@ -65,20 +68,28 @@ export class AccountsService {
 
     if (error instanceof QueryFailedError) {
       const driverError = error.driverError as { code?: string; detail?: string } | undefined;
+      this.logger.error(
+        `Error de persistencia en cuentas (code=${driverError?.code ?? 'unknown'}): ${driverError?.detail ?? error.message}`,
+      );
       if (driverError?.code === '23505') {
         throw new ConflictException(
           'Ya existe una cuenta con ese correo electrónico o jugador vinculado.',
         );
       }
-      if (
-        driverError?.code === '23503' ||
-        driverError?.code === '23502' ||
-        driverError?.code === '22P02'
-      ) {
+      if (driverError?.code === '23503') {
+        throw new ConflictException(
+          'No se puede completar la operación porque existen registros asociados en la base de datos.',
+        );
+      }
+      if (driverError?.code === '23502' || driverError?.code === '22P02') {
         throw new BadRequestException(
           'Los datos enviados violan restricciones de integridad de la base de datos.',
         );
       }
+    } else {
+      this.logger.error(
+        `Error inesperado al procesar la cuenta: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
 
     throw new InternalServerErrorException('Error interno al procesar la cuenta.');
@@ -495,11 +506,15 @@ export class AccountsService {
       const emailRepo = queryRunner.manager.getRepository(Email);
 
       await profileRoleRepo.delete({ profile_profileKey: profileKey });
-      await profileRepo.delete({ profileKey });
+      const deleteResult = await profileRepo.delete({ profileKey });
+      if (!deleteResult.affected) {
+        throw new NotFoundException(`Perfil con id ${profileKey} no encontrado.`);
+      }
 
       if (
         existingProfile.player_profileKey == null &&
-        existingProfile.email?.Player_profileKey == null
+        existingProfile.email?.Player_profileKey == null &&
+        existingProfile.email_emailKey != null
       ) {
         await emailRepo.delete({ emailKey: existingProfile.email_emailKey });
       }
