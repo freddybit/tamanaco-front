@@ -94,5 +94,13 @@ describe('BackofficeSidebar (SPEC-015 & SPEC-018)', () => {
     (buttons[0] as HTMLButtonElement).click();
     (buttons[1] as HTMLButtonElement).click();
     expect(el.querySelectorAll('.sub-menu.show').length).toBe(1);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(el.querySelectorAll('.sub-menu.show').length).toBe(0);
+
+    (buttons[0] as HTMLButtonElement).click();
+    expect(el.querySelectorAll('.sub-menu.show').length).toBe(1);
+    document.body.click();
+    expect(el.querySelectorAll('.sub-menu.show').length).toBe(0);
   });
 });
