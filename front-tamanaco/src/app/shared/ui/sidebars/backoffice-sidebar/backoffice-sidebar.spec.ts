@@ -85,4 +85,14 @@ describe('BackofficeSidebar (SPEC-015 & SPEC-018)', () => {
     expect(brandLink?.textContent).toContain('Tamanaco');
     expect(brandLink?.textContent).toContain('Asociación Deportiva');
   });
+
+  it('renders short mobile tab label "Perfil" and closes previous submenu when opening another', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.tab-label')?.textContent?.trim()).toBe('Perfil');
+
+    const buttons = el.querySelectorAll('.dropdown-btn');
+    (buttons[0] as HTMLButtonElement).click();
+    (buttons[1] as HTMLButtonElement).click();
+    expect(el.querySelectorAll('.sub-menu.show').length).toBe(1);
+  });
 });

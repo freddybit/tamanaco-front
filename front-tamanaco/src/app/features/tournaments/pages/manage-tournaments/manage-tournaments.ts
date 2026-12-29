@@ -163,6 +163,9 @@ export class ManageTournaments implements OnInit {
   readonly openCount = computed(
     () => this.tournaments().filter((t) => t.status === 'OPEN').length,
   );
+  readonly completedCount = computed(
+    () => this.tournaments().filter((t) => t.status === 'COMPLETED').length,
+  );
 
   readonly filteredTournaments = computed(() => {
     const q = this.search().trim().toLowerCase();

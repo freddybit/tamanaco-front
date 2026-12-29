@@ -97,7 +97,7 @@
   overflow-x: hidden;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 480px) {
   .modal-backdrop { padding: 0.65rem; }
   .modal-header { padding: 1rem 1.1rem; }
   .modal-body { padding: 1rem 1.1rem 1.2rem; }

@@ -74,7 +74,34 @@ export class PlayersTable {
 
   readonly sorting = signal<SortingState>([]);
   readonly globalFilter = signal<string>('');
+  readonly sexFilter = signal<'ALL' | 'M' | 'F'>('ALL');
   readonly pagination = signal({ pageIndex: 0, pageSize: 10 });
+
+  private isMale(sex?: string | null): boolean {
+    const v = (sex ?? '').trim().toUpperCase();
+    return v === 'M' || v === 'MASCULINO';
+  }
+
+  private isFemale(sex?: string | null): boolean {
+    const v = (sex ?? '').trim().toUpperCase();
+    return v === 'F' || v === 'FEMENINO';
+  }
+
+  readonly maleCount = computed(() => this.dataPlayers().filter((p) => this.isMale(p.sex)).length);
+  readonly femaleCount = computed(() => this.dataPlayers().filter((p) => this.isFemale(p.sex)).length);
+
+  readonly filteredPlayers = computed<PlayerTable[]>(() => {
+    const filter = this.sexFilter();
+    const list = this.dataPlayers();
+    if (filter === 'M') return list.filter((p) => this.isMale(p.sex));
+    if (filter === 'F') return list.filter((p) => this.isFemale(p.sex));
+    return list;
+  });
+
+  setSexFilter(value: 'ALL' | 'M' | 'F'): void {
+    this.sexFilter.set(value);
+    this.pagination.update((p) => ({ ...p, pageIndex: 0 }));
+  }
 
   readonly columns: ColumnDef<PlayerTable>[] = [
     {
@@ -115,7 +142,7 @@ export class PlayersTable {
   ];
 
   readonly table = createAngularTable(() => ({
-    data: this.dataPlayers(),
+    data: this.filteredPlayers(),
     columns: this.columns,
     state: {
       sorting: this.sorting(),

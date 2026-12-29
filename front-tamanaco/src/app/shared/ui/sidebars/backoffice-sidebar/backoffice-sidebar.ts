@@ -24,6 +24,14 @@ export class BackofficeSidebar {
       this.renderer.removeClass(submenu, 'show');
       this.renderer.removeClass(btn, 'rotate');
     } else {
+      Array.from(sidebar.getElementsByClassName('show')).forEach((ul) => {
+        if (ul !== submenu) {
+          this.renderer.removeClass(ul, 'show');
+          if (ul.previousElementSibling) {
+            this.renderer.removeClass(ul.previousElementSibling, 'rotate');
+          }
+        }
+      });
       this.renderer.addClass(submenu, 'show');
       this.renderer.addClass(btn, 'rotate');
     }

@@ -21,6 +21,33 @@
 
 ---
 
+## 2026-12-29 — [UI/UX] Pulido Integral, Tokens, Contraste WCAG, WebP, Tab Bar Apple HIG y Responsive (Pasos 1–6)
+- **Equipo / Fase**: Diseño/Implementación Frontend (`front-tamanaco/`) — sin cambios en BD ni Backend
+- **Rama / Commits**: `feature/ui-ux-polish-responsive` (desde `dev` `a955f7d`; commits `58ef9c3` Paso 1, `72b767f` Paso 2, `3ebe0a9` Paso 3, `b1754b2` Paso 4, `b3947b9` Paso 5, y commit Paso 6)
+- **Spec / Diseño**: N/A (auditoría y ejecución por etapas aprobadas por el usuario)
+- **Cambios realizados (`front-tamanaco/`)**:
+  - **Paso 1 (`58ef9c3`) — Tokens y CSS base**: escala tipográfica fluida `clamp()`, 4 niveles de elevación, `--z-*`, `--container-max`/`--container-wide` + `.ui-page-wide`, `.ui-tabular`, `prefers-reduced-motion` global y **0 `#hex`** en 12 hojas CSS legacy (`player-create-form.css` bajó de `4596 B` a `3869 B`).
+  - **Paso 2 (`72b767f`) — Botones y pestañas**: `.ui-btn-xs`, `.ui-btn-lg`, `.ui-btn.is-loading` con spinner CSS puro, targets táctiles `pointer: coarse`, sistema unificado `.ui-tabs`/`.ui-tab`/`.ui-tabs-underline`, migración de `.btn-*`/`.tab-btn` duplicados en 9 componentes y `<app-icon name="x" />` en `account-action-modal` (`-1.00 kB` en bundle inicial).
+  - **Paso 3 (`3ebe0a9`) — Elevaciones y animaciones**: `.ui-card-flat`, `.ui-card-interactive`, keyframes globales `ui-fade-in`/`ui-scale-in`, `z-index: var(--z-toast)` en `toast-container`, radios normalizados y hover táctil en tarjetas de torneo, fases, llaves y `match-result-modal`.
+  - **Paso 4 (`b1754b2`) — Contraste WCAG dinámico y micro-interacciones**: `getContrastRatio()` y `ensureReadableOnSurface()` en `tournament-theme.util.ts` (`--tour-hero-end`, `--tour-*-ink` `>= 5.2:1`, `--tour-*-line` `>= 2.8:1`), scrim dinámico en `player-self-profile` y transiciones en `groups-board`/`bracket-tree-svg`/`global-standings-table`.
+  - **Paso 5 (`b3947b9`) — Imágenes, WebP y fallbacks**: generado `public/images/logos/tamanaco-logo.webp` (`36,800 B` vs `814,161 B` PNG, `-95.5%`; `.png` intacto para OG/PDFs), creada `ImgFallbackDirective` (`img[appImgFallback]` + spec `3/3`), `fetchpriority="high"` + `width`/`height` *above-the-fold*, `loading="lazy" decoding="async"` *below-the-fold*, `object-fit: contain` en `.tour-logo-sm img` y fallbacks a iniciales en `players-table`/`details-player`.
+  - **Paso 6 — Responsive + 4 mejoras solicitadas**:
+    - **Tab Bar inferior Apple HIG (`≤ 768px`)**: ícono + etiqueta corta de 1 palabra (`Perfil`, `Torneos`, `Jugadores`, `Finanzas`, `Cuentas`), cierre mutuo de submenús (*sheet* inferior sin solapes), safe-area iOS y media query centralizada en `styles.css` (`backoffice-sidebar.css` bajó a `3193 B`).
+    - **Tablet (`769–1024px`) y Pantallas anchas (`1920px+`)**: padding adaptado en `backoffice-layout.css` y `.ui-page-wide` (`1600px`) aplicado **solo a Torneos** (`manage-tournaments` y `tournament-workspace`).
+    - **Nodos de llaves más amplios**: `bracket-layout.util.ts` ampliado (`272×106`, `COL_GAP = 72`, `BASE_ROW_GAP = 32`) + tipografía/padding/iconos más cómodos en `bracket-tree-svg`.
+    - **Fix `*` de `Color primario`**: `.color-field label` en fila horizontal alineada en `manage-tournaments.css`.
+    - **KPIs unificados en Torneos**: 4 `.ui-kpi-card` con iconos coloreados (estilo Pagos/Jugadores) reemplazando `.stat-pill` en `manage-tournaments`.
+    - **Tablas con vida y color**: `players-table` con header degradado navy/primary, toolbar azulada, chips interactivos de filtro por sexo (`Todos`/`Masculino`/`Femenino`), contador pill y hover suave; tabla de *Inscripciones* en `tournament-workspace` coloreada dinámicamente con la paleta del torneo (`--t-p`, `--t-s-line`, `--t-p-soft`).
+    - **Breakpoints consolidados (`480 / 768 / 1024 / 1920`)**: `.view-toggle` y `.promote-sel` de `groups-board` adaptados a móvil en `styles.css`, `player-self-profile.css`, `finance-modal.css` y `player-create-form.css`.
+- **Decisiones tomadas**: Tab Bar Apple HIG (no drawer hamburguesa en móvil); `.ui-page-wide` exclusivamente en Torneos; WebP en UI conservando PNG para OG/PDFs; ejecución incremental por pasos con verificación en cada commit.
+- **Verificación final**:
+  - `tsc -p tsconfig.app.json --noEmit`: exit `0`.
+  - `ng test --watch=false`: **`62/64` suites, `170/172` tests PASSED** (incl. nuevas pruebas en `tournament-theme.util.spec.ts`, `img-fallback.directive.spec.ts` y `backoffice-sidebar.spec.ts`; solo los 2 fallos preexistentes `app.spec.ts` y `players-table.spec.ts`, **`0` regresiones**).
+  - `ng build --configuration production`: exit `0`, **`0` warnings `anyComponentStyle`**, **`6` rutas SSR prerenderizadas**, total inicial `769.65 kB` (`styles.css`: `21.35 kB` raw / `4.09 kB` transfer).
+- **Pendientes / Bloqueos**: pendiente revisión visual del usuario en local y confirmación para push / PR hacia `dev`.
+
+---
+
 ## 2026-12-29 — [SPEC-038] Implementación, Verificación Paralela y SQA en Verde (Metadatos, Legales y Seguridad)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura Rondas 1 y 2) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
 - **Rama / Commits**: `feature/SPEC-038-app-metadata-legal-pages-and-security-hardening` (`0ba6211` Gate 2, `59f1280` backend, `486735b` frontend/CI, `719bc8c` fix guards/specs)

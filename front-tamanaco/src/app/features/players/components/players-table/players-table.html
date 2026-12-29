@@ -1,4 +1,4 @@
-<article class="ui-table-card">
+<article class="ui-table-card players-card">
   <section class="ui-toolbar table-toolbar">
     <div class="ui-search-box">
       <app-icon name="search" [size]="16" />
@@ -10,6 +10,17 @@
         aria-label="Buscar jugadores"
       />
     </div>
+    <div class="filter-chips" role="group" aria-label="Filtrar por sexo">
+      <button type="button" class="sex-chip" [class.active]="sexFilter() === 'ALL'" (click)="setSexFilter('ALL')">
+        Todos ({{ dataPlayers().length }})
+      </button>
+      <button type="button" class="sex-chip" [class.active]="sexFilter() === 'M'" (click)="setSexFilter('M')">
+        Masculino ({{ maleCount() }})
+      </button>
+      <button type="button" class="sex-chip" [class.active]="sexFilter() === 'F'" (click)="setSexFilter('F')">
+        Femenino ({{ femaleCount() }})
+      </button>
+    </div>
     <div class="results-count">
       <strong>{{ table.getPrePaginationRowModel().rows.length }}</strong>
       jugadores encontrados
@@ -17,7 +28,7 @@
   </section>
 
   <div class="ui-table-scroll">
-    <table class="ui-table">
+    <table class="ui-table players-table">
       <caption class="sr-only">Jugadores registrados en Tamanaco Asociación Deportiva</caption>
       <thead>
         @for (headerGroup of table.getHeaderGroups(); track headerGroup.id) {

@@ -6,6 +6,7 @@
         <button
           type="button"
           class="ui-btn ui-btn-secondary ui-btn-sm"
+          [class.is-loading]="exporting()"
           [disabled]="exporting()"
           (click)="exportPdf.emit()"
         >
@@ -33,7 +34,7 @@
         [style.transform]="'scale(' + zoom() + ')'"
       >
         @for (r of layout().rounds; track r.roundNumber) {
-          <div class="round-header" [style.left.px]="r.x">{{ r.label }}</div>
+          <div class="round-header" [style.left.px]="r.x" [style.width.px]="layout().nodes[0]?.width ?? 272">{{ r.label }}</div>
         }
 
         <svg
@@ -102,7 +103,7 @@
                     aria-label="Compartir Flyer"
                     (click)="onFlyerClick($event, node.match)"
                   >
-                    <app-icon name="camera" [size]="12" />
+                    <app-icon name="camera" [size]="14" />
                   </button>
                 }
               </span>

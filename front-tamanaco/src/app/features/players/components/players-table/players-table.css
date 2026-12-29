@@ -1,14 +1,55 @@
 :host { display: block; width: 100%; min-width: 0; }
 
+.players-card { border-top: 3px solid var(--primary); }
+
 .table-toolbar {
   border: none;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--primary-border);
   border-radius: 0;
   box-shadow: none;
   justify-content: space-between;
+  background: linear-gradient(135deg, var(--primary-soft) 0%, var(--bg-surface) 75%);
 }
 
-.results-count { font-size: 0.84rem; color: var(--text-muted); }
+.table-toolbar .ui-search-box app-icon { color: var(--primary); }
+.table-toolbar .ui-search-box input { background: var(--bg-surface); border-color: var(--primary-border); }
+
+.filter-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+
+.sex-chip {
+  border: 1px solid var(--primary-border);
+  background: var(--bg-surface);
+  color: var(--primary-hover);
+  border-radius: var(--radius-pill);
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.sex-chip:hover { background: var(--primary-soft-hover); border-color: var(--primary); }
+.sex-chip.active { background: var(--primary-hover); border-color: var(--primary-hover); color: var(--bg-surface); box-shadow: var(--shadow-sm); }
+
+.results-count {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--primary-hover);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-pill);
+  padding: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.players-table thead th {
+  background: linear-gradient(135deg, var(--primary-hover) 0%, var(--primary) 100%);
+  color: var(--bg-surface);
+  border-bottom-color: var(--primary-hover);
+}
+
+.players-table thead th.sortable:hover { background: var(--primary-hover); }
+.players-table tbody tr:hover { background: var(--primary-soft); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 .sortable { cursor: pointer; user-select: none; }
 .clickable-row { cursor: pointer; }
