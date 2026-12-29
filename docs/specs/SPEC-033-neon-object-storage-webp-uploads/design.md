@@ -1,0 +1,387 @@
+# [DESIGN-033] Diseño Técnico — Integración Neon Object Storage (NOS), `ObjectStoragePort` y Subida Directa WebP
+
+- **Spec asociado**: [spec.md](spec.md) (`Aprobado` — Gate 1 cerrado 2026-12-28)
+- **Estado**: `Aprobado — Listo para Despliegue`
+- **Fecha**: 2026-12-28
+- **Autor / Equipo**: Equipo 2 — Diseño y Arquitectura
+- **ADRs relacionados**: [ADR-0008](../../adr/0008-object-storage-port-and-transactional-media-lifecycle.md)
+- **Referencia arquitectónica**: [02-contenedores-tamanaco.drawio](../../diagrams/02-contenedores-tamanaco.drawio)
+
+---
+
+## 1. Arquitectura General y Flujo
+
+### 1.1 Diagrama de Componentes (Ports & Adapters)
+
+```mermaid
+flowchart LR
+    subgraph Client["front-tamanaco (Angular 21)"]
+        UI["image-upload-field\n(.ui-* + app-icon)"]
+        Comp["webp-image-compressor\n(Canvas <=1200px, q=0.80)"]
+        StoreSvc["StorageUploadService\n(HttpClient + HttpBackend)"]
+    end
+
+    subgraph API["api-tamanaco (NestJS 11)"]
+        SCtrl["StorageController\n(/storage/*)"]
+        PCtrl["PlayersController\n(/players/*)"]
+        SSvc["StorageService\n(MediaObject lifecycle)"]
+        PSvc["PlayersService\n(QueryRunner tx)"]
+        Port["ObjectStoragePort\n(OBJECT_STORAGE_PORT)"]
+        Adapter["S3CompatibleStorageAdapter\n(@aws-sdk/client-s3)"]
+    end
+
+    subgraph External["Infraestructura Externa"]
+        DB[("PostgreSQL (Neon)\n40 tablas / 57 FKs")]
+        NOS[("Neon Object Storage\n(S3 API + URL pública)")]
+    end
+
+    UI --> Comp --> StoreSvc
+    StoreSvc -->|"1. POST /storage/presign-upload\n(JWT Bearer)"| SCtrl
+    SCtrl --> SSvc
+    SSvc -->|"PENDING"| DB
+    SSvc --> Port
+    Port -.->|implementa| Adapter
+    Adapter -->|"Presign PUT (300s)"| NOS
+    StoreSvc -->|"2. HTTPS PUT binario WebP\n(HttpBackend sin JWT)"| NOS
+    UI -->|"3. POST/PATCH /players\n(objectKey)"| PCtrl
+    PCtrl --> PSvc
+    PSvc --> SSvc
+    PSvc -->|"CONFIRMED / PENDING_DELETE"| DB
+    SSvc -->|"4. DeleteObject post-commit"| Port
+    UI -->|"GET imagen pública\n(STORAGE_PUBLIC_BASE_URL)"| NOS
+```
+
+### 1.2 Secuencia de Subida, Confirmación y Reemplazo
+
+```mermaid
+sequenceDiagram
+    actor User as Admin / Staff
+    participant FE as Angular (image-upload-field)
+    participant API as NestJS (Storage / Players)
+    participant Port as ObjectStoragePort (S3 Adapter)
+    participant DB as PostgreSQL (Neon)
+    participant NOS as Neon Object Storage
+
+    User->>FE: Selecciona imagen (.jpg/.png/.webp <=10MB)
+    FE->>FE: Redimensiona <=1200px y comprime a image/webp (q=0.80, <=2MB)
+    alt Sin soporte WebP / fallo / MIME o peso inválido
+        FE-->>User: Error claro (role="alert"), NO llama a API ni sube crudo
+    else WebP válido
+        FE->>API: POST /storage/presign-upload { purpose, contentType, fileSize }
+        API->>API: Valida JWT + storage:upload + permiso de dominio + cuota PENDING<=10
+        API->>DB: INSERT MediaObject (status='PENDING', uploadedByProfileKey, expiresAt)
+        API->>Port: createPresignedUploadUrl(key, 'image/webp', fileSize, 300)
+        Port-->>API: uploadUrl prefirmada
+        API-->>FE: 201 { mediaKey, objectKey, uploadUrl, publicUrl, expiresIn }
+        FE->>NOS: HTTPS PUT uploadUrl (binario WebP, HttpBackend SIN Authorization)
+        NOS-->>FE: 200 OK (progreso 100%)
+        User->>FE: Guarda formulario (POST /players o PATCH /players/:id)
+        FE->>API: Envía photoOne: objectKey (no Base64)
+        API->>DB: BEGIN TRANSACTION
+        API->>DB: Valida PENDING + purpose + owner -> UPDATE MediaObject='CONFIRMED'
+        API->>DB: Si reemplaza foto anterior -> UPDATE anterior='PENDING_DELETE'
+        API->>DB: INSERT/UPDATE Player (photoOne = objectKey)
+        API->>DB: COMMIT
+        opt Post-commit best-effort
+            API->>Port: deleteObjects(anteriorKeys)
+            Port->>NOS: DeleteObject
+            NOS-->>Port: OK (o error capturado y logueado)
+            API->>DB: Si OK -> DELETE fila MediaObject (o registra deletedAt)
+        end
+        API-->>FE: Player + photoOneUrl / photoTwoUrl
+    end
+```
+
+### 1.3 Máquina de Estados de `MediaObject`
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: POST /storage/presign-upload
+    PENDING --> CONFIRMED: Commit en POST/PATCH /players\n(owner + purpose válidos)
+    PENDING --> [*]: cleanup-orphans\n(now > expiresAt / TTL 24h)
+    CONFIRMED --> PENDING_DELETE: Reemplazo / photo=null / DELETE /players/:id
+    PENDING_DELETE --> [*]: DeleteObject post-commit OK\no cleanup-orphans OK
+```
+
+> **Invariante crítica**: un registro `CONFIRMED` **nunca** es candidato de `cleanup-orphans` y un registro `PENDING_DELETE` **nunca** puede volver a `CONFIRMED`.
+
+---
+
+## 2. Diseño de Base de Datos (`sql/`)
+
+Con `SPEC-033`, el esquema pasa de **39 a 40 tablas**, de **56 a 57 FKs** y de **26 a 28 permisos RBAC**.
+
+### 2.1 Cambios en `sql/create.sql`
+
+```sql
+-- MediaObject (ciclo de vida de objetos en almacenamiento externo — SPEC-033)
+CREATE TABLE MediaObject (
+     mediaKey             INT GENERATED BY DEFAULT AS IDENTITY,
+     objectKey            VARCHAR(255) NOT NULL,
+     bucket               VARCHAR(100) NOT NULL,
+     purpose              VARCHAR(50) NOT NULL,
+     contentType          VARCHAR(50) DEFAULT 'image/webp' NOT NULL,
+     fileSize             INT NOT NULL,
+     status               VARCHAR(30) DEFAULT 'PENDING' NOT NULL,
+     entityType           VARCHAR(50),
+     entityKey            INT,
+     uploadedByProfileKey INT,
+     expiresAt            TIMESTAMP NOT NULL,
+     createdAt            TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+     updatedAt            TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+     deletedAt            TIMESTAMP,
+     CONSTRAINT MediaObject_PK PRIMARY KEY (mediaKey),
+     CONSTRAINT MediaObject_ObjectKey_UQ UNIQUE (objectKey),
+     CONSTRAINT MediaObject_Purpose_Check CHECK (purpose IN ('player-photo', 'club-logo', 'tournament-cover')),
+     CONSTRAINT MediaObject_Status_Check CHECK (status IN ('PENDING', 'CONFIRMED', 'PENDING_DELETE')),
+     CONSTRAINT MediaObject_FileSize_Check CHECK (fileSize > 0)
+);
+CREATE INDEX MediaObject_Status_CreatedAt_IDX ON MediaObject (status, createdAt);
+CREATE INDEX MediaObject_Entity_IDX ON MediaObject (entityType, entityKey) WHERE entityKey IS NOT NULL;
+CREATE INDEX MediaObject_Uploader_Status_IDX ON MediaObject (uploadedByProfileKey, status) WHERE status = 'PENDING';
+```
+
+- `Player.photoOne` y `Player.photoTwo` permanecen como `TEXT NULL` (sin cambio de columna), almacenando ahora el `objectKey` relativo (ej. `players/<uuid>.webp`).
+
+### 2.2 Cambios en `sql/alter.sql` (57ª FK)
+
+```sql
+ALTER TABLE MediaObject
+    ADD CONSTRAINT MediaObject_Profile_FK
+    FOREIGN KEY (uploadedByProfileKey) REFERENCES Profile (profileKey)
+    ON DELETE SET NULL;
+```
+
+*(Si se elimina una cuenta de `Profile`, se conserva intacta la metadata del archivo ya subido o confirmado.)*
+
+### 2.3 Cambios en `sql/drop.sql`
+
+Agregar al inicio de limpieza:
+
+```sql
+DROP TABLE IF EXISTS MediaObject CASCADE;
+```
+
+### 2.4 Cambios en `sql/insert-rbac.sql` (26 → 28 permisos)
+
+Agregar los 2 permisos dedicados:
+
+```sql
+    -- Almacenamiento de Objetos (NOS / SPEC-033)
+    ('storage', 'storage:upload', 'Solicitar URLs prefirmadas de subida hacia el almacenamiento de objetos'),
+    ('storage', 'storage:cleanup', 'Ejecutar limpieza administrativa de objetos huérfanos o pendientes de borrado')
+```
+
+- **`ADMIN`**: recibe ambos automáticamente por `CROSS JOIN Role r WHERE r.roleName = 'ADMIN'` (**28 permisos**).
+- **`STAFF`**: añadir `'storage:upload'` al listado `IN (...)` (**16 permisos**). **No** recibe `'storage:cleanup'`.
+- **`PLAYER`**: sin cambios (**3 permisos**).
+
+### 2.5 Script aditivo e idempotente para Neon dev (sin `drop.sql`)
+
+Crear en Equipo 3:
+- `sql/apply-media-object-update.sql`:
+  - `CREATE TABLE IF NOT EXISTS MediaObject (...)`
+  - `CREATE INDEX IF NOT EXISTS ...` (3 índices)
+  - Bloque `DO $$ ... END $$;` para agregar `MediaObject_Profile_FK` solo si no existe en `pg_constraint`
+  - `INSERT INTO Permission ... ON CONFLICT (slug) DO NOTHING;`
+  - `INSERT INTO RolePermission ... ON CONFLICT (Permission_permissionKey, Role_roleKey) DO NOTHING;` (asignando `storage:upload` a `ADMIN` y `STAFF`, y `storage:cleanup` solo a `ADMIN`).
+- `.agents/scripts/apply-media-object-db.js`: ejecutor Node que lee `DATABASE_URL` de `api-tamanaco/.env`, aplica el SQL idempotente y verifica tabla, FK y conteo de permisos (28).
+
+### 2.6 Impacto en Entidades TypeORM
+
+Nueva entidad `api-tamanaco/src/storage/entities/media-object.entity.ts`:
+- `@Entity('mediaobject')`
+- `@PrimaryGeneratedColumn({ name: 'mediakey' }) mediaKey!: number;`
+- Todas las columnas con `name` en **minúsculas exactas** (`objectkey`, `bucket`, `purpose`, `contenttype`, `filesize`, `status`, `entitytype`, `entitykey`, `uploadedbyprofilekey`, `expiresat`, `createdat`, `updatedat`, `deletedat`), igualando `type`, `length`, `nullable` y `default` del DDL.
+- `@ManyToOne(() => Profile, { nullable: true, onDelete: 'SET NULL' })` + `@JoinColumn({ name: 'uploadedbyprofilekey' })`.
+- `@Unique('mediaobject_objectkey_uq', ['objectKey'])` y `@Check(...)` alineados con `sql/create.sql`.
+- Registrada en `TypeOrmModule.forFeature([MediaObject])` dentro de `StorageModule`.
+- Validación esperada en `node .agents/scripts/verify-schema-sync.js`: **`SCHEMA_SYNC_PASS` (40/40 tablas, 40 drop tables, 57/57 FKs, 0 errores)**.
+
+---
+
+## 3. Contratos de API Backend (`api-tamanaco/`)
+
+### 3.1 Dependencias npm (instalar en Equipo 3)
+
+- `@aws-sdk/client-s3`
+- `@aws-sdk/s3-request-presigner`
+
+### 3.2 Estructura del Nuevo Módulo `api-tamanaco/src/storage/`
+
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `ports/object-storage.port.ts` | Interfaz `ObjectStoragePort`, tipos (`PresignedUploadRequest`, `PresignedUploadResult`, `DeleteObjectResult`), token DI `OBJECT_STORAGE_PORT` |
+| `adapters/s3-compatible-storage.adapter.ts` | Implementa `ObjectStoragePort` con `S3Client` + `PutObjectCommand` + `getSignedUrl` + `DeleteObjectCommand` (endpoint, región, `forcePathStyle`, credenciales desde `ConfigService`). Si faltan variables requeridas, no tumba el arranque y lanza `ServiceUnavailableException` (`503`) al intentar usar storage |
+| `entities/media-object.entity.ts` | Entidad TypeORM 1:1 con `sql/create.sql` |
+| `repositories/media-object.repository.ts` | Queries sobre `MediaObject` (`countActivePendingByProfile`, `findOrphansForCleanup`, `findByObjectKey`, helpers con `QueryRunner`) |
+| `dto/presign-upload.dto.ts` | Clase `class-validator`: `purpose` (`@IsIn(['player-photo', 'club-logo', 'tournament-cover'])`), `contentType` (`@Equals('image/webp')`), `fileSize` (`@IsInt()`, `@Min(1)`, `@Max(2097152)`) |
+| `dto/cleanup-orphans.dto.ts` | DTO opcional: `limit` (`@IsOptional`, `@IsInt`, `@Min(1)`, `@Max(500)`, default `100`), `dryRun` (`@IsOptional`, `@IsBoolean`, default `false`) |
+| `services/storage.service.ts` | Lógica de negocio: `presignUpload`, `confirmObjectWithRunner`, `markPendingDeleteWithRunner`, `deleteObjectsBestEffort`, `cleanupOrphans`, `resolvePublicUrl`, `isManagedObjectKey` |
+| `controllers/storage.controller.ts` | Ruteo HTTP protegido con `@RequirePermissions(...)` |
+| `storage.module.ts` | Proveedor `{ provide: OBJECT_STORAGE_PORT, useClass: S3CompatibleStorageAdapter }`, exporta `StorageService` para `PlayersModule` |
+
+### 3.3 Interfaz `ObjectStoragePort`
+
+```ts
+export const OBJECT_STORAGE_PORT = Symbol('OBJECT_STORAGE_PORT');
+
+export interface PresignedUploadRequest {
+  objectKey: string;
+  contentType: string;
+  contentLength: number;
+  expiresInSeconds: number;
+}
+
+export interface PresignedUploadResult {
+  uploadUrl: string;
+  bucket: string;
+  objectKey: string;
+  expiresIn: number;
+}
+
+export interface ObjectStoragePort {
+  readonly bucket: string;
+  isConfigured(): boolean;
+  createPresignedUploadUrl(request: PresignedUploadRequest): Promise<PresignedUploadResult>;
+  deleteObject(objectKey: string): Promise<void>;
+  deleteObjects(objectKeys: string[]): Promise<{ deleted: string[]; failed: string[] }>;
+  buildPublicUrl(objectKey: string): string;
+}
+```
+
+### 3.4 Endpoints
+
+| Método | Ruta | Auth / Permiso | Request DTO | Response | Códigos HTTP |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/storage/presign-upload` | `storage:upload` + permiso dominio por `purpose` (`player-photo`: `players:create` o `players:update`; `club-logo`: `accounts:manage`; `tournament-cover`: `tournaments:create` o `tournaments:update`) | `PresignUploadDto` | `{ mediaKey, objectKey, uploadUrl, publicUrl, contentType, expiresIn }` | `201`, `400`, `401`, `403`, `429`, `503` |
+| `POST` | `/storage/cleanup-orphans` | `storage:cleanup` (solo `ADMIN`) | `CleanupOrphansDto` | `{ dryRun, scanned, deletedPending, deletedPendingDelete, failedKeys }` | `200`, `400`, `401`, `403`, `503` |
+
+### 3.5 Reglas de Validación, Propiedad y Consistencia Transaccional
+
+1. **`POST /storage/presign-upload`**:
+   - Verifica `storage:upload` vía guard global y permiso de dominio del `purpose` dentro de `StorageService` (lanza `ForbiddenException` `403` si no cumple).
+   - Rechaza `contentType !== 'image/webp'` o `fileSize > STORAGE_MAX_FILE_SIZE_BYTES` (`400 Bad Request`).
+   - Cuenta `PENDING` no vencidos del usuario (`uploadedByProfileKey = user.profileKey`); si `>= STORAGE_MAX_PENDING_PER_USER` (`10`) lanza `HttpException(..., HttpStatus.TOO_MANY_REQUESTS)` (`429`).
+   - Genera `objectKey` con prefijo por `purpose`: `players/<uuid>.webp`, `clubs/<uuid>.webp`, `tournaments/<uuid>.webp`.
+   - Firma `PutObjectCommand` incluyendo **`ContentType: 'image/webp'`** y **`ContentLength: dto.fileSize`** exacto.
+   - Guarda fila `MediaObject` con `status = 'PENDING'`, `expiresAt = now + STORAGE_ORPHAN_TTL_HOURS` (`24 h`).
+2. **Integración en `PlayersController` y `PlayersService`**:
+   - `PlayersController.create` y `PlayersController.update` pasan `@CurrentUser() user?: AuthUserDto` al servicio.
+   - Helper `resolvePublicUrl(value: string | null)`:
+     - Si `value` es `null`/vacío → `null`.
+     - Si inicia con `http://`, `https://` o `data:image/` → se devuelve tal cual (compatibilidad legada).
+     - En caso contrario → `${STORAGE_PUBLIC_BASE_URL}/${value.replace(/^\/+/, '')}`.
+   - Al responder (`create`, `findAll`, `findAllWithRelations`, `findById`, `update`), cada `Player` expone además `photoOneUrl` y `photoTwoUrl` (propiedades calculadas; no son columnas BD).
+   - **En `create`**: si `photoOne`/`photoTwo` es un `objectKey` gestionado (no legado): valida `PENDING`, `purpose = 'player-photo'`, `uploadedByProfileKey === user.profileKey` (o rol `ADMIN`) y no vencido; actualiza a `CONFIRMED` con `entityType = 'player'`, `entityKey = savedPlayer.profileKey` **dentro de la misma transacción**.
+   - **En `update`**:
+     - Si cambia `photoOne` (o `photoTwo`):
+       - Si el nuevo valor es un `objectKey` diferente al actual y no es legado → `confirmObjectWithRunner` (`PENDING` → `CONFIRMED`).
+       - Si el valor anterior era un `objectKey` gestionado y **no** queda referenciado en el otro slot (`photoOne`/`photoTwo`) → `markPendingDeleteWithRunner` (`CONFIRMED` → `PENDING_DELETE`).
+     - Si falla cualquier paso antes del `commit`, el rollback deja el objeto nuevo en `PENDING` y el anterior en `CONFIRMED`.
+     - **Después** de `await queryRunner.commitTransaction()`: llama a `storageService.deleteObjectsBestEffort(keysToDelete)`. Los errores en NOS se loguean (`Logger.warn`/`error`) y las filas permanecen en `PENDING_DELETE` para posterior limpieza; **nunca** revierten ni hacen fallar la respuesta.
+   - **En `deleteById`**: migrar a transacción `QueryRunner`; leer `photoOne`/`photoTwo`, marcar `objectKey`s gestionados como `PENDING_DELETE`, eliminar el `Player`, hacer `commit` y ejecutar `deleteObjectsBestEffort` post-commit.
+   - **Seguridad adicional**: si un `POST`/`PATCH /players` recibe un `objectKey` inexistente, ya `CONFIRMED` para otro jugador, en `PENDING_DELETE`, con otro `purpose` o de otro usuario (no `ADMIN`), rechazar con `400`/`403`/`409` y hacer rollback.
+3. **`POST /storage/cleanup-orphans`**:
+   - Consulta registros con `(status = 'PENDING' AND expiresAt < NOW()) OR status = 'PENDING_DELETE'`, ordenados por `createdAt ASC`, con límite `dto.limit` (default `100`).
+   - **Jamás** selecciona `status = 'CONFIRMED'`.
+   - En `dryRun: true` solo reporta conteos sin llamar a NOS ni borrar filas.
+   - En ejecución real llama `deleteObjects` en el adaptador y elimina de `MediaObject` únicamente los que tuvieron borrado exitoso en NOS (si falla un objeto, permanece en `PENDING` vencido o `PENDING_DELETE` para reintento).
+
+### 3.6 Variables de Entorno (`api-tamanaco/.env.example`)
+
+```env
+# Object Storage (Neon Object Storage / S3-compatible — SPEC-033)
+STORAGE_PROVIDER=s3
+STORAGE_S3_ENDPOINT=https://your-neon-object-storage-endpoint
+STORAGE_S3_REGION=us-east-1
+STORAGE_S3_BUCKET=tamanaco-media
+STORAGE_S3_ACCESS_KEY_ID=replace-with-access-key
+STORAGE_S3_SECRET_ACCESS_KEY=replace-with-secret-key
+STORAGE_S3_FORCE_PATH_STYLE=true
+STORAGE_PUBLIC_BASE_URL=https://your-public-media-base-url
+STORAGE_PRESIGN_TTL_SECONDS=300
+STORAGE_MAX_FILE_SIZE_BYTES=2097152
+STORAGE_ORPHAN_TTL_HOURS=24
+STORAGE_MAX_PENDING_PER_USER=10
+```
+
+### 3.7 Política CORS del Bucket NOS (Documentación / Infra)
+
+```json
+[
+  {
+    "AllowedOrigins": [
+      "http://localhost:4200",
+      "https://<tu-proyecto>.vercel.app"
+    ],
+    "AllowedMethods": ["PUT", "GET", "HEAD"],
+    "AllowedHeaders": ["Content-Type", "Content-Length"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+---
+
+## 4. Diseño Frontend (`front-tamanaco/`)
+
+### 4.1 Rutas
+Sin nuevas rutas. Se mantienen las rutas existentes de `players/` (incluyendo `RenderMode.Client` en `/backoffice/players/:id` y `/backoffice/players/:id/edit`).
+
+### 4.2 Archivos Nuevos y Modificados
+
+| Archivo | Cambio |
+| :--- | :--- |
+| `src/app/shared/utils/webp-image-compressor.ts` | **Nuevo.** Función pura `compressImageToWebp(file, options?)` SSR-safe (`typeof window !== 'undefined'`). Valida MIME (`image/jpeg`, `image/png`, `image/webp`) y tamaño origen `<= 10 MB`. Carga imagen, calcula escala proporcional (lado mayor máx. `1200 px`, sin agrandar), dibuja en `<canvas>`, llama `toBlob('image/webp', 0.80)`. Verifica que `blob` exista y `blob.type === 'image/webp'` (si el navegador no soporta codificación WebP lanza error explícito; **nunca** devuelve el archivo crudo). Verifica `blob.size <= 2 MB`. Revoca `ObjectURL` en `finally` |
+| `src/app/shared/services/storage-upload.service.ts` | **Nuevo.** `presignUpload(req)` usando `HttpClient` autenticado (`POST ${apiUrl}/storage/presign-upload`). `uploadFileToPresignedUrl(url, blob, contentType)` usando **`new HttpClient(inject(HttpBackend))`** para **evitar** que `authInterceptor` añada `Authorization: Bearer <jwt>` al `PUT` prefirmado S3, emitiendo eventos de progreso `0..100%` (`reportProgress: true`, `observe: 'events'`). Orquestador `compressAndUpload(file, purpose)` |
+| `src/app/shared/ui/atoms/app-icon/icon-registry.ts` | Agregar icono Lucide `'upload'` (y `'image'` si aplica) para eliminar el glifo textual `✕` y acompañar el dropzone |
+| `src/app/shared/ui/molecules/image-upload-field/` | Extender con inputs `status` (`'idle' \| 'compressing' \| 'uploading' \| 'done' \| 'error'`), `progress` (`number`), `externalError` (`string \| null`), `disabled` (`boolean`), `accept` (default `image/jpeg,image/png,image/webp`). Migrar plantilla/estilos a `.ui-*` y `<app-icon>` (`upload`, `trash-2`, `alert-circle`), barra de progreso accesible (`role="progressbar"`), error con `role="alert"`. Al seleccionar archivo emite `fileSelected` sin convertir a Base64 |
+| `src/app/shared/models/player.model.ts` | Agregar `photoOneUrl?: string \| null` y `photoTwoUrl?: string \| null` en `Player` y `PlayerDetails` |
+| `src/app/features/players/components/player-create-form/` | Orquestar `StorageUploadService.compressAndUpload(file, 'player-photo')` para `photoOne` y `photoTwo`, mantener signals de estado/progreso/error por campo, guardar el **`objectKey`** en el `FormControl` (nunca Base64), usar `photoOneUrl \|\| photoOne` / `photoTwoUrl \|\| photoTwo` como `initialPreview` en edición, deshabilitar botón submit mientras exista una subida activa, mostrar error claro si falla compresión/presign/PUT sin alterar la foto previa `CONFIRMED`, y al quitar foto limpiar solo el control local sin borrar en NOS antes del commit |
+| `src/app/features/players/components/players-table/` | Renderizar `row.original.photoOneUrl \|\| row.original.photoOne` |
+| `src/app/features/players/pages/details-player/details-player.html` | Renderizar `p.photoOneUrl \|\| p.photoOne` y `p.photoTwoUrl \|\| p.photoTwo` |
+
+> **Importante (Angular Interceptor)**: `authInterceptor` agrega el JWT a todas las peticiones de `HttpClient`. El uso de `new HttpClient(inject(HttpBackend))` exclusivamente para el `HTTPS PUT` hacia NOS garantiza que **nunca** se filtre el JWT al proveedor externo ni se invalide la firma SigV4 de S3.
+
+---
+
+## 5. Estrategia de Pruebas (Insumo para Equipo 4 — SQA)
+
+### 5.1 Estáticas y de Esquema
+- `node .agents/scripts/verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 40 drop tables, 57/57 FKs, 0 errores).
+- `nest build` (exit `0`), `tsc -p tsconfig.app.json --noEmit` (exit `0`), `ng build --configuration production` (exit `0`, 3 rutas SSR prerenderizadas, 0 advertencias CSS nuevas).
+- Seguridad: 0 `.env`, 0 secretos, 0 referencias a `STORAGE_S3_SECRET_ACCESS_KEY` / `accessKey` en `front-tamanaco/`.
+
+### 5.2 Unitarias e Integración Backend (Jest)
+- `s3-compatible-storage.adapter.spec.ts`: firma `PutObjectCommand` incluye `ContentType: 'image/webp'` y `ContentLength` exacto, `buildPublicUrl` normaliza barras, `deleteObjects` reporta `deleted`/`failed` sin lanzar en fallo parcial, error `503` si no está configurado.
+- `storage.service.spec.ts`: rechazo MIME/peso, validación de permiso de dominio por `purpose`, cuota `PENDING` (`429`), transiciones válidas/inválidas de `MediaObject`, validación de `uploadedByProfileKey`, `cleanupOrphans` (respeta `dryRun`, jamás selecciona `CONFIRMED`).
+- `storage.controller.spec.ts` y `storage-rbac.integration.spec.ts`: matriz HTTP real con `ValidationPipe` + `PermissionsGuard` (`401` sin token, `403` `PLAYER` en ambos, `403` `STAFF` en `cleanup-orphans`, `400` DTO inválido, `429` cuota, `201`/`200`).
+- `players.service.spec.ts` (ampliado): confirmación `PENDING` → `CONFIRMED` en `create`/`update`, rollback deja nuevo `PENDING` y anterior `CONFIRMED`, reemplazo marca anterior `PENDING_DELETE` y ejecuta `deleteObjectsBestEffort` **después** de `commitTransaction`, fallo NOS post-commit no revierte BD, `deleteById` transaccional, enriquecimiento `photoOneUrl`/`photoTwoUrl` + compatibilidad legada.
+
+### 5.3 Unitarias Frontend (Vitest)
+- `webp-image-compressor.spec.ts`: rechazo MIME no permitido, rechazo peso > 10 MB, redimensionado proporcional <= 1200 px, fallo/no soporte WebP lanza error explícito sin devolver archivo crudo, peso WebP > 2 MB rechazado, revocación de `ObjectURL`.
+- `storage-upload.service.spec.ts`: `presignUpload` usa `HttpClient` normal; `PUT` usa `HttpBackend` **sin** header `Authorization`; emite progreso `0..100`.
+- `image-upload-field.spec.ts`: estados `compressing`/`uploading`/`done`/`error`, `<app-icon>` presente, sin glifo `✕`, `role="alert"` y `role="progressbar"`.
+- `player-create-form.spec.ts` y `details-player.spec.ts`: deshabilita submit durante subida, envía `objectKey` (no Base64), preserva foto previa ante error, renderiza `photoOneUrl`/`photoTwoUrl` con fallback a `photoOne`/`photoTwo`.
+
+### 5.4 Mapeo de Criterios de Aceptación (`spec.md`)
+| Escenario `spec.md` | Cobertura Principal |
+| :--- | :--- |
+| Escenario 1 (WebP + subida + `PENDING` → `CONFIRMED`) | `webp-image-compressor.spec.ts`, `storage-upload.service.spec.ts`, `players.service.spec.ts` |
+| Escenario 2 (MIME/peso/no soporte WebP bloquea crudo) | `webp-image-compressor.spec.ts`, `image-upload-field.spec.ts`, `storage.service.spec.ts` |
+| Escenario 3 (Rollback/cancelación preserva `CONFIRMED`) | `players.service.spec.ts`, `player-create-form.spec.ts` |
+| Escenario 4 (Reemplazo `PENDING_DELETE` post-commit) | `players.service.spec.ts` |
+| Escenario 5 (Borrado foto/jugador con fallo NOS transitorio) | `players.service.spec.ts` |
+| Escenario 6 (Limpieza `ADMIN` protege `CONFIRMED`) | `storage.service.spec.ts`, `storage-rbac.integration.spec.ts` |
+| Escenario 7 (RBAC `401`/`403` `STAFF`/`PLAYER`) | `storage-rbac.integration.spec.ts` |
+| Escenario 8 (Visualización sin credenciales S3) | `details-player.spec.ts`, `players-table.spec.ts`, chequeo estático de bundle |
+
+---
+
+## 6. Checklist de Aprobación (Gate 2)
+
+- [x] Alineado con `docs/PROJECT_CONTEXT.md`, [ADR-0008](../../adr/0008-object-storage-port-and-transactional-media-lifecycle.md) y reglas de `sql/`, `api-tamanaco/` y `front-tamanaco/`.
+- [x] Contratos BD (40 tablas / 57 FKs / 28 permisos) ↔ TypeORM ↔ API (`ObjectStoragePort`) ↔ Angular (`HttpBackend`) consistentes.
+- [x] **Aprobado por el usuario (Gate 2)** — Implementado, verificado (`PASS`) y pasado por SQA (`PASS`); detenido en Gate 3.

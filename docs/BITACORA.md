@@ -21,6 +21,68 @@
 
 ---
 
+## 2026-12-28 — [SPEC-033] Implementación, Verificación Paralela y SQA en Verde (Neon Object Storage, `ObjectStoragePort` y Subida Directa WebP)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura Rondas 1–2) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
+- **Rama / PR**: `feature/SPEC-033-neon-object-storage-webp-uploads` (creada desde `dev`; sin push ni PR aún)
+- **Commits**: `8883de5`, `de5980c`, `1fbe156`, `31f1edc`
+- **Spec / Diseño / ADR**:
+  - `docs/specs/SPEC-033-neon-object-storage-webp-uploads/{spec,design}.md` (`Listo para Despliegue`)
+  - `docs/adr/0008-object-storage-port-and-transactional-media-lifecycle.md` (`Aceptado`)
+  - Notion: https://app.notion.com/p/44539948fd4481dbb121cdc976b7fa87?pvs=204 (`Listo para Despliegue`)
+- **Cambios realizados**:
+  - **BD (`sql/` — `8883de5`)**: esquema actualizado de **39 → 40 tablas**, **56 → 57 FKs** y **26 → 28 permisos RBAC**. Agregada tabla `MediaObject` (`objectKey UNIQUE`, `CHECK` en `purpose`/`status`/`fileSize`, 3 índices), FK `MediaObject_Profile_FK` (`ON DELETE SET NULL`), `DROP TABLE IF EXISTS MediaObject CASCADE`, permisos `storage:upload` (`ADMIN`, `STAFF`) y `storage:cleanup` (solo `ADMIN`). Creados script aditivo e idempotente `sql/apply-media-object-update.sql` y ejecutor `.agents/scripts/apply-media-object-db.js` (no destructivo; pendiente de ejecutar por el usuario contra Neon dev).
+  - **Backend (`api-tamanaco/` — `de5980c`, `31f1edc`)**: instaladas `@aws-sdk/client-s3` y `@aws-sdk/s3-request-presigner`; documentadas 12 variables `STORAGE_*` en `.env.example`; creado módulo `src/storage/` con puerto **`ObjectStoragePort`** (`OBJECT_STORAGE_PORT`), adaptador **`S3CompatibleStorageAdapter`** (firma estricta `ContentType` + `ContentLength`, `503` si no configurado incluso en `deleteObjects`/`cleanupOrphans`), entidad TypeORM `MediaObject` 1:1 con DDL, `MediaObjectRepository` (`pessimistic_write` + propiedades camelCase en `QueryBuilder`), `PresignUploadDto` (`@Equals('image/webp')`, `@Max(2097152)`) y `CleanupOrphansDto`, `StorageService` (cuota `10` `PENDING`/usuario → `429`, verificación de propiedad `uploadedByProfileKey` y permiso de dominio por `purpose`, `dryRun`, `deleteObjectsBestEffort`), `StorageController` (`POST /storage/presign-upload`, `POST /storage/cleanup-orphans`) y `StorageModule` conectado a `AppModule`/`PlayersModule`. Integrado ciclo transaccional en `PlayersService` (confirmación `PENDING` → `CONFIRMED`, reemplazo/eliminación `PENDING_DELETE` con `DeleteObject` *best-effort* solo post-commit, `deleteById` transaccional, `trim()` en keys y exposición de `photoOneUrl`/`photoTwoUrl` compatibles con URLs legadas `http(s)://`/`data:image/`).
+  - **Frontend (`front-tamanaco/` — `1fbe156`, `31f1edc`)**: creados `webp-image-compressor.ts` (SSR-safe, máx. `1200 px`, `q=0.80`, origen `<= 10 MB`, WebP `<= 2 MB`, error explícito sin subir crudo si no soporta WebP) y `StorageUploadService` (`HttpBackend` sin `Authorization` JWT en el `HTTPS PUT` directo a NOS con progreso `0..100%`). Agregado icono `'upload'` a `icon-registry.ts` (44 iconos). Extendido `image-upload-field` (estados `compressing`/`uploading`/`done`/`error`, `<app-icon>`, `role="progressbar"`, `role="alert"`, accesibilidad teclado, reversión de `localPreviewUrl` cuando `status==='error'` o cambia `initialPreview`, MIME unificado y rechazo de archivo vacío). Actualizados `player.model.ts`, `player-create-form` (deshabilita submit mientras sube, envía `objectKey`), `players-table` y `details-player`.
+- **Verificación y SQA**:
+  - `node .agents/scripts/verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 40 drop tables, 57/57 FKs, 0 errores).
+  - `nest build`: exit `0` | Jest Backend: **`36/36` suites, `193/193` tests PASSED** (incl. 4 suites `src/storage/` + lifecycle en `players.service.spec.ts`).
+  - `tsc -p tsconfig.app.json --noEmit` + `ng build --configuration production`: exit `0`, 3 rutas SSR prerenderizadas, 0 advertencias CSS nuevas.
+  - Vitest Frontend (`SPEC-033`): **`5/5` suites, `18/18` tests PASSED**.
+  - **Verificadores paralelos (`verify_implementation.py`) — Ronda 2**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**). *(Ronda 1 detectó 2 bloqueantes —`cleanupOrphans` no devolvía `503` sin config y `image-upload-field` conservaba `localPreviewUrl` tras error—, ambos corregidos en `31f1edc`.)*
+  - **SQA (`run_sqa_pipeline.py`) — Ronda 1**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**): 0 secretos, 0 SQL concatenado, 0 XSS, 0 `Authorization` JWT en `PUT` prefirmado, escenarios 1–8 cubiertos por pruebas unitarias/integración.
+- **Pendientes / Bloqueos**:
+  - **Esperando aprobación explícita de Gate 3** antes de hacer `git push` o abrir PR hacia `dev`.
+  - Pendiente operativo del usuario: ejecutar `node .agents/scripts/apply-media-object-db.js` contra Neon dev, configurar variables `STORAGE_*` reales en dev/Cloud Run y aplicar política CORS en el bucket NOS (`http://localhost:4200` + dominio Vercel).
+  - Advertencias no bloqueantes registradas en `PROJECT_CONTEXT.md` (`DATABASE_URL_TEST`/Docker offline omitió E2E live-DB y navegador).
+
+---
+
+## 2026-12-28 — [DESIGN-033] Cierre Gate 1 y Diseño Técnico de Neon Object Storage (NOS), `ObjectStoragePort` y Subida WebP (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: `dev` (documentación previa a Gate 2; rama objetivo `feature/SPEC-033-neon-object-storage-webp-uploads`)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-033-neon-object-storage-webp-uploads/spec.md` (`Aprobado` — Gate 1 cerrado 2026-12-28)
+  - `docs/specs/SPEC-033-neon-object-storage-webp-uploads/design.md` (`Pendiente Gate 2`)
+  - `docs/adr/0008-object-storage-port-and-transactional-media-lifecycle.md` (`Propuesto`)
+  - Notion: https://app.notion.com/p/44539948fd4481dbb121cdc976b7fa87?pvs=204 (`Estado: Pendiente Gate 2`)
+- **Cambios realizados**:
+  - **Git (`docs/`)**: actualizado `spec.md` con decisiones congeladas; creados `ADR-0008` y `design.md` completos (diagramas Mermaid de componentes, secuencia y máquina de estados; DDL de `MediaObject` → **40 tablas, 57 FKs, 28 permisos RBAC**; script aditivo e idempotente para Neon dev; puerto `ObjectStoragePort` + `S3CompatibleStorageAdapter`; contratos `/storage/presign-upload` y `/storage/cleanup-orphans`; integración transaccional post-commit en `PlayersService`; frontend WebP + `HttpBackend` sin JWT en `PUT` + extensión `image-upload-field` con `.ui-*`/`<app-icon>`; estrategia de pruebas mapeada a los 8 escenarios).
+  - **Notion**: estado actualizado a `Pendiente Gate 2` con resumen de decisiones congeladas y referencias a `design.md` y `ADR-0008`.
+  - **BD / Backend / Frontend**: sin cambios de código ni SQL en esta fase (pre-Gate 2).
+- **Decisiones tomadas**:
+  - Bucket público controlado (`STORAGE_PUBLIC_BASE_URL`) guardando `objectKey` relativo en `Player.photoOne`/`photoTwo` (API resuelve `photoOneUrl`/`photoTwoUrl` con compatibilidad legada).
+  - Parámetros WebP/TTL: máx. `1200 px`, calidad `0.80`, origen `<= 10 MB`, WebP `<= 2 MB`, presign `PUT` `300 s`, TTL `PENDING` `24 h`, cuota `10` `PENDING` por usuario.
+  - 2 permisos RBAC dedicados: `storage:upload` (`ADMIN`, `STAFF` + permiso de dominio por `purpose`) y `storage:cleanup` (exclusivo `ADMIN`).
+  - Puerto desacoplado `ObjectStoragePort` (`OBJECT_STORAGE_PORT`) + `S3CompatibleStorageAdapter` para facilitar cambio futuro a R2, Supabase o GCS.
+- **Verificación y SQA**: N/A (fase de diseño).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 2** para crear la rama `feature/SPEC-033-neon-object-storage-webp-uploads` e iniciar **Equipo 3 (`team-3-implement` → `team-3-verify` → `team-4-sqa`)**.
+
+---
+
+## 2026-12-28 — [SPEC-033] Análisis de Requisitos: Integración Neon Object Storage (NOS) y Subida Directa WebP (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: `dev` (documentación previa a Gate 1; rama objetivo `feature/SPEC-033-neon-object-storage-webp-uploads`)
+- **Spec / Diseño**: `docs/specs/SPEC-033-neon-object-storage-webp-uploads/spec.md` (Notion: https://app.notion.com/p/44539948fd4481dbb121cdc976b7fa87?pvs=204)
+- **Cambios realizados**:
+  - **Notion**: creada la ficha `SPEC-033` en *Requisitos y Prototipos por Módulo* (`Módulo: Cuentas`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`). *(Propiedad `Spec en Git` omitida por quirk MCP en nombres con espacios; ruta exacta incluida en el cuerpo de la página).*
+  - **Git (`docs/specs/`)**: redactado `spec.md` alineado con `docs/diagrams/02-contenedores-tamanaco.drawio`, cubriendo los 5 pilares (compresión WebP cliente, subida directa S3 con URLs prefirmadas `PUT`, tabla y máquina de estados `MediaObject` con borrado post-commit y limpieza de huérfanos `ADMIN`, visualización en jugadores y configuración/CORS segura), `RN-1` a `RN-10` y 8 criterios de aceptación *Given/When/Then*.
+  - **BD / Backend / Frontend**: sin cambios de código ni SQL en esta fase (pre-Gate 1).
+- **Decisiones tomadas**: ninguna congelada todavía; 3 preguntas abiertas documentadas en `spec.md` (lectura pública vs prefirmada `GET` y formato guardado en `Player.photoOne`/`photoTwo`, parámetros de compresión/TTL por defecto y reutilización de los 26 permisos RBAC vs nuevos slugs).
+- **Verificación y SQA**: N/A (fase de requisitos).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 1** y respuesta a las 3 preguntas abiertas antes de iniciar **Equipo 2 — Diseño Técnico (`team-2-design`)**.
+
+---
+
 ## 2026-12-27 — [FIX] Diagnóstico y endurecimiento de eliminación de cuentas (`DELETE /accounts/profiles/:profileKey`)
 - **Equipo / Fase**: Diagnóstico + Fix puntual (Backend / Frontend) — Rama `fix/accounts-delete-error`
 - **Rama / PR**: `fix/accounts-delete-error` (creada desde `dev` `9145a17`; sin push ni PR aún)

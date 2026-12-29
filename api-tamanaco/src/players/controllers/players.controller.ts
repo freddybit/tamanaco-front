@@ -25,8 +25,11 @@ export class PlayersController {
 
   @RequirePermissions('players:create')
   @Post()
-  create(@Body() createPlayerDto: CreatePlayerDto) {
-    return this.playersService.create(createPlayerDto);
+  create(
+    @Body() createPlayerDto: CreatePlayerDto,
+    @CurrentUser() user?: AuthUserDto,
+  ) {
+    return this.playersService.create(createPlayerDto, user);
   }
 
   @RequirePermissions('players:read')
@@ -64,8 +67,9 @@ export class PlayersController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updatePlayerDto: UpdatePlayerDto,
+    @CurrentUser() user?: AuthUserDto,
   ) {
-    return this.playersService.update(id, updatePlayerDto);
+    return this.playersService.update(id, updatePlayerDto, user);
   }
 
   @RequirePermissions('players:delete')

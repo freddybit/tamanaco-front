@@ -30,7 +30,10 @@ describe('DetailsPlayer (SPEC-031)', () => {
           playerStatus: [{ playerStatusKey: 1, playerStatusDate: '2026-12-01', Status_statusKey: 1, Player_profileKey: 10, status: { statusKey: 1, statusName: 'Al día' } }],
           account: { accountKey: 9, accountNumber: 100010, statusAccount: 'ACTIVE', balance: -20, creditLimit: 50, currency: 'USD', lastPaymentDate: '2026-12-01' },
           stats: { statsKey: 1, matchesPlayed: 10, matchesWon: 7, matchesLost: 3, averageMatchesWon: 0.7, setsWon: 15, setsLost: 8, averageSetsWon: 0.65, gamesWon: 102, gamesLost: 78, averageGamesWon: 0.56 },
-          photoTwo: 'data:image/png;base64,abc',
+          photoOne: 'players/hero.webp',
+          photoOneUrl: 'https://cdn.tamanaco.test/players/hero.webp',
+          photoTwo: 'players/second.webp',
+          photoTwoUrl: 'https://cdn.tamanaco.test/players/second.webp',
         }),
       ),
     };
@@ -64,5 +67,10 @@ describe('DetailsPlayer (SPEC-031)', () => {
     expect(text).toContain('Editar jugador');
     expect(text).toContain('Ver relación de cuenta');
     expect(text).toContain('Fotografía secundaria');
+    const imgs = Array.from(
+      fixture.nativeElement.querySelectorAll('img'),
+    ) as HTMLImageElement[];
+    expect(imgs.some((img) => img.src.includes('https://cdn.tamanaco.test/players/hero.webp'))).toBe(true);
+    expect(imgs.some((img) => img.src.includes('https://cdn.tamanaco.test/players/second.webp'))).toBe(true);
   });
 });

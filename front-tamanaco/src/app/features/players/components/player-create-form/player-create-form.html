@@ -99,14 +99,20 @@
         <image-upload-field
           id="photoOne"
           label="Foto Principal (Perfil)"
-          [initialPreview]="form.controls.photoOne.value"
+          [initialPreview]="photoOnePreview()"
+          [status]="photoOneState().status"
+          [progress]="photoOneState().progress"
+          [externalError]="photoOneState().error"
           (fileSelected)="onPhotoSelected('photoOne', $event)"
           (fileRemoved)="onPhotoRemoved('photoOne')"
         />
         <image-upload-field
           id="photoTwo"
           label="Foto Secundaria (Carnet)"
-          [initialPreview]="form.controls.photoTwo.value"
+          [initialPreview]="photoTwoPreview()"
+          [status]="photoTwoState().status"
+          [progress]="photoTwoState().progress"
+          [externalError]="photoTwoState().error"
           (fileSelected)="onPhotoSelected('photoTwo', $event)"
           (fileRemoved)="onPhotoRemoved('photoTwo')"
         />
@@ -333,9 +339,9 @@
     <button
       type="submit"
       class="btn-submit"
-      [disabled]="form.invalid || hasDuplicateCategories()"
+      [disabled]="form.invalid || hasDuplicateCategories() || isUploadingPhotos()"
     >
-      {{ submitLabel() }}
+      {{ isUploadingPhotos() ? 'Subiendo imágenes...' : submitLabel() }}
     </button>
   </footer>
 </form>

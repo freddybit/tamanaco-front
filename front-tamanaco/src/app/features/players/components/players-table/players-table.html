@@ -46,8 +46,8 @@
               <td>
                 @if (cell.column.id === 'firstName') {
                   <div class="player-cell">
-                    @if (row.original.photoOne) {
-                      <img [src]="row.original.photoOne" [alt]="fullName(row.original)" class="mini-photo" />
+                    @if (row.original.photoOneUrl || row.original.photoOne) {
+                      <img [src]="row.original.photoOneUrl || row.original.photoOne" [alt]="fullName(row.original)" class="mini-photo" />
                     } @else {
                       <span class="mini-avatar">{{ initials(row.original) }}</span>
                     }

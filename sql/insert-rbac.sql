@@ -1,6 +1,6 @@
 -- Semilla idempotente de Roles y Permisos RBAC (SPEC-013)
 -- 3 roles iniciales: ADMIN, STAFF, PLAYER
--- 26 permisos por módulo (backoffice, accounts, players, payments, categories, tournaments, matches)
+-- 28 permisos por módulo (backoffice, accounts, players, payments, categories, tournaments, matches, storage)
 
 INSERT INTO Role (roleName, roleDescription) VALUES
     ('ADMIN', 'Administrador general del Club Tamanaco con control total sobre todos los módulos y gestión de cuentas'),
@@ -47,10 +47,14 @@ INSERT INTO Permission (module, slug, description) VALUES
     ('matches', 'matches:read', 'Consultar partidos, sets, estadísticas y canchas'),
     ('matches', 'matches:create', 'Crear partidos, sets y asignaciones de cancha'),
     ('matches', 'matches:update', 'Actualizar resultados, estados de partido y sets'),
-    ('matches', 'matches:delete', 'Eliminar partidos y registros asociados')
+    ('matches', 'matches:delete', 'Eliminar partidos y registros asociados'),
+
+    -- Almacenamiento de Objetos (NOS / SPEC-033)
+    ('storage', 'storage:upload', 'Solicitar URLs prefirmadas de subida hacia el almacenamiento de objetos'),
+    ('storage', 'storage:cleanup', 'Ejecutar limpieza administrativa de objetos huérfanos o pendientes de borrado')
 ON CONFLICT (slug) DO NOTHING;
 
--- ADMIN: todos los permisos (26)
+-- ADMIN: todos los permisos (28)
 INSERT INTO RolePermission (Permission_permissionKey, Role_roleKey)
 SELECT p.permissionKey, r.roleKey
 FROM Permission p
@@ -58,7 +62,7 @@ CROSS JOIN Role r
 WHERE r.roleName = 'ADMIN'
 ON CONFLICT (Permission_permissionKey, Role_roleKey) DO NOTHING;
 
--- STAFF: acceso backoffice + CRUD players/tournaments/matches + lectura payments/categories (15)
+-- STAFF: acceso backoffice + CRUD players/tournaments/matches + lectura payments/categories + storage:upload (16)
 INSERT INTO RolePermission (Permission_permissionKey, Role_roleKey)
 SELECT p.permissionKey, r.roleKey
 FROM Permission p
@@ -78,7 +82,8 @@ WHERE p.slug IN (
     'matches:update',
     'matches:delete',
     'payments:read',
-    'categories:read'
+    'categories:read',
+    'storage:upload'
 )
 ON CONFLICT (Permission_permissionKey, Role_roleKey) DO NOTHING;
 

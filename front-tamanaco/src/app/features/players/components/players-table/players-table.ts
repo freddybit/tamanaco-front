@@ -53,6 +53,7 @@ export class PlayersTable {
         birthday: player.birthday,
         sex: player.sex,
         photoOne: player.photoOne,
+        photoOneUrl: player.photoOneUrl,
         docNumber,
         categories,
         clubName,

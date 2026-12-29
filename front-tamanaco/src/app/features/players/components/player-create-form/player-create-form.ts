@@ -14,6 +14,7 @@ import { Subscription } from 'rxjs';
 import { CreatePlayerPayload, Player } from '../../../../shared/models/player.model';
 import { ClubService } from '../../../../shared/services/club.service';
 import { PlacesService } from '../../../../shared/services/place.service';
+import { StorageUploadService } from '../../../../shared/services/storage-upload.service';
 import { TennisCategoriesService } from '../../../../shared/services/tennis-category.service';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { FormField } from '../../../../shared/ui/molecules/form-field/form-field';
@@ -21,7 +22,10 @@ import {
   SelectField,
   SelectOption,
 } from '../../../../shared/ui/molecules/select-field/select-field';
-import { ImageUploadField } from '../../../../shared/ui/molecules/image-upload-field/image-upload-field';
+import {
+  ImageUploadField,
+  ImageUploadStatus,
+} from '../../../../shared/ui/molecules/image-upload-field/image-upload-field';
 import { AuthService } from '../../../auth/services/auth.service';
 import {
   CatalogCreatedEvent,
@@ -52,11 +56,33 @@ export class PlayerCreateForm implements OnInit {
   private readonly clubsService = inject(ClubService);
   private readonly placesService = inject(PlacesService);
   private readonly tennisCategoriesService = inject(TennisCategoriesService);
+  private readonly storageUploadService = inject(StorageUploadService);
   private readonly destroyRef = inject(DestroyRef);
   readonly authService = inject(AuthService);
 
   private readonly rowSubscriptions = new WeakMap<PlayerCategoryGroup, Subscription[]>();
   private readonly globalSubscriptions: Subscription[] = [];
+  private readonly photoUploadSubscriptions = new Map<'photoOne' | 'photoTwo', Subscription>();
+
+  readonly photoOnePreview = signal<string | null>(null);
+  readonly photoTwoPreview = signal<string | null>(null);
+  readonly photoOneState = signal<{
+    status: ImageUploadStatus;
+    progress: number;
+    error: string | null;
+  }>({ status: 'idle', progress: 0, error: null });
+  readonly photoTwoState = signal<{
+    status: ImageUploadStatus;
+    progress: number;
+    error: string | null;
+  }>({ status: 'idle', progress: 0, error: null });
+  readonly isUploadingPhotos = computed(
+    () =>
+      this.photoOneState().status === 'compressing' ||
+      this.photoOneState().status === 'uploading' ||
+      this.photoTwoState().status === 'compressing' ||
+      this.photoTwoState().status === 'uploading',
+  );
 
   readonly clubOptions = signal<SelectOption[]>([]);
   readonly countryOptions = signal<SelectOption[]>([]);
@@ -184,6 +210,12 @@ export class PlayerCreateForm implements OnInit {
   }
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      for (const sub of this.photoUploadSubscriptions.values()) {
+        sub.unsubscribe();
+      }
+      this.photoUploadSubscriptions.clear();
+    });
     this.attachCategoryRowListeners(this.categories.at(0));
     this.loadInitialCatalogs();
     this.setupCascadeListeners();
@@ -283,6 +315,10 @@ export class PlayerCreateForm implements OnInit {
     }
 
     this.rebuildCategoriesFromPlayer(player);
+    this.photoOnePreview.set(player.photoOneUrl || player.photoOne || null);
+    this.photoTwoPreview.set(player.photoTwoUrl || player.photoTwo || null);
+    this.photoOneState.set({ status: 'idle', progress: 0, error: null });
+    this.photoTwoState.set({ status: 'idle', progress: 0, error: null });
 
     this.form.patchValue(
       {
@@ -665,22 +701,90 @@ export class PlayerCreateForm implements OnInit {
     this.activeCatalogModal.set(null);
   }
 
+  private setPhotoState(
+    field: 'photoOne' | 'photoTwo',
+    next: { status: ImageUploadStatus; progress: number; error: string | null },
+  ): void {
+    if (field === 'photoOne') {
+      this.photoOneState.set(next);
+    } else {
+      this.photoTwoState.set(next);
+    }
+  }
+
+  private extractUploadError(err: unknown): string {
+    if (err instanceof Error && err.message) {
+      return err.message;
+    }
+    const httpErr = err as { status?: number; error?: { message?: string | string[] } };
+    const apiMsg = httpErr?.error?.message;
+    if (Array.isArray(apiMsg) && apiMsg.length > 0) return apiMsg.join(' ');
+    if (typeof apiMsg === 'string' && apiMsg.trim()) return apiMsg;
+    if (httpErr?.status === 429) {
+      return 'Alcanzaste el límite de subidas pendientes. Guarda el formulario o espera un momento.';
+    }
+    if (httpErr?.status === 503) {
+      return 'El almacenamiento de imágenes no está disponible en este momento.';
+    }
+    return 'No se pudo comprimir ni subir la imagen. Intenta nuevamente.';
+  }
+
   onPhotoSelected(field: 'photoOne' | 'photoTwo', file: File): void {
-    const reader = new FileReader();
-    reader.onload = () => {
-      this.form.get(field)?.setValue(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+    this.photoUploadSubscriptions.get(field)?.unsubscribe();
+    this.setPhotoState(field, { status: 'compressing', progress: 10, error: null });
+
+    const sub = this.storageUploadService
+      .compressAndUpload(file, 'player-photo')
+      .subscribe({
+        next: (event) => {
+          if (event.stage === 'uploading') {
+            this.setPhotoState(field, {
+              status: 'uploading',
+              progress: event.progress,
+              error: null,
+            });
+          } else if (event.stage === 'done' && event.objectKey) {
+            this.form.get(field)?.setValue(event.objectKey);
+            if (field === 'photoOne') {
+              this.photoOnePreview.set(event.publicUrl ?? this.photoOnePreview());
+            } else {
+              this.photoTwoPreview.set(event.publicUrl ?? this.photoTwoPreview());
+            }
+            this.setPhotoState(field, {
+              status: 'done',
+              progress: 100,
+              error: null,
+            });
+          }
+        },
+        error: (err) => {
+          this.setPhotoState(field, {
+            status: 'error',
+            progress: 0,
+            error: this.extractUploadError(err),
+          });
+        },
+      });
+
+    this.photoUploadSubscriptions.set(field, sub);
   }
 
   onPhotoRemoved(field: 'photoOne' | 'photoTwo'): void {
+    this.photoUploadSubscriptions.get(field)?.unsubscribe();
+    this.photoUploadSubscriptions.delete(field);
     this.form.get(field)?.setValue(null);
+    if (field === 'photoOne') {
+      this.photoOnePreview.set(null);
+    } else {
+      this.photoTwoPreview.set(null);
+    }
+    this.setPhotoState(field, { status: 'idle', progress: 0, error: null });
   }
 
   onSubmit(): void {
     this.syncCategorySelections();
 
-    if (this.form.invalid || this.hasDuplicateCategories()) {
+    if (this.form.invalid || this.hasDuplicateCategories() || this.isUploadingPhotos()) {
       this.form.markAllAsTouched();
       return;
     }
