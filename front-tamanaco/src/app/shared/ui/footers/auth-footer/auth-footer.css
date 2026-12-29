@@ -9,10 +9,10 @@ footer {
   min-width: 0;
   min-height: 54px;
   padding: 0.75rem 2rem;
-  background: #ffffff;
-  border-top: 1px solid #e2e8f0;
-  color: #64748b;
-  font-size: 0.84rem;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
 
 section {
@@ -22,7 +22,7 @@ section {
 }
 
 a {
-  color: var(--btn-color, #1c47c6);
+  color: var(--primary);
   font-weight: 600;
   text-decoration: none;
 }
