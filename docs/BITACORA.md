@@ -21,6 +21,38 @@
 
 ---
 
+## 2026-12-29 — [SPEC-038] Implementación, Verificación Paralela y SQA en Verde (Metadatos, Legales y Seguridad)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura Rondas 1 y 2) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
+- **Rama / Commits**: `feature/SPEC-038-app-metadata-legal-pages-and-security-hardening` (`0ba6211` Gate 2, `59f1280` backend, `486735b` frontend/CI, `719bc8c` fix guards/specs)
+- **Spec / Diseño**: `docs/specs/SPEC-038-app-metadata-legal-pages-and-security-hardening/{spec,design}.md`
+- **Notion**: https://app.notion.com/p/44539948fd4481c8a9d9c2ef90592438?pvs=204 (`Listo para Despliegue`)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: **0 cambios DDL ni semillas** (40 tablas, 57 FKs, 28 permisos RBAC).
+  - **Backend (`api-tamanaco/` — `59f1280`)**:
+    - Dependencias: `+helmet`, `+@nestjs/throttler`, `-mysql2`.
+    - `main.ts`: `trust proxy = 1` (Cloud Run), `disable('x-powered-by')`, `helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } })` y límite `json`/`urlencoded` de `1mb`.
+    - `app.module.ts` / `app.controller.ts` / `auth.controller.ts`: `ThrottlerGuard` global (`120/min`), `@Throttle` en `POST /auth/login` (`8/min`, configurable vía `THROTTLE_LOGIN_LIMIT`), `@SkipThrottle()` en `GET /health`, y TLS estricto hacia PostgreSQL (`DB_SSL_REJECT_UNAUTHORIZED`, default `true`).
+    - Auth & DTOs: `LoginDto` (`@MaxLength(255/72)`), `BCRYPT_SALT_ROUNDS = 12` (retrocompatible con `10`), `Profile.hashPassword` con `select: false` (y `addSelect` solo en login), migración de `CreatePlaceDto`/`CreatePlayerClubDto`/`CreateVerificationDto` a `class-validator`, `@MaxLength(500)` + `SAFE_MEDIA_REF_REGEX` en `CreatePlayerDto.photoOne`/`photoTwo`.
+    - Nuevo `src/auth/security-hardening.integration.spec.ts` (`5/5` tests).
+  - **Frontend & CI (`front-tamanaco/`, `.github/workflows/ci.yml` — `486735b`, `719bc8c`)**:
+    - `index.html` (meta `description`, `theme-color: #041162`, `author`, `canonical`, Open Graph `es_VE` y Twitter Card), `public/manifest.webmanifest`, `public/robots.txt` y `TamanacoTitleStrategy` (títulos dinámicos por ruta).
+    - `vercel.json`: 6 cabeceras HTTP (`HSTS`, `nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy` y `CSP` calibrado para Cloud Run, Neon Storage y `blob:`/`data:`).
+    - Páginas públicas prerenderizadas `/legal/privacidad` y `/legal/terminos` bajo `AuthLayout` (`tamanaco.ven@gmail.com`, **Tamanaco Asociación Deportiva**, Neon/Cloud Run/Vercel, `localStorage` sin cookies de rastreo, flyers 9:16 y menores/LOPNNA), enlazadas desde `auth-footer`, `backoffice-footer`, `login` y `player-self-profile` (`player-self-profile.css` sin modificar).
+    - `AuthService` + `authGuard`/`playerSelfGuard` preservan token ante errores transitorios `0`/`5xx` y solo limpian sesión ante `401`/`403` (o usuario autenticado sin permisos válidos).
+    - `login.ts`/`login.html`: `maxlength` `255`/`72` y manejo de `429`.
+    - `ci.yml`: `THROTTLE_LOGIN_LIMIT: '100'` en job E2E y `npm audit --omit=dev --audit-level=high` (`continue-on-error: true`).
+    - Tests: nuevos `tamanaco-title.strategy.spec.ts`, `privacy-policy.spec.ts`, `terms-of-use.spec.ts`; ampliados `auth.service.spec.ts`, `auth.guard.spec.ts`; `provideRouter([])` añadido en specs de footers/layouts.
+- **Verificación y SQA**:
+  - `nest build`: exit `0` | `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 40 drop tables, 57/57 FKs, 0 errores).
+  - Jest Backend: **`43/43` suites, `249/249` tests PASSED**.
+  - `tsc --noEmit`: exit `0` | `ng build --configuration production`: exit `0` (**`761.16 kB`** inicial, **`0` warnings CSS `anyComponentStyle`**, **`6` rutas SSR prerenderizadas** incl. `/legal/privacidad` y `/legal/terminos`).
+  - Vitest (`SPEC-038` targeted): **`9/9` suites, `36/36` tests PASSED** (incl. footers/layouts `7/7` tras `719bc8c`).
+  - **Equipo 3 (`verify_implementation.py`)**: Ronda 1 detectó 2 bloqueantes en frontend (guards llamando `clearSession()` en `5xx`/red y specs de footers/layouts sin `provideRouter([])`, corregidos en `719bc8c`); **Ronda 2: `PASS`** (`db`, `backend`, `frontend` — `0` bloqueantes).
+  - **Equipo 4 (`run_sqa_pipeline.py`)**: **`PASS`** (`static`, `dynamic` — `0` defectos; E2E live-DB omitido porque `DATABASE_URL_TEST`/Docker puerto `5433` están offline).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 3 (`SPEC-038`)** para `git push`, creación de PR hacia `dev` (y release a `main` si el usuario lo indica). Advertencias no bloqueantes registradas en `PROJECT_CONTEXT.md`.
+
+---
+
 ## 2026-12-29 — [DESIGN-038] Diseño Técnico de Metadatos, Páginas Legales y Endurecimiento de Seguridad (Pendiente Gate 2)
 - **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Detenido en Gate 2**
 - **Rama**: `dev` (sin cambios de código; rama objetivo `feature/SPEC-038-app-metadata-legal-pages-and-security-hardening`)
