@@ -10,12 +10,14 @@ import {
   drawLeagueFooters,
   drawLeagueHeader,
   drawPdfTable,
+  mixHexWithWhite,
   normalizePdfAccent,
   PDF_COLORS,
   type PdfDoc,
   type PdfLayoutState,
   type PdfTableColumn,
   type PdfTableRow,
+  pickReadableInkOnLight,
   pickReadableTextColor,
   sanitizeDownloadFilename,
 } from '../../payments/utils/pdf-layout.util';
@@ -31,6 +33,21 @@ import {
   type PdfBracketNodeBox,
   type PdfBracketPagePlan,
 } from '../utils/bracket-pdf-layout.util';
+
+interface TournamentPdfPalette {
+  primary: string;
+  secondary: string;
+  tertiary: string;
+  primaryInk: string;
+  secondaryInk: string;
+  tertiaryInk: string;
+  qualifiedBg: string;
+  winnerBg: string;
+  pendingBorder: string;
+  pendingLine: string;
+  advancedLine: string;
+  rulesBg: string;
+}
 
 const TIEBREAKER_LABELS: Record<TiebreakerCriterion, string> = {
   POINTS: 'Puntos',
@@ -55,6 +72,32 @@ const BRACKET_EXPORT_FORMATS = new Set([
   'DOUBLE_ELIMINATION',
   'CUSTOM',
 ]);
+
+function resolvePalette(tournament: {
+  primaryColor?: string | null;
+  secondaryColor?: string | null;
+  tertiaryColor?: string | null;
+}): TournamentPdfPalette {
+  const primary = normalizePdfAccent(tournament.primaryColor, PDF_COLORS.navy);
+  const secondary = normalizePdfAccent(tournament.secondaryColor, PDF_COLORS.royal);
+  const tertiary = normalizePdfAccent(tournament.tertiaryColor, PDF_COLORS.tennis);
+  const tertiaryOnLight = pickReadableInkOnLight(tertiary);
+
+  return {
+    primary,
+    secondary,
+    tertiary,
+    primaryInk: pickReadableInkOnLight(primary),
+    secondaryInk: pickReadableInkOnLight(secondary),
+    tertiaryInk: tertiaryOnLight,
+    qualifiedBg: mixHexWithWhite(tertiary, 0.86),
+    winnerBg: mixHexWithWhite(tertiary, 0.82),
+    pendingBorder: mixHexWithWhite(secondary, 0.45),
+    pendingLine: mixHexWithWhite(secondary, 0.35),
+    advancedLine: tertiaryOnLight === PDF_COLORS.ink ? primary : tertiary,
+    rulesBg: mixHexWithWhite(secondary, 0.93),
+  };
+}
 
 function formatSetSummary(
   sets: Array<{
@@ -126,12 +169,15 @@ export class TournamentsPdfExportService {
       );
     }
 
-    const standings = await this.standingsService.getStageStandings(tourKey, stageKey);
-    const accent = normalizePdfAccent(tournament.primaryColor);
-    const secondaryAccent = tournament.secondaryColor
-      ? normalizePdfAccent(tournament.secondaryColor)
-      : undefined;
+    const [standings, globalStandings] = await Promise.all([
+      this.standingsService.getStageStandings(tourKey, stageKey),
+      this.standingsService.getGlobalStandings(tourKey, {
+        stageKey,
+        normalizeByPlayed: false,
+      }),
+    ]);
 
+    const palette = resolvePalette(tournament);
     const margin = 34;
     const doc = new PDFDocument({
       size: 'LETTER',
@@ -149,8 +195,10 @@ export class TournamentsPdfExportService {
       periodText: `${stage.stageName} · ${modalityLabel} · ${catLabel}`,
       issuedAt,
       margin,
-      accentColor: accent,
-      secondaryAccentColor: secondaryAccent,
+      accentColor: palette.primary,
+      secondaryAccentColor: palette.secondary,
+      tertiaryAccentColor: palette.tertiary,
+      showTopBand: true,
     });
 
     const state: PdfLayoutState = { y: startY, margin, contentWidth };
@@ -163,23 +211,24 @@ export class TournamentsPdfExportService {
     const ptsText = `Puntuación: V ${cfg.pointsWin ?? 3} · D ${cfg.pointsLoss ?? 1} · WO+ ${cfg.pointsWalkoverWin ?? 3} · WO- ${cfg.pointsWalkoverLoss ?? 0}`;
 
     doc
-      .roundedRect(margin, state.y, contentWidth, 30, 4)
-      .fillAndStroke(PDF_COLORS.cardBg, PDF_COLORS.border);
+      .roundedRect(margin, state.y, contentWidth, 34, 4)
+      .fillAndStroke(palette.rulesBg, mixHexWithWhite(palette.secondary, 0.65));
+    doc.rect(margin, state.y, 3.5, 34).fill(palette.secondary);
     doc
-      .fillColor(PDF_COLORS.muted)
+      .fillColor(palette.secondaryInk)
       .font('Helvetica-Bold')
-      .fontSize(7.2)
-      .text(ptsText, margin + 10, state.y + 6, { width: contentWidth - 20 });
+      .fontSize(7.3)
+      .text(ptsText, margin + 11, state.y + 7, { width: contentWidth - 22 });
     doc
       .fillColor(PDF_COLORS.ink)
       .font('Helvetica')
       .fontSize(7.1)
-      .text(`Desempates: ${tbText || 'Por defecto'}`, margin + 10, state.y + 17, {
-        width: contentWidth - 20,
+      .text(`Desempates: ${tbText || 'Por defecto'}`, margin + 11, state.y + 19, {
+        width: contentWidth - 22,
         lineBreak: false,
         ellipsis: true,
       });
-    state.y += 42;
+    state.y += 46;
 
     // Columns sum = 544 pt (LETTER width 612 - 2*34 = 544)
     const columns: PdfTableColumn[] = [
@@ -204,7 +253,8 @@ export class TournamentsPdfExportService {
                 ? 'Empate'
                 : '—';
         return {
-          highlightBg: r.qualified ? '#F0FDF4' : r.isTied ? '#FFFBEB' : undefined,
+          highlightBg: r.qualified ? palette.qualifiedBg : r.isTied ? '#FFFBEB' : undefined,
+          rowAccentBarColor: r.qualified ? palette.tertiary : undefined,
           cells: [
             { text: String(r.position), bold: true, align: 'center' },
             { text: r.label, bold: r.qualified },
@@ -212,7 +262,7 @@ export class TournamentsPdfExportService {
             { text: `${r.won}-${r.lost}`, align: 'center' },
             { text: `${r.setsWon}-${r.setsLost} (${formatDiff(r.setsDiff)})`, align: 'center' },
             { text: `${r.gamesWon}-${r.gamesLost} (${formatDiff(r.gamesDiff)})`, align: 'center' },
-            { text: String(r.points), bold: true, color: accent, align: 'center' },
+            { text: String(r.points), bold: true, color: palette.primaryInk, align: 'center' },
             {
               text: statusLabel,
               bold: r.qualified,
@@ -232,13 +282,20 @@ export class TournamentsPdfExportService {
         columns,
         rows,
         emptyMessage: 'Sin participantes asignados en este grupo.',
-        headerBgColor: accent,
+        headerBgColor: palette.primary,
+        sectionAccentColor: palette.primary,
+        sectionBarColor: palette.secondary,
+        headerHeight: 23,
+        padX: 6,
+        padY: 6,
+        minRowHeight: 23,
       });
     }
 
     if ((standings.bestRunnersUp ?? []).length > 0) {
       const runnerRows: PdfTableRow[] = standings.bestRunnersUp.map((r, idx) => ({
-        highlightBg: '#EEF2FF',
+        highlightBg: mixHexWithWhite(palette.secondary, 0.89),
+        rowAccentBarColor: palette.secondary,
         cells: [
           { text: String(idx + 1), bold: true, align: 'center' },
           { text: `${r.label} (${r.groupName})`, bold: true },
@@ -246,8 +303,8 @@ export class TournamentsPdfExportService {
           { text: `${r.won}-${r.lost}`, align: 'center' },
           { text: `${r.setsWon}-${r.setsLost} (${formatDiff(r.setsDiff)})`, align: 'center' },
           { text: `${r.gamesWon}-${r.gamesLost} (${formatDiff(r.gamesDiff)})`, align: 'center' },
-          { text: String(r.points), bold: true, color: accent, align: 'center' },
-          { text: 'Clasificado', bold: true, color: PDF_COLORS.royal, align: 'center' },
+          { text: String(r.points), bold: true, color: palette.primaryInk, align: 'center' },
+          { text: 'Clasificado', bold: true, color: palette.secondaryInk, align: 'center' },
         ],
       }));
 
@@ -256,7 +313,81 @@ export class TournamentsPdfExportService {
         columns,
         rows: runnerRows,
         emptyMessage: 'No aplica.',
-        headerBgColor: accent,
+        headerBgColor: palette.secondary,
+        sectionAccentColor: palette.secondary,
+        sectionBarColor: palette.tertiary,
+        headerHeight: 23,
+        padX: 6,
+        padY: 6,
+        minRowHeight: 23,
+      });
+    }
+
+    // Consolidated Global Standings section (columns sum = 544 pt)
+    const globalRows = globalStandings?.rows ?? [];
+    if (globalRows.length > 0) {
+      const globalCols: PdfTableColumn[] = [
+        { header: '#', width: 22, align: 'center' },
+        { header: 'Participante', width: 162, align: 'left' },
+        { header: 'Grupo', width: 58, align: 'center' },
+        { header: 'Pos.', width: 30, align: 'center' },
+        { header: 'PJ', width: 24, align: 'center' },
+        { header: 'G-P', width: 34, align: 'center' },
+        { header: 'Sets', width: 52, align: 'center' },
+        { header: 'Games', width: 56, align: 'center' },
+        { header: 'Pts', width: 32, align: 'center' },
+        { header: 'Estado', width: 74, align: 'center' },
+      ];
+
+      const gTableRows: PdfTableRow[] = globalRows.map((r) => {
+        const statusLabel =
+          r.qualifiedVia === 'BEST_RUNNER_UP'
+            ? 'Mejor 2°/3°'
+            : r.qualified
+              ? 'Clasificado'
+              : r.isTied
+                ? 'Empate'
+                : '—';
+        return {
+          highlightBg: r.qualified ? palette.qualifiedBg : r.isTied ? '#FFFBEB' : undefined,
+          rowAccentBarColor: r.qualified ? palette.tertiary : undefined,
+          cells: [
+            { text: String(r.position), bold: true, align: 'center' },
+            { text: r.label, bold: r.qualified },
+            { text: r.groupName, align: 'center' },
+            { text: `#${r.groupPosition}`, align: 'center' },
+            { text: String(r.played), align: 'center' },
+            { text: `${r.won}-${r.lost}`, align: 'center' },
+            { text: `${r.setsWon}-${r.setsLost} (${formatDiff(r.setsDiff)})`, align: 'center' },
+            { text: `${r.gamesWon}-${r.gamesLost} (${formatDiff(r.gamesDiff)})`, align: 'center' },
+            { text: String(r.points), bold: true, color: palette.primaryInk, align: 'center' },
+            {
+              text: statusLabel,
+              bold: r.qualified,
+              color: r.qualified
+                ? PDF_COLORS.green
+                : r.isTied
+                  ? PDF_COLORS.amber
+                  : PDF_COLORS.subtle,
+              align: 'center',
+            },
+          ],
+        };
+      });
+
+      drawPdfTable(doc, state, {
+        title: 'Tabla General Consolidada',
+        columns: globalCols,
+        rows: gTableRows,
+        emptyMessage: 'Sin participantes consolidados.',
+        headerBgColor: palette.secondary,
+        sectionAccentColor: palette.secondary,
+        sectionBarColor: palette.tertiary,
+        headerHeight: 23,
+        padX: 6,
+        padY: 6,
+        minRowHeight: 23,
+        fontSize: 7.1,
       });
     }
 
@@ -288,11 +419,7 @@ export class TournamentsPdfExportService {
       normalizeByPlayed: options?.normalizeByPlayed,
     });
 
-    const accent = normalizePdfAccent(tournament.primaryColor);
-    const secondaryAccent = tournament.secondaryColor
-      ? normalizePdfAccent(tournament.secondaryColor)
-      : undefined;
-
+    const palette = resolvePalette(tournament);
     const margin = 32;
     const doc = new PDFDocument({
       size: 'LETTER',
@@ -311,12 +438,14 @@ export class TournamentsPdfExportService {
     const contentWidth = doc.page.width - margin * 2; // 728 pt
 
     const startY = drawLeagueHeader(doc, {
-      title: `Tabla General — ${tournament.tourName}`,
-      periodText: `${modalityLabel} · ${catLabel} · ${scopeLabel}${globalData.normalizeByPlayed ? ' · Normalizada por PJ' : ''}`,
+      title: tournament.tourName,
+      periodText: `Tabla General · ${modalityLabel} · ${catLabel} · ${scopeLabel}${globalData.normalizeByPlayed ? ' · Normalizada por PJ' : ''}`,
       issuedAt,
       margin,
-      accentColor: accent,
-      secondaryAccentColor: secondaryAccent,
+      accentColor: palette.primary,
+      secondaryAccentColor: palette.secondary,
+      tertiaryAccentColor: palette.tertiary,
+      showTopBand: true,
     });
 
     const state: PdfLayoutState = { y: startY, margin, contentWidth };
@@ -330,23 +459,24 @@ export class TournamentsPdfExportService {
     const infoLine2 = `Desempates: ${tbText || 'Por defecto'}${hasH2H ? '  (H2H omitido entre grupos distintos)' : ''}`;
 
     doc
-      .roundedRect(margin, state.y, contentWidth, 30, 4)
-      .fillAndStroke(PDF_COLORS.cardBg, PDF_COLORS.border);
+      .roundedRect(margin, state.y, contentWidth, 34, 4)
+      .fillAndStroke(palette.rulesBg, mixHexWithWhite(palette.secondary, 0.65));
+    doc.rect(margin, state.y, 3.5, 34).fill(palette.secondary);
     doc
-      .fillColor(PDF_COLORS.muted)
+      .fillColor(palette.secondaryInk)
       .font('Helvetica-Bold')
-      .fontSize(7.2)
-      .text(infoLine1, margin + 10, state.y + 6, { width: contentWidth - 20 });
+      .fontSize(7.3)
+      .text(infoLine1, margin + 11, state.y + 7, { width: contentWidth - 22 });
     doc
       .fillColor(PDF_COLORS.ink)
       .font('Helvetica')
       .fontSize(7.1)
-      .text(infoLine2, margin + 10, state.y + 17, {
-        width: contentWidth - 20,
+      .text(infoLine2, margin + 11, state.y + 19, {
+        width: contentWidth - 22,
         lineBreak: false,
         ellipsis: true,
       });
-    state.y += 42;
+    state.y += 46;
 
     const showNorm = Boolean(globalData.normalizeByPlayed);
     // Content width = 728 pt
@@ -397,13 +527,13 @@ export class TournamentsPdfExportService {
         { text: `${r.won}-${r.lost}`, align: 'center' as const },
         { text: `${r.setsWon}-${r.setsLost} (${formatDiff(r.setsDiff)})`, align: 'center' as const },
         { text: `${r.gamesWon}-${r.gamesLost} (${formatDiff(r.gamesDiff)})`, align: 'center' as const },
-        { text: String(r.points), bold: true, color: accent, align: 'center' as const },
+        { text: String(r.points), bold: true, color: palette.primaryInk, align: 'center' as const },
       ];
       if (showNorm) {
         baseCells.push({
           text: Number(r.pointsPerMatch ?? 0).toFixed(2),
           bold: true,
-          color: PDF_COLORS.royal,
+          color: palette.secondaryInk,
           align: 'center' as const,
         });
       }
@@ -425,7 +555,8 @@ export class TournamentsPdfExportService {
       );
 
       return {
-        highlightBg: r.qualified ? '#F0FDF4' : r.isTied ? '#FFFBEB' : undefined,
+        highlightBg: r.qualified ? palette.qualifiedBg : r.isTied ? '#FFFBEB' : undefined,
+        rowAccentBarColor: r.qualified ? palette.tertiary : undefined,
         cells: baseCells,
       };
     });
@@ -435,7 +566,13 @@ export class TournamentsPdfExportService {
       columns,
       rows,
       emptyMessage: 'Aún no hay fases de grupos o sistema suizo con participantes.',
-      headerBgColor: accent,
+      headerBgColor: palette.primary,
+      sectionAccentColor: palette.primary,
+      sectionBarColor: palette.secondary,
+      headerHeight: 23,
+      padX: 6,
+      padY: 6,
+      minRowHeight: 23,
       fontSize: 7.2,
     });
 
@@ -475,12 +612,7 @@ export class TournamentsPdfExportService {
       );
     }
 
-    const accent = normalizePdfAccent(tournament.primaryColor);
-    const secondaryAccent = tournament.secondaryColor
-      ? normalizePdfAccent(tournament.secondaryColor)
-      : undefined;
-    const accentText = pickReadableTextColor(accent);
-
+    const palette = resolvePalette(tournament);
     const pages = computeBracketPdfPages(
       stage.matches as unknown as PdfBracketMatch[],
       stage.stageName,
@@ -501,12 +633,10 @@ export class TournamentsPdfExportService {
     pages.forEach((plan, pageIdx) => {
       if (pageIdx > 0) doc.addPage();
       this.drawBracketPage(doc, plan, {
-        title: `${tournament.tourName} — ${plan.pageTitle}`,
-        subtitle: `${plan.subtitle} · ${modalityLabel} · ${catLabel}`,
+        title: tournament.tourName,
+        subtitle: `${plan.pageTitle} · ${plan.subtitle} · ${modalityLabel} · ${catLabel}`,
         issuedAt,
-        accent,
-        secondaryAccent,
-        accentText,
+        palette,
       });
     });
 
@@ -531,23 +661,31 @@ export class TournamentsPdfExportService {
       title: string;
       subtitle: string;
       issuedAt: string;
-      accent: string;
-      secondaryAccent?: string;
-      accentText: string;
+      palette: TournamentPdfPalette;
     },
   ): void {
     const margin = BRACKET_PDF_PAGE.margin;
+    const { palette } = meta;
+
     drawLeagueHeader(doc, {
       title: meta.title,
       periodText: meta.subtitle,
       issuedAt: meta.issuedAt,
       margin,
-      accentColor: meta.accent,
-      secondaryAccentColor: meta.secondaryAccent,
+      accentColor: palette.primary,
+      secondaryAccentColor: palette.secondary,
+      tertiaryAccentColor: palette.tertiary,
+      showTopBand: true,
     });
 
-    // Round headers
-    for (const round of plan.rounds) {
+    // Round headers: secondary color for early rounds, primary + tertiary accent for Final
+    const lastRoundIdx = plan.rounds.length - 1;
+    plan.rounds.forEach((round, idx) => {
+      const isFinalCol = idx === lastRoundIdx && round.label.toUpperCase() === 'FINAL';
+      const fill = isFinalCol ? palette.primary : palette.secondary;
+      const bar = isFinalCol ? palette.tertiary : palette.primary;
+      const textCol = pickReadableTextColor(fill);
+
       doc
         .roundedRect(
           round.x,
@@ -556,20 +694,28 @@ export class TournamentsPdfExportService {
           BRACKET_PDF_PAGE.roundHeaderHeight,
           3,
         )
-        .fill(meta.accent);
+        .fill(fill);
       doc
-        .fillColor(meta.accentText)
+        .rect(
+          round.x,
+          BRACKET_PDF_PAGE.topY + BRACKET_PDF_PAGE.roundHeaderHeight - 2.4,
+          round.width,
+          2.4,
+        )
+        .fill(bar);
+      doc
+        .fillColor(textCol)
         .font('Helvetica-Bold')
-        .fontSize(7.4)
-        .text(round.label.toUpperCase(), round.x + 4, BRACKET_PDF_PAGE.topY + 6, {
-          width: round.width - 8,
+        .fontSize(7.5)
+        .text(round.label.toUpperCase(), round.x + 6, BRACKET_PDF_PAGE.topY + 6, {
+          width: round.width - 12,
           align: 'center',
           lineBreak: false,
           ellipsis: true,
         });
-    }
+    });
 
-    // Orthogonal connectors
+    // Orthogonal connectors — distinct weight & color for active winner paths vs pending
     for (const conn of plan.connectors) {
       if (conn.points.length < 2) continue;
       doc.moveTo(conn.points[0].x, conn.points[0].y);
@@ -577,22 +723,27 @@ export class TournamentsPdfExportService {
         doc.lineTo(conn.points[i].x, conn.points[i].y);
       }
       doc
-        .lineWidth(conn.isAdvanced ? 1.5 : 0.9)
-        .strokeColor(conn.isAdvanced ? meta.accent : PDF_COLORS.border)
+        .lineWidth(conn.isAdvanced ? 2.1 : 1.2)
+        .strokeColor(conn.isAdvanced ? palette.advancedLine : palette.pendingLine)
         .stroke();
+
+      const endPt = conn.points[conn.points.length - 1];
+      doc
+        .circle(endPt.x, endPt.y, conn.isAdvanced ? 2.2 : 1.5)
+        .fill(conn.isAdvanced ? palette.advancedLine : palette.pendingLine);
     }
 
     // Match boxes
     for (const box of plan.nodes) {
-      this.drawMatchBox(doc, box, meta.accent);
+      this.drawMatchBox(doc, box, palette);
     }
 
     if (plan.continuationNote) {
       doc
         .fillColor(PDF_COLORS.muted)
         .font('Helvetica-Oblique')
-        .fontSize(7.2)
-        .text(plan.continuationNote, margin, BRACKET_PDF_PAGE.bottomLimitY + 6, {
+        .fontSize(7.0)
+        .text(plan.continuationNote, margin, BRACKET_PDF_PAGE.bottomLimitY + 3, {
           width: BRACKET_PDF_PAGE.contentWidth,
           align: 'right',
           lineBreak: false,
@@ -603,22 +754,40 @@ export class TournamentsPdfExportService {
   private drawMatchBox(
     doc: PdfDoc,
     box: PdfBracketNodeBox,
-    accent: string,
+    palette: TournamentPdfPalette,
   ): void {
     const { match, x, y, width, height, isFinal } = box;
     const isCompleted =
       match.status === 'COMPLETED' ||
       match.status === 'WALKOVER' ||
       match.status === 'RETIRED';
-    const borderColor = isFinal || isCompleted ? accent : PDF_COLORS.border;
+    const isLive = match.status === 'IN_PROGRESS';
+    const borderColor = match.isBye
+      ? PDF_COLORS.border
+      : isFinal
+        ? palette.tertiary
+        : isCompleted
+          ? palette.primary
+          : palette.pendingBorder;
     const fillColor = match.isBye ? PDF_COLORS.zebra : PDF_COLORS.white;
 
-    doc.roundedRect(x, y, width, height, 3).fillAndStroke(fillColor, borderColor);
+    doc
+      .roundedRect(x, y, width, height, 4)
+      .fillAndStroke(fillColor, borderColor);
 
-    const metaH = 11;
-    const slotAreaH = height - metaH;
+    // Top accent bar inside card
+    const topBarColor = match.isBye
+      ? PDF_COLORS.border
+      : isFinal || isLive
+        ? palette.tertiary
+        : palette.primary;
+    doc.rect(x + 1, y + 0.5, width - 2, 2.5).fill(topBarColor);
+
+    const innerTop = y + 3;
+    const metaH = 14;
+    const slotAreaH = height - 3 - metaH;
     const slotH = slotAreaH / 2;
-    const fontSize = height <= 38 ? 6.1 : 6.8;
+    const fontSize = height <= 44 ? 6.4 : 7.0;
 
     const slots = [
       match.slots.find((s) => s.slotNumber === 1) ?? {
@@ -639,25 +808,28 @@ export class TournamentsPdfExportService {
 
     // Divider line between slots
     doc
-      .moveTo(x + 2, y + slotH)
-      .lineTo(x + width - 2, y + slotH)
-      .lineWidth(0.4)
+      .moveTo(x + 3, innerTop + slotH)
+      .lineTo(x + width - 3, innerTop + slotH)
+      .lineWidth(0.5)
       .strokeColor(PDF_COLORS.borderLight)
       .stroke();
 
     slots.forEach((slot, idx) => {
-      const sy = y + idx * slotH;
+      const sy = innerTop + idx * slotH;
       const isWinner =
         slot.participationKey != null &&
         match.winnerParticipationKey === slot.participationKey;
 
       if (isWinner) {
-        doc.rect(x + 1, sy + 1, width - 2, slotH - 1).fill('#F0FDF4');
-        doc.rect(x + 1, sy + 1, 2.5, slotH - 1).fill(accent);
+        doc.rect(x + 1, sy, width - 2, slotH).fill(palette.winnerBg);
+        doc.rect(x + 1, sy, 3.2, slotH).fill(palette.tertiary);
       }
 
       const seedPrefix = slot.seedNumber ? `[${slot.seedNumber}] ` : '';
       const labelText = `${seedPrefix}${slot.label}`;
+      const showChampion = isFinal && isWinner && width >= 150;
+      const labelWidth = showChampion ? width - 58 : width - 16;
+
       doc
         .fillColor(
           match.isBye && slot.slotNumber === 2
@@ -668,43 +840,79 @@ export class TournamentsPdfExportService {
         )
         .font(isWinner ? 'Helvetica-Bold' : 'Helvetica')
         .fontSize(fontSize)
-        .text(labelText, x + 6, sy + Math.max(2, (slotH - fontSize) / 2 - 1), {
-          width: width - 12,
+        .text(labelText, x + 8, sy + Math.max(2, (slotH - fontSize) / 2 - 1), {
+          width: Math.max(40, labelWidth),
           lineBreak: false,
           ellipsis: true,
         });
+
+      if (showChampion) {
+        const pillW = 44;
+        const pillX = x + width - pillW - 5;
+        const pillY = sy + Math.max(1.5, (slotH - 9) / 2);
+        doc.roundedRect(pillX, pillY, pillW, 9, 2).fill(palette.tertiary);
+        doc
+          .fillColor(pickReadableTextColor(palette.tertiary))
+          .font('Helvetica-Bold')
+          .fontSize(4.9)
+          .text('CAMPEÓN', pillX, pillY + 2, {
+            width: pillW,
+            align: 'center',
+            lineBreak: false,
+          });
+      }
     });
 
-    // Bottom status / score bar
-    const barY = y + slotAreaH;
+    // Bottom status / score bar with colored pill
+    const barY = y + height - metaH;
     doc.rect(x + 0.5, barY, width - 1, metaH - 0.5).fill(PDF_COLORS.zebra);
-    const statusBadge = match.isBye
-      ? 'BYE'
-      : match.isWalkover || match.status === 'WALKOVER'
-        ? 'WO'
-        : match.isRetired || match.status === 'RETIRED'
-          ? 'RET'
-          : match.status === 'IN_PROGRESS'
-            ? 'EN VIVO'
-            : isCompleted
-              ? isFinal
-                ? 'FINAL'
-                : 'FIN'
-              : 'PEND.';
+
+    let badgeLabel = 'PEND.';
+    let badgeBg = mixHexWithWhite(palette.secondary, 0.85);
+    let badgeInk = palette.secondaryInk;
+
+    if (match.isBye) {
+      badgeLabel = 'BYE';
+      badgeBg = '#E2E8F0';
+      badgeInk = PDF_COLORS.muted;
+    } else if (match.isWalkover || match.status === 'WALKOVER') {
+      badgeLabel = 'WO';
+      badgeBg = '#FEF3C7';
+      badgeInk = '#92400E';
+    } else if (match.isRetired || match.status === 'RETIRED') {
+      badgeLabel = 'RET';
+      badgeBg = '#FEF3C7';
+      badgeInk = '#92400E';
+    } else if (isLive) {
+      badgeLabel = 'EN VIVO';
+      badgeBg = mixHexWithWhite(palette.tertiary, 0.78);
+      badgeInk = palette.tertiaryInk;
+    } else if (isCompleted) {
+      badgeLabel = isFinal ? 'FINAL' : 'FIN';
+      badgeBg = mixHexWithWhite(palette.primary, 0.86);
+      badgeInk = palette.primaryInk;
+    }
+
+    const badgeW = badgeLabel.length >= 6 ? 38 : 32;
+    doc.roundedRect(x + 6, barY + 2.2, badgeW, 9.6, 2.5).fill(badgeBg);
+    doc
+      .fillColor(badgeInk)
+      .font('Helvetica-Bold')
+      .fontSize(5.3)
+      .text(badgeLabel, x + 6, barY + 4.4, {
+        width: badgeW,
+        align: 'center',
+        lineBreak: false,
+      });
 
     const scoreText = formatSetSummary(match.sets);
-    doc
-      .fillColor(PDF_COLORS.subtle)
-      .font('Helvetica-Bold')
-      .fontSize(5.7)
-      .text(statusBadge, x + 5, barY + 2.6, { width: 42, lineBreak: false });
     if (scoreText) {
       doc
-        .fillColor(PDF_COLORS.ink)
+        .fillColor(palette.primaryInk)
         .font('Helvetica-Bold')
-        .fontSize(5.8)
-        .text(scoreText, x + 42, barY + 2.5, {
-          width: width - 47,
+        .fontSize(6.1)
+        .text(scoreText, x + badgeW + 10, barY + 3.6, {
+          width: Math.max(20, width - badgeW - 16),
           align: 'right',
           lineBreak: false,
           ellipsis: true,

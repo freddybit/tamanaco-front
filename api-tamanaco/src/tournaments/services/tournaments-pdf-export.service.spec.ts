@@ -210,10 +210,26 @@ describe('TournamentsPdfExportService (SPEC-036 Esc. 1-4 & 6)', () => {
     service = new TournamentsPdfExportService(repo, stagesService, standingsService);
   });
 
-  it('generates a valid %PDF- for stage standings with tablas-*.pdf filename (Esc. 1)', async () => {
+  it('generates a valid %PDF- for stage standings with tablas-*.pdf filename and embeds consolidated global standings (Esc. 1)', async () => {
     const result = await service.exportStageStandingsPdf(7, 10);
+    expect(standingsService.getGlobalStandings).toHaveBeenCalledWith(7, {
+      stageKey: 10,
+      normalizeByPlayed: false,
+    });
     expect(result.contentType).toBe('application/pdf');
     expect(result.filename).toMatch(/^tablas-Copa-Tamanaco-Fase-de-Grupos-\d{4}-\d{2}-\d{2}\.pdf$/);
+    expect(result.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(result.buffer.length).toBeGreaterThan(1500);
+  });
+
+  it('falls back cleanly to institutional palette when optional secondary/tertiary colors are null', async () => {
+    repo.findById.mockResolvedValue({
+      ...baseTour,
+      primaryColor: '#DC2626',
+      secondaryColor: null,
+      tertiaryColor: null,
+    } as any);
+    const result = await service.exportBracketPdf(7, 20);
     expect(result.buffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
     expect(result.buffer.length).toBeGreaterThan(1000);
   });

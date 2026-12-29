@@ -72,9 +72,9 @@ export const BRACKET_PDF_PAGE = {
   height: 612, // LETTER Landscape height in pt
   margin: 28,
   contentWidth: 792 - 28 * 2, // 736 pt
-  topY: 126,
-  bottomLimitY: 564,
-  roundHeaderHeight: 20,
+  topY: 130,
+  bottomLimitY: 562,
+  roundHeaderHeight: 22,
   maxR1PerPage: 8,
 } as const;
 
@@ -210,10 +210,10 @@ function layoutSlice(
     1,
     ...(roundNumbers.map((rn) => byRound.get(rn)?.length ?? 0)),
   );
-  const minGap = 6;
-  const idealH = 48;
+  const minGap = 8;
+  const idealH = 58;
   const fittedH = (areaHeight - minGap * Math.max(0, firstRoundCount - 1)) / firstRoundCount;
-  const nodeH = Math.max(36, Math.min(idealH, fittedH));
+  const nodeH = Math.max(42, Math.min(idealH, fittedH));
 
   const nodes: PdfBracketNodeBox[] = [];
   const nodeMap = new Map<number, PdfBracketNodeBox>();
