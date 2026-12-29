@@ -1,8 +1,10 @@
 <article class="page-container ui-page">
-  <a routerLink="/backoffice/players" class="back-link" (click)="$event.preventDefault(); handleCancel()">
-    <app-icon name="arrow-left" [size]="16" />
-    <span>Volver a jugadores</span>
-  </a>
+  <div class="page-topbar">
+    <a routerLink="/backoffice/players" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="$event.preventDefault(); handleCancel()">
+      <app-icon name="arrow-left" [size]="15" />
+      <span>Volver a jugadores</span>
+    </a>
+  </div>
   <header class="ui-page-header">
     <div>
       <h1>{{ isEditMode() ? 'Editar Jugador' : 'Registrar Nuevo Jugador' }}</h1>
