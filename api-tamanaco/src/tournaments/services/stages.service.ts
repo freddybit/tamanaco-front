@@ -94,6 +94,7 @@ export class StagesService {
             double: { playerDoubles: { player: true } },
           },
           recordStatusMatches: { matchStatus: true },
+          pitchMatches: { pitch: true },
         },
       },
       order: { stageOrder: 'ASC', tournamentStageKey: 'ASC' },
@@ -180,6 +181,17 @@ export class StagesService {
           });
 
           const sets = [...(m.sets ?? [])].sort((a, b) => a.setNumber - b.setNumber);
+          const latestPitchMatch = [...(m.pitchMatches ?? [])].sort(
+            (a, b) =>
+              new Date(b.datePitchMatch).getTime() - new Date(a.datePitchMatch).getTime(),
+          )[0];
+          const scheduledAt = latestPitchMatch?.datePitchMatch
+            ? new Date(latestPitchMatch.datePitchMatch).toISOString()
+            : null;
+          const pitch = latestPitchMatch?.pitch;
+          const pitchName = pitch
+            ? (pitch.description?.trim() || `Cancha ${pitch.pitchNumber}`)
+            : null;
           return {
             matchKey: m.matchKey,
             stageKey: m.tournamentStage_tournamentStageKey,
@@ -189,6 +201,8 @@ export class StagesService {
             isWalkover: m.isWalkover,
             isRetired: m.isRetired,
             status: latestMatchStatusName(m.recordStatusMatches),
+            scheduledAt,
+            pitchName,
             nextWinnerMatchKey: m.nextWinnerMatchKey,
             nextWinnerSlot: m.nextWinnerSlot,
             nextLoserMatchKey: m.nextLoserMatchKey,
