@@ -21,6 +21,43 @@
 
 ---
 
+## 2026-12-29 — [SPEC-037] Implementación, Verificación Paralela y SQA en Verde (Eliminación Libre, Reemplazo Flexible en Grupos y UX Autoexplicativa)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura Ronda 1) y Equipo 4 (SQA Estático y Dinámico Ronda 1) — **Pendiente Gate 3**
+- **Rama / PR**: `feature/SPEC-037-tournaments-flexible-delete-group-replace-and-ux-clarity` (creada desde `dev` `68fd84e`; sin push ni PR aún)
+- **Commits**: `6cb3710` (Gate 2 docs), `db5e804` (backend + tests + RBAC), `87d0d40` (frontend + modales + UX humana + Vitest)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-037-tournaments-flexible-delete-group-replace-and-ux-clarity/{spec,design}.md` (`Listo para Despliegue`)
+  - Notion: https://app.notion.com/p/44539948fd4481e9bee1c03b3210df19?pvs=204 (`Listo para Despliegue`)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: **0 cambios DDL ni semillas** (se mantienen **40 tablas, 57 FKs y 28 permisos RBAC**).
+  - **Backend (`api-tamanaco/` — `db5e804`)**:
+    - `DeleteTournamentQueryDto` (`KEEP_CREDIT` | `REVERSE_APPLIED_PAYMENTS`), `ReplaceGroupParticipantDto` y `confirmResetPlayedMatches?` en `SwapParticipantsDto`; nuevas interfaces de respuesta en `tournament.interfaces.ts`; `Payment` registrado en `TournamentsModule`.
+    - `TournamentsService`: inyección opcional de `FinancesLedgerService`, nuevo `getDeleteImpact(tourKey)` y refactor de `remove(tourKey, paymentHandling)` sin bloqueo por estado ni partidos jugados: bloquea `Account`s ordenadas `ASC`, aplica `KEEP_CREDIT` (default) o `REVERSE_APPLIED_PAYMENTS` (elimina pagos exclusivos o descuenta el monto aplicado en pagos compartidos/con excedente, escalando `originalAmount` en `VES`/`EUR`), marca llaves NOS `PENDING_DELETE`, elimina `Tournament` en cascada, recalcula saldos/morosidad y ejecuta `deleteObjectsBestEffort()` post-commit con guarda `isTransactionActive`.
+    - `TournamentsController`: `GET /tournaments/:id/delete-impact` y `DELETE /tournaments/:id?paymentHandling=...` (`tournaments:delete`).
+    - `StagesService.deleteStage()`: transaccional sin bloqueo por partidos jugados, recolecta sub-fases recursivamente y devuelve `{ deletedStageKey, deletedSubStagesCount, deletedMatchesCount, deletedLinksCount }`.
+    - `StageEngineService` + `StagesController`: alias `Set as MatchSet`, helpers `isSameEntity`, `isPlayedNonBye`, `resetPlayedMatchesInTx`; nuevo `POST /tournaments/:tourKey/stages/:stageKey/replace-participant` (`tournaments:update`) y actualización de `swapParticipants()` para evaluar partidos terminales **solo del/los participante(s) involucrado(s)** (`409 RESET_CONFIRMATION_REQUIRED` sin confirmación; reinicio de `Set`/winner/WO/RET → `PENDING` + XOR `Player`/`Double` + `manualTiebreakRank = null` con confirmación).
+    - **Tests**: actualizados `tournaments.service.spec.ts` y `stages.service.spec.ts`, más nueva suite HTTP `tournaments-spec037-rbac.integration.spec.ts` (`401`/`403`/`200`/`201`/`400`).
+  - **Frontend (`front-tamanaco/` — `87d0d40`)**:
+    - Modelos y `TournamentsService` ampliados (`getDeleteImpact`, `remove(tourKey, paymentHandling?)`, `deleteStage`, `replaceParticipant`, `swapParticipants`); `CONTROL_MODE_SHORT_HELP` en `tournament-labels.util.ts`.
+    - Nuevo **`DeleteTournamentModal`**: carga impacto real, muestra selector radio `KEEP_CREDIT` (default) vs `REVERSE_APPLIED_PAYMENTS` solo si `appliedPaymentsCount > 0`, banner de acción irreversible y reutiliza `.ui-btn-danger`.
+    - Nuevo **`ReplaceParticipantModal`**: dos modos (*otro inscrito disponible* / *intercambiar con otro grupo*), cálculo en vivo de partidos jugados afectados con detalle de rivales/marcador y checkbox obligatorio cuando hay `>= 1` resultado por reiniciar.
+    - `ManageTournaments` y `TournamentWorkspace`: botón **Eliminar torneo** protegido con `tournaments:delete` (en workspace redirige a `/backoffice/tournaments`).
+    - `StagePipelineMap`: título **Mapa de Fases del Torneo** (sin `(Pipeline DAG)`), botones/tooltips humanos (`Agregar jugador`/`Agregar pareja`, `Generar partidos`/`Generar cuadro`, `Ir a la fase`, `Confirmar fase`), subtítulo corto por modo, nodos `324×216`, modal explícito de confirmación al eliminar fase con conteo de sub-grupos/partidos/enlaces, y **Cabeza de serie (posición inicial)** con ayuda.
+    - `StageWizardModal` (`Conexiones entre fases` + ayuda *Cabeza de serie*) y `GroupsBoard` (`Reemplazar / Cambiar` reemplazando `Swap` y banner legacy `swapPick`).
+    - **Tests Vitest**: nuevos `delete-tournament-modal.spec.ts`, `replace-participant-modal.spec.ts` y `stage-pipeline-map.spec.ts`, más actualización de `groups-board.spec.ts`.
+- **Verificación y SQA**:
+  - `nest build`: exit `0` | `node .agents/scripts/verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 40 drop tables, 57/57 FKs, 0 errores).
+  - Jest Backend: **`38/38` suites, `222/222` tests PASSED** (+1 suite, +9 tests).
+  - `tsc -p tsconfig.app.json --noEmit` + `ng build --configuration production`: exit `0`, **3 rutas SSR prerenderizadas**, **0 alertas CSS `anyComponentStyle` (`> 4.00 kB`)** tras compactar `stage-pipeline-map.css` a `3978 B`.
+  - Vitest (`src/app/features/tournaments/**/*.spec.ts`): **`13/13` suites, `30/30` tests PASSED** (+3 suites, +7 tests).
+  - **Verificadores paralelos (`verify_implementation.py`) — Ronda 1**: **`overall_status: PASS`** (`db: PASS`, `backend: PASS`, `frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) — Ronda 1**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**): 0 `.env`, 0 secretos, 0 SQL sin parametrizar, 0 XSS, DTOs `class-validator` + `ParseIntPipe` + RBAC en todos los endpoints.
+- **Pendientes / Bloqueos**:
+  - **Esperando aprobación explícita de Gate 3 (`SPEC-037`)** antes de hacer `git push`, abrir PR hacia `dev` y pasar a **`SPEC-036`** (Exportación PDF de Tablas y Llaves).
+  - Advertencias no bloqueantes (registradas en `PROJECT_CONTEXT.md`): aritmética `BigInt` (`roundHalfUpDiv`) para ajuste proporcional `VES`/`EUR`, lectura previa fuera de transacción en `remove()`, locks `pessimistic_write` / reversión propagada / exclusión de grupos hermanos en `replaceCandidates()`, `role="tab"`/`aria-selected` en `ReplaceParticipantModal`, validación `result.affected === 0`, cancelación de requests en vuelo en `DeleteTournamentModal`, margen ajustado en `stage-pipeline-map.css` (`3978 B` / `4000 B`), restos menores de jerga preexistentes (`Seeding en Dobles`, `DAG` en mensaje de error, `mejores seeds`), y BD aislada `DATABASE_URL_TEST`/Docker offline omitió E2E live-DB.
+
+---
+
 ## 2026-12-29 — [DESIGN-037] Cierre Gate 1 y Diseño Técnico: Eliminación Libre, Reemplazo Flexible en Grupos y UX Autoexplicativa (Pendiente Gate 2)
 - **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Pendiente Gate 2**
 - **Rama / PR**: local en `dev` (sin commitear hasta aprobación de Gate 2); rama objetivo `feature/SPEC-037-tournaments-flexible-delete-group-replace-and-ux-clarity` (desde `dev` `68fd84e`)
