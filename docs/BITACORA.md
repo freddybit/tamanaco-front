@@ -21,6 +21,27 @@
 
 ---
 
+## 2026-12-29 — [SPEC-036+] Flyers Automáticos de Partidos (9:16, 1080×1920 PNG) con Canvas Nativo
+- **Equipo / Fase**: Equipo 3 (Implementación + Pruebas Unitarias) — **Pendiente Gate 3 junto con `SPEC-036`**
+- **Rama / Commits**: `feature/SPEC-036-tournaments-standings-and-brackets-pdf-exports` (`d58f6b9` backend, `783fd3e` frontend)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: **0 cambios DDL ni semillas** (40 tablas, 57 FKs, 28 permisos RBAC).
+  - **Backend (`api-tamanaco/` — `d58f6b9`)**:
+    - `tournaments.service.ts` (`mapDetail`): expone `photoUrl` resuelto desde `pl.photoOne` (Neon Object Storage) en `participations[].players[]` para Singles y Dobles.
+    - `stages.service.ts` (`getTournamentGraph`): incluye relación `pitchMatches.pitch` y expone `scheduledAt` (ISO más reciente) y `pitchName` (`description` o `Cancha <pitchNumber>`) en cada partido.
+  - **Frontend (`front-tamanaco/` — 0 dependencias npm nuevas)**:
+    - Nuevo icono `'camera'` en `icon-registry.ts`; `photoUrl?`, `scheduledAt?` y `pitchName?` en `tournament.model.ts`.
+    - `src/app/features/tournaments/utils/match-flyer-renderer.util.ts`: renderizador nativo HTML5 Canvas **`1080 × 1920 px`** (SSR-safe, zero-dependency) con fondo deportivo oscuro y gradientes diagonales `135deg`, líneas sutiles de cancha, cortes poligonales/inclinados (`skew`), paleta dinámica del torneo (`primary`/`secondary`/`tertiary`), encabezado con logo del torneo y franja de fase (`SEMIFINAL`, `FINAL`, `GRUPO A · RONDA N`, categoría y modalidad), círculos dobles brillantes para fotos Singles o solapados para Dobles con fallback automático a avatar deportivo con iniciales ante error/CORS (timeout 4s), insignia `VS`, panel inclinado con marcador gigante o **PRÓXIMO PARTIDO** (fecha/hora y cancha), footer **Tamanaco Asociación Deportiva** + logo de **Patrocinante** (`Presentado por`) si está disponible, y descarga PNG `Flyer_Partido_Jugador1_vs_Jugador2.png`.
+    - `MatchFlyerModal` (`components/match-flyer-modal/`): vista previa CSS nativa 9:16 con unidades proporcionales `cqw` (responsive, sin cortes ni solapamientos), variables `--t-primary`/`--t-secondary`/`--t-tertiary`, campos opcionales de fecha/hora y cancha en vivo para partidos pendientes, y botón **Descargar Imagen PNG**. CSS compactado a **`4024 B`** brutos (`0` warnings `anyComponentStyle`).
+    - Botón discreto **`Compartir Flyer`** (`<app-icon name="camera" />`) integrado en `BracketTreeSvg` (tarjetas no-BYE sin disparar `matchSelected`), `GroupsBoard` (filas de partidos no-BYE) y `MatchResultModal` (footer), todos cableados a `MatchFlyerModal` en `TournamentWorkspace`.
+    - **Tests**: nuevos `match-flyer-renderer.util.spec.ts` (5 tests) y `match-flyer-modal.spec.ts` (3 tests); ampliados `bracket-tree-svg.spec.ts` y `groups-board.spec.ts`.
+- **Verificación**:
+  - Backend: `nest build` exit `0` | `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 57/57 FKs, 0 errores) | Jest `src/tournaments/`: **`15/15` suites, `75/75` tests PASSED**.
+  - Frontend: `tsc -p tsconfig.app.json --noEmit` exit `0` | `ng build --configuration production`: exit `0`, bundle inicial **`757.72 kB`**, **`0` warnings CSS `anyComponentStyle` (`> 4.00 kB`)**, 3 rutas SSR prerenderizadas | Vitest (`tournaments/**/*.spec.ts` + `player-self-profile.spec.ts`): **`17/17` suites, `54/54` tests PASSED**.
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 3 (`SPEC-036`)** para `git push`, creación de PR y merge hacia `dev`.
+
+---
+
 ## 2026-12-29 — [SPEC-036] Fix de reglas de desempate, efectividad completa (`%`), estadísticas detalladas y SQA PASS
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura Rondas 1 y 2) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
 - **Rama / Commits**: `feature/SPEC-036-tournaments-standings-and-brackets-pdf-exports` (`7be0e05`, `5b49b81`, `27a7614`, `8c6fd49`)
