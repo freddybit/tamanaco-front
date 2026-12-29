@@ -1,46 +1,71 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
+import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
+import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import type {
   GroupStandings,
   MatchNode,
   StageStandings,
   TiebreakerCriterion,
+  TournamentDetail,
   TournamentGraph,
   TournamentStageNode,
 } from '../../models/tournament.model';
 import { TournamentsService } from '../../services/tournaments.service';
 import {
+  ALL_TIEBREAKER_OPTIONS,
   formatSetSummary,
   MATCH_STATUS_LABELS,
   TIEBREAKER_LABELS,
 } from '../../utils/tournament-labels.util';
+import { GlobalStandingsTable } from '../global-standings-table/global-standings-table';
 
 @Component({
   selector: 'app-groups-board',
-  imports: [FormsModule, ReactiveFormsModule, FinanceModal],
+  imports: [
+    FormsModule,
+    ReactiveFormsModule,
+    FinanceModal,
+    GlobalStandingsTable,
+    AppIcon,
+    AppSkeleton,
+    EmptyState,
+    ErrorState,
+  ],
   templateUrl: './groups-board.html',
   styleUrl: './groups-board.css',
 })
 export class GroupsBoard {
   private readonly tournamentsService = inject(TournamentsService);
+  private readonly toastService = inject(ToastService);
 
   readonly tourKey = input.required<number>();
   readonly graph = input.required<TournamentGraph>();
+  readonly tournament = input<TournamentDetail | null>(null);
   readonly initialStageKey = input<number | null>(null);
+  readonly reloadToken = input<number>(0);
+  readonly openRulesRequest = input<{ stageKey: number; seq: number } | null>(null);
+
   readonly changed = output<void>();
   readonly matchSelected = output<MatchNode>();
 
   readonly selectedStageKey = signal<number | null>(null);
+  readonly standingsViewMode = signal<'groups' | 'global' | 'both'>('groups');
   readonly standings = signal<StageStandings | null>(null);
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly localReload = signal<number>(0);
 
   readonly configModalOpen = signal<boolean>(false);
   readonly tiebreakModalGroup = signal<GroupStandings | null>(null);
   readonly manualRanks = signal<Record<number, number>>({});
   readonly promoteTargetKey = signal<number | null>(null);
   readonly swapPick = signal<{ stageKey: number; parKey: number; label: string } | null>(null);
+  readonly addTbChoice = signal<TiebreakerCriterion | ''>('');
 
   readonly cfgForm = new FormGroup({
     pointsWin: new FormControl<number>(3, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
@@ -64,6 +89,13 @@ export class GroupsBoard {
   readonly statusLabels = MATCH_STATUS_LABELS;
   readonly formatSetSummary = formatSetSummary;
 
+  readonly availableTiebreakersToAdd = computed(() => {
+    const active = new Set(this.tiebreakers());
+    return ALL_TIEBREAKER_OPTIONS.filter((tb) => !active.has(tb));
+  });
+
+  readonly globalReloadToken = computed(() => this.reloadToken() + this.localReload());
+
   readonly groupStages = computed(() =>
     this.graph().stages.filter(
       (s) => s.parentStageKey == null && (s.format === 'ROUND_ROBIN' || s.format === 'SWISS'),
@@ -82,6 +114,7 @@ export class GroupsBoard {
   });
 
   private lastAppliedInitialStageKey: number | null = null;
+  private lastRulesSeq = -1;
 
   constructor() {
     effect(() => {
@@ -103,8 +136,20 @@ export class GroupsBoard {
 
     effect(() => {
       const stage = this.currentStage();
-      if (stage) this.loadStandings(stage.tournamentStageKey);
+      const _reload = this.reloadToken();
+      if (stage) untracked(() => this.loadStandings(stage.tournamentStageKey));
       else this.standings.set(null);
+    });
+
+    effect(() => {
+      const req = this.openRulesRequest();
+      if (!req || req.seq === this.lastRulesSeq) return;
+      if (!this.groupStages().some((s) => s.tournamentStageKey === req.stageKey)) return;
+      this.lastRulesSeq = req.seq;
+      untracked(() => {
+        this.selectedStageKey.set(req.stageKey);
+        this.openConfig();
+      });
     });
   }
 
@@ -165,6 +210,7 @@ export class GroupsBoard {
         ? [...cfg.tiebreakers]
         : ['POINTS', 'HEAD_TO_HEAD', 'SETS_DIFF', 'GAMES_DIFF', 'RANKING', 'MANUAL'],
     );
+    this.addTbChoice.set('');
     this.configModalOpen.set(true);
   }
 
@@ -174,6 +220,18 @@ export class GroupsBoard {
     if (nextIdx < 0 || nextIdx >= list.length) return;
     [list[index], list[nextIdx]] = [list[nextIdx], list[index]];
     this.tiebreakers.set(list);
+  }
+
+  removeTiebreaker(index: number): void {
+    if (this.tiebreakers().length <= 1) return;
+    this.tiebreakers.update((list) => list.filter((_, i) => i !== index));
+  }
+
+  addTiebreaker(): void {
+    const choice = this.addTbChoice();
+    if (!choice) return;
+    this.tiebreakers.update((list) => [...list, choice]);
+    this.addTbChoice.set('');
   }
 
   saveConfig(): void {
@@ -196,6 +254,8 @@ export class GroupsBoard {
       .subscribe({
         next: () => {
           this.configModalOpen.set(false);
+          this.localReload.update((n) => n + 1);
+          this.toastService.success('Reglas y desempates actualizados.');
           this.changed.emit();
         },
         error: (err) => this.errorMessage.set(err?.error?.message || 'Error al guardar reglas.'),
@@ -229,6 +289,8 @@ export class GroupsBoard {
         next: (updated) => {
           this.standings.set(updated);
           this.tiebreakModalGroup.set(null);
+          this.localReload.update((n) => n + 1);
+          this.toastService.success('Desempate manual aplicado.');
         },
         error: (err) => this.errorMessage.set(err?.error?.message || 'Error al guardar desempate manual.'),
       });
@@ -257,6 +319,7 @@ export class GroupsBoard {
       .subscribe({
         next: () => {
           this.swapPick.set(null);
+          this.localReload.update((n) => n + 1);
           this.changed.emit();
         },
         error: (err) => {
@@ -273,7 +336,10 @@ export class GroupsBoard {
     this.tournamentsService
       .promoteStage(this.tourKey(), stage.tournamentStageKey, target, true)
       .subscribe({
-        next: () => this.changed.emit(),
+        next: () => {
+          this.toastService.success('Clasificados promovidos correctamente.');
+          this.changed.emit();
+        },
         error: (err) => this.errorMessage.set(err?.error?.message || 'Error al promover clasificados.'),
       });
   }

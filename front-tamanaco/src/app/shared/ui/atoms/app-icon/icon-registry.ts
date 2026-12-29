@@ -9,6 +9,7 @@ export type IconPrimitive =
 export const ICON_REGISTRY = {
   'chevron-right': [{ tag: 'path', d: 'm9 18 6-6-6-6' }],
   'chevron-down': [{ tag: 'path', d: 'm6 9 6 6 6-6' }],
+  'chevron-up': [{ tag: 'path', d: 'm18 15-6-6-6 6' }],
   'chevron-left': [{ tag: 'path', d: 'm15 18-6-6 6-6' }],
   'arrow-left': [
     { tag: 'path', d: 'm12 19-7-7 7-7' },

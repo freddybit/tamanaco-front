@@ -2,12 +2,14 @@ import type {
   EntryType,
   StageControlMode,
   StageFormat,
+  StageLinkType,
   StageStatus,
   TiebreakerCriterion,
   TournamentModality,
   TournamentStatus,
   TournamentTemplateType,
 } from '../models/tournament.model';
+import type { IconName } from '../../../shared/ui/atoms/app-icon/icon-registry';
 
 export const TOURNAMENT_STATUS_LABELS: Record<TournamentStatus, string> = {
   DRAFT: 'Borrador',
@@ -71,6 +73,95 @@ export const TIEBREAKER_LABELS: Record<TiebreakerCriterion, string> = {
   RANKING: 'Ranking',
   MANUAL: 'Desempate manual',
 };
+
+export const ALL_TIEBREAKER_OPTIONS: TiebreakerCriterion[] = [
+  'POINTS',
+  'WINS',
+  'HEAD_TO_HEAD',
+  'SETS_DIFF',
+  'GAMES_DIFF',
+  'SETS_WON',
+  'GAMES_WON',
+  'RANKING',
+  'MANUAL',
+];
+
+export const LINK_TYPE_LABELS: Record<StageLinkType, string> = {
+  QUALIFIERS: 'Clasificados',
+  BEST_RUNNERS_UP: 'Mejores 2°/3°',
+  LOSERS: 'Consolación',
+  MANUAL: 'Manual',
+};
+
+export const STAGE_FORMAT_META: Array<{
+  format: StageFormat;
+  label: string;
+  shortDescription: string;
+  bestFor: string;
+  icon: IconName;
+}> = [
+  {
+    format: 'ROUND_ROBIN',
+    label: 'Grupos (Round-Robin)',
+    shortDescription: 'Todos contra todos dentro de uno o varios grupos.',
+    bestFor: 'Ligas o fases previas clasificatorias.',
+    icon: 'layout-grid',
+  },
+  {
+    format: 'SINGLE_ELIMINATION',
+    label: 'Eliminación Directa',
+    shortDescription: 'Cuadro knockout con opción de partido por 3er puesto.',
+    bestFor: 'Cuadros finales, octavos, cuartos y final.',
+    icon: 'trophy',
+  },
+  {
+    format: 'DOUBLE_ELIMINATION',
+    label: 'Doble Eliminación',
+    shortDescription: 'Cuadro principal más consolación para perdedores.',
+    bestFor: 'Garantizar al menos 2 partidos por participante.',
+    icon: 'refresh-cw',
+  },
+  {
+    format: 'SWISS',
+    label: 'Sistema Suizo',
+    shortDescription: 'Rondas progresivas emparejando rivales de igual puntaje.',
+    bestFor: 'Muchos inscritos con pocas rondas disponibles.',
+    icon: 'sliders',
+  },
+  {
+    format: 'CUSTOM',
+    label: 'Personalizado / Libre',
+    shortDescription: 'Crea y asigna cada partido o cruce manualmente.',
+    bestFor: 'Exhibiciones, repechajes o formatos especiales.',
+    icon: 'sparkles',
+  },
+];
+
+export const CONTROL_MODE_META: Array<{
+  mode: StageControlMode;
+  label: string;
+  description: string;
+  icon: IconName;
+}> = [
+  {
+    mode: 'AUTO',
+    label: 'Automático',
+    description: 'El motor genera cruces y promueve ganadores automáticamente.',
+    icon: 'sparkles',
+  },
+  {
+    mode: 'SEMI_MANUAL',
+    label: 'Semi-manual',
+    description: 'Genera el cuadro base y permite intercambios o ajustes manuales.',
+    icon: 'sliders',
+  },
+  {
+    mode: 'MANUAL',
+    label: 'Manual',
+    description: 'Control total del organizador sobre cruces, slots y avances.',
+    icon: 'pencil',
+  },
+];
 
 export const TEMPLATE_OPTIONS: Array<{
   id: TournamentTemplateType;

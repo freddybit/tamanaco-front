@@ -73,6 +73,9 @@
       <button type="button" class="tab-btn" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
         Fase de Grupos
       </button>
+      <button type="button" class="tab-btn" [class.active]="activeTab() === 'global-standings'" (click)="activeTab.set('global-standings')">
+        Tabla General
+      </button>
       <button type="button" class="tab-btn" [class.active]="activeTab() === 'bracket'" (click)="activeTab.set('bracket')">
         Árbol de Llaves (SVG)
       </button>
@@ -156,9 +159,20 @@
       <app-groups-board
         [tourKey]="tour.tourKey"
         [graph]="graph()"
+        [tournament]="tour"
         [initialStageKey]="selectedGroupStageKey()"
+        [reloadToken]="reloadCounter()"
+        [openRulesRequest]="openRulesRequest()"
         (changed)="reloadAll()"
         (matchSelected)="activeMatch.set($event)"
+      />
+    } @else if (activeTab() === 'global-standings') {
+      <app-global-standings-table
+        [tourKey]="tour.tourKey"
+        [tournament]="tour"
+        [reloadToken]="reloadCounter()"
+        (editRules)="onEditGroupRules($event)"
+        (createGroupStage)="activeTab.set('pipeline')"
       />
     } @else {
       @if (bracketStages().length > 1) {

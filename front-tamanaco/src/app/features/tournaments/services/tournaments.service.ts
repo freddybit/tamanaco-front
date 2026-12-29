@@ -5,6 +5,7 @@ import { environment } from '../../../../environments/environment';
 import type {
   CategoryOption,
   EntryType,
+  GlobalStandingsResponse,
   MatchSetScore,
   ParticipationDetail,
   PlayerDetailsApiItem,
@@ -144,8 +145,18 @@ export class TournamentsService {
       stageOrder?: number;
       stageConfig?: StageConfig;
     },
-  ): Observable<any> {
-    return this.http.post(`${this.apiUrl}/${tourKey}/stages`, payload);
+  ): Observable<{
+    tournamentStageKey: number;
+    stageName: string;
+    format: StageFormat;
+    controlMode: StageControlMode;
+  }> {
+    return this.http.post<{
+      tournamentStageKey: number;
+      stageName: string;
+      format: StageFormat;
+      controlMode: StageControlMode;
+    }>(`${this.apiUrl}/${tourKey}/stages`, payload);
   }
 
   updateStage(
@@ -250,6 +261,23 @@ export class TournamentsService {
   getStandings(tourKey: number, stageKey: number): Observable<StageStandings> {
     return this.http.get<StageStandings>(
       `${this.apiUrl}/${tourKey}/stages/${stageKey}/standings`,
+    );
+  }
+
+  getGlobalStandings(
+    tourKey: number,
+    options?: { stageKey?: number | null; normalizeByPlayed?: boolean },
+  ): Observable<GlobalStandingsResponse> {
+    let params = new HttpParams();
+    if (options?.stageKey != null && options.stageKey > 0) {
+      params = params.set('stageKey', String(options.stageKey));
+    }
+    if (options?.normalizeByPlayed != null) {
+      params = params.set('normalizeByPlayed', String(options.normalizeByPlayed));
+    }
+    return this.http.get<GlobalStandingsResponse>(
+      `${this.apiUrl}/${tourKey}/global-standings`,
+      { params },
     );
   }
 

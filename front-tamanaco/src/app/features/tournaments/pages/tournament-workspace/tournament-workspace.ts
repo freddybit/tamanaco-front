@@ -28,6 +28,7 @@ import {
 import { InscriptionModal } from '../../components/inscription-modal/inscription-modal';
 import { StagePipelineMap } from '../../components/stage-pipeline-map/stage-pipeline-map';
 import { GroupsBoard } from '../../components/groups-board/groups-board';
+import { GlobalStandingsTable } from '../../components/global-standings-table/global-standings-table';
 import { BracketTreeSvg } from '../../components/bracket-tree-svg/bracket-tree-svg';
 import { MatchResultModal } from '../../components/match-result-modal/match-result-modal';
 
@@ -40,6 +41,7 @@ import { MatchResultModal } from '../../components/match-result-modal/match-resu
     InscriptionModal,
     StagePipelineMap,
     GroupsBoard,
+    GlobalStandingsTable,
     BracketTreeSvg,
     MatchResultModal,
     AppIcon,
@@ -60,9 +62,12 @@ export class TournamentWorkspace implements OnInit {
   readonly tournament = signal<TournamentDetail | null>(null);
   readonly graph = signal<TournamentGraph>({ stages: [], links: [] });
   readonly players = signal<PlayerOption[]>([]);
-  readonly activeTab = signal<'inscriptions' | 'pipeline' | 'groups' | 'bracket'>('inscriptions');
+  readonly activeTab = signal<'inscriptions' | 'pipeline' | 'groups' | 'global-standings' | 'bracket'>('inscriptions');
   readonly selectedBracketStageKey = signal<number | null>(null);
   readonly selectedGroupStageKey = signal<number | null>(null);
+  readonly reloadCounter = signal<number>(0);
+  readonly openRulesRequest = signal<{ stageKey: number; seq: number } | null>(null);
+  private rulesSeq = 0;
 
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
@@ -126,6 +131,7 @@ export class TournamentWorkspace implements OnInit {
       next: ({ detail, graph }) => {
         this.tournament.set(detail);
         this.graph.set(graph);
+        this.reloadCounter.update((n) => n + 1);
         this.isLoading.set(false);
       },
       error: (err) => {
@@ -189,5 +195,11 @@ export class TournamentWorkspace implements OnInit {
       this.selectedBracketStageKey.set(stage.tournamentStageKey);
       this.activeTab.set('bracket');
     }
+  }
+
+  onEditGroupRules(stageKey: number): void {
+    this.selectedGroupStageKey.set(stageKey);
+    this.activeTab.set('groups');
+    this.openRulesRequest.set({ stageKey, seq: ++this.rulesSeq });
   }
 }
