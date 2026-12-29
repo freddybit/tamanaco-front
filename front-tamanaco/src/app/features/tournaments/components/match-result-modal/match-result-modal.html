@@ -203,7 +203,7 @@
 
     <footer class="actions">
       <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancelar</button>
-      <button type="button" class="ui-btn ui-btn-primary" [disabled]="isSubmitting()" (click)="saveResult()">
+      <button type="button" class="ui-btn tour-btn-primary" [disabled]="isSubmitting()" (click)="saveResult()">
         {{ isSubmitting() ? 'Guardando...' : 'Guardar resultado' }}
       </button>
     </footer>

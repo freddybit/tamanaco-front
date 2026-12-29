@@ -231,6 +231,48 @@ export interface StageStandings {
   bestRunnersUp: StandingRow[];
 }
 
+export interface GlobalStandingGroupRef {
+  stageKey: number;
+  stageName: string;
+  groupStageKey: number;
+  groupName: string;
+  groupPosition: number;
+}
+
+export interface GlobalStandingRow extends StandingRow {
+  groupPosition: number;
+  stageKey: number;
+  stageName: string;
+  groupsSummary?: GlobalStandingGroupRef[];
+  pointsPerMatch: number;
+  setsDiffPerMatch: number;
+  gamesDiffPerMatch: number;
+}
+
+export interface GlobalStandingsResponse {
+  tourKey: number;
+  tourName: string;
+  modality: TournamentModality;
+  scope: 'ALL_GROUP_STAGES' | 'SINGLE_STAGE';
+  stageKeys: number[];
+  availableStages: Array<{
+    stageKey: number;
+    stageName: string;
+    format: 'ROUND_ROBIN' | 'SWISS';
+  }>;
+  referenceStageKey: number | null;
+  referenceStageName: string | null;
+  normalizeByPlayed: boolean;
+  appliedTiebreakers: TiebreakerCriterion[];
+  appliedPoints: {
+    pointsWin: number;
+    pointsLoss: number;
+    pointsWalkoverWin: number;
+    pointsWalkoverLoss: number;
+  };
+  rows: GlobalStandingRow[];
+}
+
 export interface PlayerTournamentView {
   tourKey: number;
   tourName: string;

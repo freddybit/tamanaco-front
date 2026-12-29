@@ -41,7 +41,7 @@ describe('ManageTournaments (SPEC-022 / SPEC-034)', () => {
                   secondaryColor: null,
                   tertiaryColor: null,
                   participantsCount: 8,
-                  stagesCount: 2,
+                  stagesCount: 1,
                 },
               ]),
             ),
@@ -108,5 +108,16 @@ describe('ManageTournaments (SPEC-022 / SPEC-034)', () => {
     component.form.controls.primaryColor.setValue('#FACC15');
     fixture.detectChanges();
     expect(component.getContrastTextColor(component.pickerValue('primaryColor'))).toBe('#0F172A');
+  });
+
+  it('shows KPI strip counters, fallback banner gradient, singular "1 fase" and omits sponsor from list cards', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.tour-summary-strip')?.textContent).toContain('1');
+    expect(el.querySelector('.card-banner.is-fallback')).not.toBeNull();
+    expect(el.textContent).toContain('1 fase');
+    expect(el.textContent).not.toContain('1 fases');
+    expect(el.textContent).not.toContain('Patrocinado por');
+    expect(component.openCount()).toBe(1);
+    expect(component.inProgressCount()).toBe(0);
   });
 });

@@ -61,16 +61,25 @@ export function buildTournamentThemeVars(tour: {
   const secondary = normalizeHexColor(tour.secondaryColor) ?? primary;
   const tertiary = normalizeHexColor(tour.tertiaryColor) ?? secondary;
   const contrast = getContrastTextColor(primary);
+  const secondaryContrast = getContrastTextColor(secondary);
+  const tertiaryContrast = getContrastTextColor(tertiary);
   const pillBg =
     contrast === '#FFFFFF'
-      ? 'rgba(255, 255, 255, 0.16)'
+      ? 'rgba(255, 255, 255, 0.18)'
       : 'rgba(15, 23, 42, 0.10)';
+  const pillBorder =
+    contrast === '#FFFFFF'
+      ? 'rgba(255, 255, 255, 0.30)'
+      : 'rgba(15, 23, 42, 0.18)';
 
   return {
     '--tour-primary': primary,
     '--tour-secondary': secondary,
     '--tour-tertiary': tertiary,
     '--tour-contrast': contrast,
+    '--tour-secondary-contrast': secondaryContrast,
+    '--tour-tertiary-contrast': tertiaryContrast,
     '--tour-pill-bg': pillBg,
+    '--tour-pill-border': pillBorder,
   };
 }

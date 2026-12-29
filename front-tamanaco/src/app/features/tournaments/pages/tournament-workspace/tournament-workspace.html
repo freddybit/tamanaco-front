@@ -26,69 +26,62 @@
   @if (isLoading()) {
     <app-skeleton variant="detail" />
   } @else if (tournament(); as tour) {
-    <header
-      class="hero"
-      [class.has-banner]="!!tour.bannerUrl"
-      [style]="buildThemeVars(tour)"
-    >
-      @if (tour.bannerUrl) {
-        <img class="hero-banner-img" [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" />
-        <div class="hero-banner-scrim" aria-hidden="true"></div>
-      }
-      <div class="hero-left">
-        <div class="hero-logo">
-          <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" />
+    <div class="tour-theme-scope" [style]="buildThemeVars(tour)">
+      <header class="hero" [class.has-banner]="!!tour.bannerUrl">
+        @if (tour.bannerUrl) {
+          <img class="hero-banner-img" [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" />
+          <div class="hero-banner-scrim" aria-hidden="true"></div>
+        }
+        <div class="hero-left">
+          <div class="hero-logo">
+            <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" />
+          </div>
+          <div class="hero-copy">
+            <p class="eyebrow">{{ modalityLabels[tour.modality] }} · {{ tour.tennisCategory?.categoryName || 'Categoría' }}</p>
+            <h1>{{ tour.tourName }}</h1>
+            <p class="hero-sub">
+              {{ tour.tourDescription || 'Sin descripción registrada.' }}
+              @if (tour.startDate) { · {{ tour.startDate | date: 'dd/MM/yyyy' : 'UTC' }} }
+              @if (tour.endDate) { — {{ tour.endDate | date: 'dd/MM/yyyy' : 'UTC' }} }
+            </p>
+          </div>
         </div>
-        <div class="hero-copy">
-          <p class="eyebrow">{{ modalityLabels[tour.modality] }} · {{ tour.tennisCategory?.categoryName || 'Categoría' }}</p>
-          <h1>{{ tour.tourName }}</h1>
-          <p class="hero-sub">
-            {{ tour.tourDescription || 'Sin descripción registrada.' }}
-            @if (tour.startDate) { · {{ tour.startDate | date: 'dd/MM/yyyy' : 'UTC' }} }
-            @if (tour.endDate) { — {{ tour.endDate | date: 'dd/MM/yyyy' : 'UTC' }} }
-          </p>
+        <div class="hero-badges">
+          <span class="hero-pill hero-status">{{ statusLabels[tour.status] || tour.status }}</span>
+          <span class="hero-pill">Cuota: {{ tour.defaultFee | currency: 'USD' : 'symbol' : '1.2-2' }}</span>
+          <span class="hero-pill">{{ tour.participations.length }} {{ tour.participations.length === 1 ? 'inscrito' : 'inscritos' }}</span>
         </div>
-      </div>
-      <div class="hero-badges">
-        <span class="ui-badge ui-badge-info">{{ statusLabels[tour.status] || tour.status }}</span>
-        <span class="hero-pill">Cuota: {{ tour.defaultFee | currency: 'USD' : 'symbol' : '1.2-2' }}</span>
-        <span class="hero-pill">{{ tour.participations.length }} inscritos</span>
-      </div>
-    </header>
+      </header>
 
-    @if (tour.sponsorImageUrl) {
-      <section class="sponsor-strip" [style]="buildThemeVars(tour)" aria-label="Patrocinante del torneo">
-        <span class="sponsor-label">Patrocinado por</span>
-        <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" />
-      </section>
-    }
+      <nav class="tabs" role="tablist">
+        <button type="button" class="tab-btn" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
+          Inscripciones ({{ tour.participations.length }})
+        </button>
+        <button type="button" class="tab-btn" [class.active]="activeTab() === 'pipeline'" (click)="activeTab.set('pipeline')">
+          Mapa de Fases ({{ graph().stages.length }})
+        </button>
+        <button type="button" class="tab-btn" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
+          Fase de Grupos
+        </button>
+        <button type="button" class="tab-btn" [class.active]="activeTab() === 'global-standings'" (click)="activeTab.set('global-standings')">
+          Tabla General
+        </button>
+        <button type="button" class="tab-btn" [class.active]="activeTab() === 'bracket'" (click)="activeTab.set('bracket')">
+          Árbol de Llaves (SVG)
+        </button>
+      </nav>
 
-    <nav class="tabs" role="tablist">
-      <button type="button" class="tab-btn" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
-        Inscripciones ({{ tour.participations.length }})
-      </button>
-      <button type="button" class="tab-btn" [class.active]="activeTab() === 'pipeline'" (click)="activeTab.set('pipeline')">
-        Mapa de Fases ({{ graph().stages.length }})
-      </button>
-      <button type="button" class="tab-btn" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
-        Fase de Grupos
-      </button>
-      <button type="button" class="tab-btn" [class.active]="activeTab() === 'bracket'" (click)="activeTab.set('bracket')">
-        Árbol de Llaves (SVG)
-      </button>
-    </nav>
-
-    @if (activeTab() === 'inscriptions') {
-      <section class="ui-table-card">
-        <header class="card-head">
-          <h2>Participantes inscritos</h2>
-          @if (authService.hasPermission('tournaments:create')) {
-            <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="inscriptionModalOpen.set(true)">
-              <app-icon name="plus" [size]="15" />
-              <span>Inscribir {{ tour.modality === 'DOUBLES' ? 'pareja' : 'jugador' }}</span>
-            </button>
-          }
-        </header>
+      @if (activeTab() === 'inscriptions') {
+        <section class="ui-table-card">
+          <header class="card-head">
+            <h2>Participantes inscritos</h2>
+            @if (authService.hasPermission('tournaments:create')) {
+              <button type="button" class="ui-btn tour-btn-primary ui-btn-sm" (click)="inscriptionModalOpen.set(true)">
+                <app-icon name="plus" [size]="15" />
+                <span>Inscribir {{ tour.modality === 'DOUBLES' ? 'pareja' : 'jugador' }}</span>
+              </button>
+            }
+          </header>
         <div class="ui-table-scroll">
           <table class="ui-table">
             <thead>
@@ -102,19 +95,23 @@
                   <td>{{ p.partKey }}</td>
                   <td><strong>{{ p.label }}</strong></td>
                   <td>
-                    @for (pl of p.players; track pl.profileKey) {
-                      <span class="ui-badge" [class.ui-badge-danger]="pl.delinquencyStatus === 'Moroso'" [class.ui-badge-success]="pl.delinquencyStatus !== 'Moroso'">
-                        {{ pl.fullName }}: {{ pl.delinquencyStatus }}
-                      </span>
-                    }
+                    <div class="cell-badges">
+                      @for (pl of p.players; track pl.profileKey) {
+                        <span class="ui-badge" [class.ui-badge-danger]="pl.delinquencyStatus === 'Moroso'" [class.ui-badge-success]="pl.delinquencyStatus !== 'Moroso'">
+                          {{ pl.fullName }}: {{ pl.delinquencyStatus }}
+                        </span>
+                      }
+                    </div>
                   </td>
                   <td class="ui-money">{{ p.tournamentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
                   <td>
-                    @for (ch of p.charges; track ch.chargeKey) {
-                      <span class="ui-badge ui-badge-neutral">
-                        {{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }} ({{ ch.chargeStatus }})
-                      </span>
-                    } @empty { <span class="ui-muted">Sin cargo</span> }
+                    <div class="cell-badges">
+                      @for (ch of p.charges; track ch.chargeKey) {
+                        <span class="ui-badge ui-badge-neutral">
+                          {{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }} ({{ ch.chargeStatus }})
+                        </span>
+                      } @empty { <span class="ui-muted">Sin cargo</span> }
+                    </div>
                   </td>
                   <td>
                     @if (authService.hasPermission('tournaments:delete')) {
@@ -156,9 +153,20 @@
       <app-groups-board
         [tourKey]="tour.tourKey"
         [graph]="graph()"
+        [tournament]="tour"
         [initialStageKey]="selectedGroupStageKey()"
+        [reloadToken]="reloadCounter()"
+        [openRulesRequest]="openRulesRequest()"
         (changed)="reloadAll()"
         (matchSelected)="activeMatch.set($event)"
+      />
+    } @else if (activeTab() === 'global-standings') {
+      <app-global-standings-table
+        [tourKey]="tour.tourKey"
+        [tournament]="tour"
+        [reloadToken]="reloadCounter()"
+        (editRules)="onEditGroupRules($event)"
+        (createGroupStage)="activeTab.set('pipeline')"
       />
     } @else {
       @if (bracketStages().length > 1) {
@@ -167,8 +175,8 @@
             <button
               type="button"
               class="ui-btn ui-btn-sm"
-              [class.ui-btn-primary]="activeBracketStage()?.tournamentStageKey === bs.tournamentStageKey"
-              [class.ui-btn-secondary]="activeBracketStage()?.tournamentStageKey !== bs.tournamentStageKey"
+              [class.tour-btn-primary]="activeBracketStage()?.tournamentStageKey === bs.tournamentStageKey"
+              [class.tour-btn-secondary]="activeBracketStage()?.tournamentStageKey !== bs.tournamentStageKey"
               (click)="selectedBracketStageKey.set(bs.tournamentStageKey)"
             >
               {{ bs.stageName }}
@@ -182,6 +190,14 @@
         (matchSelected)="activeMatch.set($event)"
       />
     }
+
+      @if (tour.sponsorImageUrl) {
+        <footer class="sponsor-footer" aria-label="Patrocinante del torneo">
+          <span class="sponsor-label">Patrocinado por</span>
+          <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" />
+        </footer>
+      }
+    </div>
 
     <app-inscription-modal
       [open]="inscriptionModalOpen()"

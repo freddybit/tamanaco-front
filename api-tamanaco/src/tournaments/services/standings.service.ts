@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { DataSource, In, IsNull } from 'typeorm';
 import { Tournament } from '../entities/tournament.entity';
 import { TournamentStage } from '../entities/tournament-stage.entity';
 import { StageParticipation } from '../entities/stage-participation';
@@ -8,9 +8,13 @@ import {
   DEFAULT_STAGE_CONFIG,
   DEFAULT_TIEBREAKERS,
   TERMINAL_MATCH_STATUSES,
+  type GlobalStandingGroupRef,
+  type GlobalStandingRowDto,
+  type GlobalStandingsResponseDto,
   type StageConfig,
   type StandingRowDto,
   type TiebreakerCriterion,
+  type TournamentModality,
 } from '../interfaces/tournament.interfaces';
 import {
   formatParticipationLabel,
@@ -134,23 +138,35 @@ export class StandingsService {
     return rows;
   }
 
+  private perMatchMetric(value: number, played: number): number {
+    if (played <= 0) return 0;
+    return Math.round((value / played) * 1_000_000) / 1_000_000;
+  }
+
+  private round2(value: number): number {
+    return Math.round(value * 100) / 100;
+  }
+
   private metricValue(
     row: StandingRowDto,
     criterion: TiebreakerCriterion,
+    normalizeByPlayed = false,
   ): number {
+    const val = (raw: number) =>
+      normalizeByPlayed ? this.perMatchMetric(raw, row.played) : raw;
     switch (criterion) {
       case 'POINTS':
-        return row.points;
+        return val(row.points);
       case 'WINS':
-        return row.won;
+        return val(row.won);
       case 'SETS_DIFF':
-        return row.setsDiff;
+        return val(row.setsDiff);
       case 'GAMES_DIFF':
-        return row.gamesDiff;
+        return val(row.gamesDiff);
       case 'SETS_WON':
-        return row.setsWon;
+        return val(row.setsWon);
       case 'GAMES_WON':
-        return row.gamesWon;
+        return val(row.gamesWon);
       case 'RANKING':
         return row.rankingPosition != null ? -row.rankingPosition : -999999;
       case 'MANUAL':
@@ -160,6 +176,31 @@ export class StandingsService {
     }
   }
 
+  private hasCompletePairwiseH2H(
+    subset: StandingRowDto[],
+    h2hMatches: MatchSummaryForStandings[],
+  ): boolean {
+    if (subset.length <= 1) return false;
+    const firstGroup = subset[0].groupStageKey;
+    if (subset.every((r) => r.groupStageKey === firstGroup)) {
+      return true;
+    }
+    const pairs = new Set<string>();
+    for (const m of h2hMatches) {
+      const a = Math.min(m.slot1ParKey, m.slot2ParKey);
+      const b = Math.max(m.slot1ParKey, m.slot2ParKey);
+      pairs.add(`${a}:${b}`);
+    }
+    for (let i = 0; i < subset.length; i += 1) {
+      for (let j = i + 1; j < subset.length; j += 1) {
+        const a = Math.min(subset[i].participationKey, subset[j].participationKey);
+        const b = Math.max(subset[i].participationKey, subset[j].participationKey);
+        if (!pairs.has(`${a}:${b}`)) return false;
+      }
+    }
+    return true;
+  }
+
   /**
    * Public pure sorting method so unit tests can verify dynamic tiebreaker ordering directly.
    */
@@ -167,7 +208,10 @@ export class StandingsService {
     rows: StandingRowDto[],
     matches: MatchSummaryForStandings[],
     cfg: Required<StageConfig>,
+    options?: { normalizeByPlayed?: boolean; strictCrossGroupH2H?: boolean },
   ): StandingRowDto[] {
+    const normalizeByPlayed = Boolean(options?.normalizeByPlayed);
+    const strictCrossGroupH2H = Boolean(options?.strictCrossGroupH2H);
     const tiebreakers =
       cfg.tiebreakers && cfg.tiebreakers.length > 0
         ? cfg.tiebreakers
@@ -210,6 +254,10 @@ export class StandingsService {
             return w0 > w1 ? [subset[0], subset[1]] : [subset[1], subset[0]];
           }
           return resolveGroup(subset, criterionIdx + 1, true);
+        }
+
+        if (strictCrossGroupH2H && !this.hasCompletePairwiseH2H(subset, h2hMatches)) {
+          return resolveGroup(subset, criterionIdx + 1, allowH2H);
         }
 
         // 3+ mini-table on H2H matches (points -> setsDiff -> gamesDiff -> continue main criteria)
@@ -258,7 +306,7 @@ export class StandingsService {
 
       const buckets = new Map<number, StandingRowDto[]>();
       for (const r of subset) {
-        const val = this.metricValue(r, criterion);
+        const val = this.metricValue(r, criterion, normalizeByPlayed);
         const list = buckets.get(val) ?? [];
         list.push(r);
         buckets.set(val, list);
@@ -333,38 +381,7 @@ export class StandingsService {
     return out;
   }
 
-  async getStageStandings(tourKey: number, stageKey: number) {
-    const tournament = await this.dataSource.manager.findOne(Tournament, {
-      where: { tourKey },
-    });
-    if (!tournament) throw new NotFoundException(`Torneo #${tourKey} no encontrado`);
-
-    const stage = await this.dataSource.manager.findOne(TournamentStage, {
-      where: { tournamentStageKey: stageKey, tournament_tourKey: tourKey },
-      relations: {
-        SubStages: {
-          StageParticipations: true,
-          matches: {
-            sets: true,
-            playerMatches: true,
-            recordStatusMatches: { matchStatus: true },
-          },
-        },
-        StageParticipations: true,
-        matches: {
-          sets: true,
-          playerMatches: true,
-          recordStatusMatches: { matchStatus: true },
-        },
-      },
-    });
-    if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
-
-    const cfg: Required<StageConfig> = {
-      ...DEFAULT_STAGE_CONFIG,
-      ...(stage.stageConfig ?? {}),
-    };
-
+  private async loadParticipationsMaps(tourKey: number) {
     const participations = await this.dataSource.manager.find(Participation, {
       where: { tournament_tourKey: tourKey },
       relations: {
@@ -379,6 +396,19 @@ export class StandingsService {
       const ek = p.player_profileKey != null ? `P-${p.player_profileKey}` : `D-${p.double_doubleKey}`;
       entityToParKey.set(ek, p.partKey);
     }
+    return { parMap, entityToParKey };
+  }
+
+  private computeStageStandingsInternal(
+    tournament: Tournament,
+    stage: TournamentStage,
+    parMap: Map<number, Participation>,
+    entityToParKey: Map<string, number>,
+  ) {
+    const cfg: Required<StageConfig> = {
+      ...DEFAULT_STAGE_CONFIG,
+      ...(stage.stageConfig ?? {}),
+    };
 
     const computeRanking = (p?: Participation): number | null => {
       if (!p) return null;
@@ -395,8 +425,12 @@ export class StandingsService {
 
     const targetGroups =
       (stage.SubStages ?? []).length > 0
-        ? [...stage.SubStages!].sort((a, b) => a.stageOrder - b.stageOrder || a.tournamentStageKey - b.tournamentStageKey)
+        ? [...stage.SubStages!].sort(
+            (a, b) => a.stageOrder - b.stageOrder || a.tournamentStageKey - b.tournamentStageKey,
+          )
         : [stage];
+
+    const allMatchSummaries: MatchSummaryForStandings[] = [];
 
     const groups = targetGroups.map((group) => {
       const sps = group.StageParticipations ?? [];
@@ -417,6 +451,7 @@ export class StandingsService {
         }),
       );
       const matchSummaries = this.extractMatchSummaries(group.matches ?? [], entityToParKey);
+      allMatchSummaries.push(...matchSummaries);
       const rawRows = this.computeMetrics(
         sps.map((sp) => sp.Participation_parKey),
         metaMap,
@@ -436,6 +471,7 @@ export class StandingsService {
         groupStageKey: group.tournamentStageKey,
         groupName: group.stageName,
         rows: ranked,
+        matchSummaries,
       };
     });
 
@@ -469,14 +505,299 @@ export class StandingsService {
       });
     }
 
+    return { cfg, groups, bestRunnersUp, allMatchSummaries };
+  }
+
+  async getStageStandings(tourKey: number, stageKey: number) {
+    const tournament = await this.dataSource.manager.findOne(Tournament, {
+      where: { tourKey },
+    });
+    if (!tournament) throw new NotFoundException(`Torneo #${tourKey} no encontrado`);
+
+    const stage = await this.dataSource.manager.findOne(TournamentStage, {
+      where: { tournamentStageKey: stageKey, tournament_tourKey: tourKey },
+      relations: {
+        SubStages: {
+          StageParticipations: true,
+          matches: {
+            sets: true,
+            playerMatches: true,
+            recordStatusMatches: { matchStatus: true },
+          },
+        },
+        StageParticipations: true,
+        matches: {
+          sets: true,
+          playerMatches: true,
+          recordStatusMatches: { matchStatus: true },
+        },
+      },
+    });
+    if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
+
+    const { parMap, entityToParKey } = await this.loadParticipationsMaps(tourKey);
+    const { cfg, groups, bestRunnersUp } = this.computeStageStandingsInternal(
+      tournament,
+      stage,
+      parMap,
+      entityToParKey,
+    );
+
     return {
       stageKey: stage.tournamentStageKey,
       stageName: stage.stageName,
       appliedTiebreakers: cfg.tiebreakers,
       advanceCount: cfg.advanceCount,
       bestRunnersUpCount: cfg.bestRunnersUpCount,
-      groups,
+      groups: groups.map(({ groupStageKey, groupName, rows }) => ({
+        groupStageKey,
+        groupName,
+        rows,
+      })),
       bestRunnersUp,
+    };
+  }
+
+  async getGlobalStandings(
+    tourKey: number,
+    options?: { stageKey?: number; normalizeByPlayed?: boolean },
+  ): Promise<GlobalStandingsResponseDto> {
+    const tournament = await this.dataSource.manager.findOne(Tournament, {
+      where: { tourKey },
+    });
+    if (!tournament) throw new NotFoundException(`Torneo #${tourKey} no encontrado`);
+
+    const normalizeByPlayed = Boolean(options?.normalizeByPlayed);
+    const allRootStages = await this.dataSource.manager.find(TournamentStage, {
+      where: {
+        tournament_tourKey: tourKey,
+        tournamentStage_tournamentStageKey: IsNull(),
+      },
+      order: { stageOrder: 'ASC', tournamentStageKey: 'ASC' },
+    });
+
+    const availableStages = allRootStages
+      .filter((s) => s.format === 'ROUND_ROBIN' || s.format === 'SWISS')
+      .map((s) => ({
+        stageKey: s.tournamentStageKey,
+        stageName: s.stageName,
+        format: s.format as 'ROUND_ROBIN' | 'SWISS',
+      }));
+
+    let scope: 'ALL_GROUP_STAGES' | 'SINGLE_STAGE' = 'ALL_GROUP_STAGES';
+    let targetStageKeys = availableStages.map((s) => s.stageKey);
+
+    if (options?.stageKey != null) {
+      const requested = await this.dataSource.manager.findOne(TournamentStage, {
+        where: { tournamentStageKey: options.stageKey, tournament_tourKey: tourKey },
+      });
+      if (!requested) {
+        throw new NotFoundException(`Fase #${options.stageKey} no encontrada en el torneo #${tourKey}`);
+      }
+      if (
+        requested.tournamentStage_tournamentStageKey != null ||
+        (requested.format !== 'ROUND_ROBIN' && requested.format !== 'SWISS')
+      ) {
+        throw new BadRequestException(
+          'La Tabla General solo admite fases raíz de formato Grupos (Round-Robin) o Sistema Suizo.',
+        );
+      }
+      scope = 'SINGLE_STAGE';
+      targetStageKeys = [requested.tournamentStageKey];
+    }
+
+    if (targetStageKeys.length === 0) {
+      return {
+        tourKey: tournament.tourKey,
+        tourName: tournament.tourName,
+        modality: tournament.modality as TournamentModality,
+        scope,
+        stageKeys: [],
+        availableStages,
+        referenceStageKey: null,
+        referenceStageName: null,
+        normalizeByPlayed,
+        appliedTiebreakers: [...DEFAULT_TIEBREAKERS],
+        appliedPoints: {
+          pointsWin: DEFAULT_STAGE_CONFIG.pointsWin,
+          pointsLoss: DEFAULT_STAGE_CONFIG.pointsLoss,
+          pointsWalkoverWin: DEFAULT_STAGE_CONFIG.pointsWalkoverWin,
+          pointsWalkoverLoss: DEFAULT_STAGE_CONFIG.pointsWalkoverLoss,
+        },
+        rows: [],
+      };
+    }
+
+    const stages = await this.dataSource.manager.find(TournamentStage, {
+      where: {
+        tournamentStageKey: In(targetStageKeys),
+        tournament_tourKey: tourKey,
+      },
+      relations: {
+        SubStages: {
+          StageParticipations: true,
+          matches: {
+            sets: true,
+            playerMatches: true,
+            recordStatusMatches: { matchStatus: true },
+          },
+        },
+        StageParticipations: true,
+        matches: {
+          sets: true,
+          playerMatches: true,
+          recordStatusMatches: { matchStatus: true },
+        },
+      },
+      order: { stageOrder: 'ASC', tournamentStageKey: 'ASC' },
+    });
+
+    const { parMap, entityToParKey } = await this.loadParticipationsMaps(tourKey);
+    const referenceStage = stages[0];
+    const referenceCfg: Required<StageConfig> = {
+      ...DEFAULT_STAGE_CONFIG,
+      ...(referenceStage.stageConfig ?? {}),
+    };
+
+    const aggregatedMap = new Map<
+      number,
+      StandingRowDto & {
+        groupPosition: number;
+        stageKey: number;
+        stageName: string;
+        groupsSummary: GlobalStandingGroupRef[];
+      }
+    >();
+    const allMatchSummaries: MatchSummaryForStandings[] = [];
+
+    for (const stage of stages) {
+      const { groups, allMatchSummaries: stageMatches } = this.computeStageStandingsInternal(
+        tournament,
+        stage,
+        parMap,
+        entityToParKey,
+      );
+      allMatchSummaries.push(...stageMatches);
+
+      for (const group of groups) {
+        const groupMatchSummaries = group.matchSummaries;
+        const recomputedForRef =
+          stages.length > 1
+            ? this.computeMetrics(
+                group.rows.map((r) => r.participationKey),
+                new Map(
+                  group.rows.map((r) => [
+                    r.participationKey,
+                    {
+                      label: r.label,
+                      seedNumber: r.seedNumber,
+                      rankingPosition: r.rankingPosition,
+                      manualTiebreakRank: r.manualTiebreakRank,
+                      groupStageKey: r.groupStageKey,
+                      groupName: r.groupName,
+                    },
+                  ]),
+                ),
+                groupMatchSummaries,
+                referenceCfg,
+              )
+            : null;
+        const refPointsByPar = new Map(
+          (recomputedForRef ?? []).map((mr) => [mr.participationKey, mr.points]),
+        );
+
+        for (const r of group.rows) {
+          const refPoints = refPointsByPar.get(r.participationKey) ?? r.points;
+          const groupRef: GlobalStandingGroupRef = {
+            stageKey: stage.tournamentStageKey,
+            stageName: stage.stageName,
+            groupStageKey: group.groupStageKey,
+            groupName: group.groupName,
+            groupPosition: r.position,
+          };
+
+          const existing = aggregatedMap.get(r.participationKey);
+          if (!existing) {
+            aggregatedMap.set(r.participationKey, {
+              ...r,
+              points: refPoints,
+              isTied: false,
+              groupPosition: r.position,
+              stageKey: stage.tournamentStageKey,
+              stageName: stage.stageName,
+              groupsSummary: [groupRef],
+            });
+          } else {
+            existing.played += r.played;
+            existing.won += r.won;
+            existing.lost += r.lost;
+            existing.walkoverWins += r.walkoverWins;
+            existing.walkoverLosses += r.walkoverLosses;
+            existing.setsWon += r.setsWon;
+            existing.setsLost += r.setsLost;
+            existing.setsDiff = existing.setsWon - existing.setsLost;
+            existing.gamesWon += r.gamesWon;
+            existing.gamesLost += r.gamesLost;
+            existing.gamesDiff = existing.gamesWon - existing.gamesLost;
+            existing.points += refPoints;
+            existing.rankingPosition = existing.rankingPosition ?? r.rankingPosition;
+            existing.seedNumber = existing.seedNumber ?? r.seedNumber;
+            if (stage.tournamentStageKey === referenceStage.tournamentStageKey) {
+              existing.manualTiebreakRank = r.manualTiebreakRank ?? existing.manualTiebreakRank;
+            } else if (existing.manualTiebreakRank == null && r.manualTiebreakRank != null) {
+              existing.manualTiebreakRank = r.manualTiebreakRank;
+            }
+            existing.qualified = r.qualified;
+            existing.qualifiedVia = r.qualifiedVia ?? null;
+            existing.groupStageKey = group.groupStageKey;
+            existing.groupName = group.groupName;
+            existing.groupPosition = r.position;
+            existing.stageKey = stage.tournamentStageKey;
+            existing.stageName = stage.stageName;
+            existing.groupsSummary.push(groupRef);
+          }
+        }
+      }
+    }
+
+    const aggregatedList = [...aggregatedMap.values()];
+    const ranked = this.rankRows(aggregatedList, allMatchSummaries, referenceCfg, {
+      normalizeByPlayed,
+      strictCrossGroupH2H: true,
+    });
+
+    const rows: GlobalStandingRowDto[] = ranked.map((r) => {
+      const meta = aggregatedMap.get(r.participationKey)!;
+      return {
+        ...r,
+        groupPosition: meta.groupPosition,
+        stageKey: meta.stageKey,
+        stageName: meta.stageName,
+        groupsSummary: meta.groupsSummary,
+        pointsPerMatch: r.played > 0 ? this.round2(r.points / r.played) : 0,
+        setsDiffPerMatch: r.played > 0 ? this.round2(r.setsDiff / r.played) : 0,
+        gamesDiffPerMatch: r.played > 0 ? this.round2(r.gamesDiff / r.played) : 0,
+      };
+    });
+
+    return {
+      tourKey: tournament.tourKey,
+      tourName: tournament.tourName,
+      modality: tournament.modality as TournamentModality,
+      scope,
+      stageKeys: stages.map((s) => s.tournamentStageKey),
+      availableStages,
+      referenceStageKey: referenceStage.tournamentStageKey,
+      referenceStageName: referenceStage.stageName,
+      normalizeByPlayed,
+      appliedTiebreakers: referenceCfg.tiebreakers,
+      appliedPoints: {
+        pointsWin: referenceCfg.pointsWin,
+        pointsLoss: referenceCfg.pointsLoss,
+        pointsWalkoverWin: referenceCfg.pointsWalkoverWin,
+        pointsWalkoverLoss: referenceCfg.pointsWalkoverLoss,
+      },
+      rows,
     };
   }
 

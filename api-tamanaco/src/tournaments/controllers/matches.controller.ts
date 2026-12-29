@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
 import {
@@ -15,6 +16,7 @@ import {
   RecordMatchResultDto,
   UpdateMatchStatusDto,
 } from '../dto/match-result.dto';
+import { GlobalStandingsQueryDto } from '../dto/global-standings-query.dto';
 import { MatchesService } from '../services/matches.service';
 import { StandingsService } from '../services/standings.service';
 import { ProgressionService } from '../services/progression.service';
@@ -26,6 +28,18 @@ export class MatchesController {
     private readonly standingsService: StandingsService,
     private readonly progressionService: ProgressionService,
   ) {}
+
+  @RequirePermissions('tournaments:read')
+  @Get('global-standings')
+  getGlobalStandings(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Query() query: GlobalStandingsQueryDto,
+  ) {
+    return this.standingsService.getGlobalStandings(tourKey, {
+      stageKey: query.stageKey,
+      normalizeByPlayed: query.normalizeByPlayed,
+    });
+  }
 
   @RequirePermissions('matches:update')
   @Put('matches/:matchKey/result')

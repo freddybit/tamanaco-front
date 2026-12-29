@@ -1,0 +1,150 @@
+<section class="ui-table-card gs-card" [style]="themeVars()">
+  <header class="gs-head">
+    <div class="gs-title-block">
+      <h2>
+        <app-icon name="trophy" [size]="17" />
+        <span>Tabla General del Torneo</span>
+      </h2>
+      <p class="ui-muted">
+        Vista unificada de todos los grupos para comparar rendimiento global y decidir cruces manuales.
+      </p>
+    </div>
+
+    <div class="gs-controls">
+      @if (showScopeSelector() && lockedStageKey() == null && (data()?.availableStages?.length ?? 0) > 1) {
+        <select
+          class="ui-select gs-select"
+          aria-label="Alcance de fases"
+          [ngModel]="selectedScopeStageKey()"
+          (ngModelChange)="selectedScopeStageKey.set($event ? +$event : null)"
+        >
+          <option [ngValue]="null">Todas las fases de grupos / suizo</option>
+          @for (st of data()?.availableStages ?? []; track st.stageKey) {
+            <option [ngValue]="st.stageKey">{{ st.stageName }}</option>
+          }
+        </select>
+      }
+
+      <label class="gs-toggle">
+        <input
+          type="checkbox"
+          [checked]="normalizeByPlayed()"
+          (change)="onNormalizeChange($event)"
+        />
+        <span>Normalizar por partido jugado</span>
+      </label>
+
+      @if (data()?.referenceStageKey) {
+        <button type="button" class="ui-btn tour-btn-secondary ui-btn-sm" (click)="onEditRules()">
+          <app-icon name="sliders" [size]="14" />
+          <span>Modificar reglas</span>
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (data(); as gs) {
+    @if (gs.referenceStageKey) {
+      <div class="gs-rules-bar">
+        <div class="gs-chips">
+          <strong class="gs-label">Desempates:</strong>
+          @for (tb of gs.appliedTiebreakers; track tb; let i = $index) {
+            <span class="ui-badge ui-badge-info">{{ i + 1 }}. {{ tiebreakerLabels[tb] }}</span>
+          }
+        </div>
+        <span class="gs-pts-meta">
+          V: {{ gs.appliedPoints.pointsWin }} · D: {{ gs.appliedPoints.pointsLoss }} · WO+: {{ gs.appliedPoints.pointsWalkoverWin }} · WO-: {{ gs.appliedPoints.pointsWalkoverLoss }}
+          @if (hasH2H()) {
+            · <em>H2H se omite entre grupos distintos</em>
+          }
+        </span>
+      </div>
+    }
+  }
+
+  @if (errorMessage(); as errMsg) {
+    <div class="gs-pad">
+      <app-error-state [message]="errMsg" [compact]="true" (retry)="reload()" />
+    </div>
+  } @else if (loading()) {
+    <div class="gs-pad">
+      <app-skeleton variant="table" [rows]="5" [columns]="8" />
+    </div>
+  } @else if (data(); as gs) {
+    @if (gs.rows.length === 0) {
+      <div class="gs-pad">
+        <app-empty-state
+          icon="layout-grid"
+          title="Sin fases de grupos o sistema suizo"
+          description="Crea una fase de grupos (Round-Robin) o sistema suizo para comparar a todos los participantes en la Tabla General."
+          actionLabel="Ir al Mapa de Fases"
+          actionIcon="plus"
+          [compact]="true"
+          (action)="createGroupStage.emit()"
+        />
+      </div>
+    } @else {
+      <div class="ui-table-scroll">
+        <table class="ui-table ui-table-compact gs-table">
+          <thead>
+            <tr>
+              <th class="ui-num">#</th>
+              <th>Participante</th>
+              <th>Grupo</th>
+              <th class="ui-num">Pos. Grp</th>
+              <th class="ui-num">PJ</th>
+              <th class="ui-num">G-P</th>
+              <th class="ui-num">Sets (G-P / Dif)</th>
+              <th class="ui-num">Games (G-P / Dif)</th>
+              <th class="ui-num">Pts</th>
+              @if (normalizeByPlayed()) {
+                <th class="ui-num">Pts/PJ</th>
+              }
+              <th class="ui-num">Ranking</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of gs.rows; track r.participationKey) {
+              <tr [class.gs-qualified]="r.qualified" [class.gs-tied]="r.isTied">
+                <td class="ui-num gs-pos">{{ r.position }}</td>
+                <td class="gs-name"><strong>{{ r.label }}</strong></td>
+                <td>
+                  <span class="ui-badge ui-badge-neutral" [title]="groupSummaryTitle(r.groupsSummary)">
+                    {{ r.groupName }}
+                    @if ((r.groupsSummary?.length ?? 0) > 1) { +{{ (r.groupsSummary?.length ?? 1) - 1 }} }
+                  </span>
+                </td>
+                <td class="ui-num">#{{ r.groupPosition }}</td>
+                <td class="ui-num">{{ r.played }}</td>
+                <td class="ui-num">{{ r.won }}-{{ r.lost }}</td>
+                <td class="ui-num">{{ r.setsWon }}-{{ r.setsLost }} ({{ r.setsDiff >= 0 ? '+' : '' }}{{ r.setsDiff }})</td>
+                <td class="ui-num">{{ r.gamesWon }}-{{ r.gamesLost }} ({{ r.gamesDiff >= 0 ? '+' : '' }}{{ r.gamesDiff }})</td>
+                <td class="ui-num gs-pts">{{ r.points }}</td>
+                @if (normalizeByPlayed()) {
+                  <td class="ui-num gs-ppg">{{ r.pointsPerMatch | number: '1.2-2' }}</td>
+                }
+                <td class="ui-num">{{ r.rankingPosition != null ? '#' + r.rankingPosition : '—' }}</td>
+                <td>
+                  <div class="gs-status-wrap">
+                    @if (r.qualifiedVia === 'BEST_RUNNER_UP') {
+                      <span class="ui-badge ui-badge-info">M2°</span>
+                    } @else if (r.qualified) {
+                      <span class="ui-badge ui-badge-success">Clasif.</span>
+                    }
+                    @if (r.isTied) {
+                      <span class="ui-badge ui-badge-warning">Empate</span>
+                    }
+                    @if (!r.qualified && !r.isTied) {
+                      <span class="ui-muted">—</span>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

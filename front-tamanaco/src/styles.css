@@ -384,6 +384,27 @@ textarea {
   box-shadow: var(--focus-ring);
 }
 
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ui-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ui-field .ui-input,
+.ui-field .ui-select,
+.ui-field textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* Tables with sticky header */
 .ui-table-card {
   background: var(--bg-surface);
@@ -428,6 +449,18 @@ textarea {
   border-bottom: 1px solid var(--border-color);
   color: var(--text-main);
   vertical-align: middle;
+}
+
+.ui-table.ui-table-compact thead th,
+.ui-table.ui-table-compact tbody td {
+  padding: 8px 10px;
+  font-size: 0.81rem;
+}
+
+.ui-table .ui-num {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .ui-table tbody tr:last-child td {
@@ -506,4 +539,58 @@ textarea {
 :where(.btn-primary, .btn-secondary, .btn-danger, .btn-edit, .btn-outline, .btn-retry, .btn-back, .btn-open, .btn-activate, .act-btn, .tab-btn, .chip) {
   transition: background-color var(--transition-fast), border-color var(--transition-fast),
     color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+/* ==========================================================================
+   Scoped Tournament Dynamic Theming Helpers (native CSS color-mix)
+   Only used inside Tournament Workspace / Cards; never alters global shell.
+   ========================================================================== */
+
+:is(.tour-theme-scope, .tour-card) {
+  --t-p: var(--tour-primary, var(--primary));
+  --t-s: var(--tour-secondary, var(--primary));
+  --t-t: var(--tour-tertiary, var(--warning));
+  --t-p-soft: color-mix(in srgb, var(--t-p) 10%, #ffffff);
+  --t-p-dark: color-mix(in srgb, var(--t-p) 84%, #000000);
+  --t-s-soft: color-mix(in srgb, var(--t-s) 12%, #ffffff);
+  --t-s-ink: color-mix(in srgb, var(--t-s) 76%, #000000);
+  --t-s-bd: color-mix(in srgb, var(--t-s) 34%, transparent);
+  --t-t-soft: color-mix(in srgb, var(--t-t) 18%, #ffffff);
+  --t-t-ink: color-mix(in srgb, var(--t-t) 62%, #000000);
+  --t-t-bd: color-mix(in srgb, var(--t-t) 45%, transparent);
+}
+
+.tour-btn-primary {
+  background: var(--tour-primary, var(--primary));
+  color: var(--tour-contrast, #ffffff);
+  border-color: var(--tour-primary, var(--primary));
+  box-shadow: var(--shadow-sm);
+}
+
+.tour-btn-primary:hover:not(:disabled) {
+  background: var(--t-p-dark, var(--primary-hover));
+  border-color: var(--t-p-dark, var(--primary-hover));
+}
+
+.tour-btn-secondary {
+  background: var(--t-s-soft, var(--primary-soft));
+  color: var(--t-s-ink, var(--primary-hover));
+  border-color: var(--t-s-bd, var(--primary-border));
+}
+
+.tour-btn-secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--t-s, var(--primary)) 20%, #ffffff);
+  border-color: var(--t-s, var(--primary));
+}
+
+.tour-badge-secondary {
+  background: var(--t-s-soft, var(--primary-soft));
+  color: var(--t-s-ink, var(--primary-hover));
+  border-color: var(--t-s-bd, var(--primary-border));
+}
+
+.tour-badge-tertiary {
+  background: var(--t-t-soft, var(--warning-bg));
+  color: var(--t-t-ink, var(--warning));
+  border-color: var(--t-t-bd, var(--warning-border));
 }
