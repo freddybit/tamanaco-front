@@ -24,7 +24,7 @@
 ## 2026-12-29 — [SPEC-035] Implementación, Verificación Paralela y SQA en Verde (Constructor de Fases Personalizadas y Tabla General del Torneo)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura Ronda 1) y Equipo 4 (SQA Estático y Dinámico Ronda 1) — **Pendiente Gate 3**
 - **Rama / PR**: `feature/SPEC-035-custom-stages-builder-ux-and-global-standings` (creada desde `dev` `36f4725`; sin push ni PR aún)
-- **Commits**: `ea02350` (Gate 2 docs), `bbfcf89` (backend), `46cf5f3` (frontend)
+- **Commits**: `ea02350` (Gate 2 docs), `bbfcf89` (backend), `46cf5f3` (frontend), `848c964` (docs), `9f39618` (pulido visual UI formularios/tablas)
 - **Spec / Diseño**:
   - `docs/specs/SPEC-035-custom-stages-builder-ux-and-global-standings/{spec,design}.md` (`Listo para Despliegue`)
   - Notion: https://app.notion.com/p/44539948fd44814d8372f6e124d7f816?pvs=204 (`Listo para Despliegue`)
@@ -41,15 +41,16 @@
     - Utilidades puras `dag-cycle.util.ts` (`wouldCreateCycle`, `wouldDuplicateLink`, `describeLinkNaturalLanguage`) y metadatos extendidos en `tournament-labels.util.ts`.
     - Nuevo **`StageWizardModal`** (4 pasos + modo edición + reglas adaptadas al formato + buscador de inscritos/seeds + enlaces DAG anti-ciclo + retry parcial sin duplicar fase `RN-1`; `3.12 kB` CSS).
     - Nuevo **`GlobalStandingsTable`** (selector de alcance, toggle *Normalizar por partido jugado*, `appliedTiebreakers` visibles + botón *Modificar reglas*, contraste WCAG 2.1; `1.70 kB` CSS).
-    - Refactorización de **`StagePipelineMap`** (`3.71 kB` CSS; `<app-empty-state>` doble CTA, botón editar, enlaces legibles, validación anti-ciclo, 0 glifos `✕`), **`GroupsBoard`** (`3.83 kB` CSS; selector **Por grupo | Tabla General | Ambas vistas** manteniendo tablas separadas intactas `RN-9`, 0 glifos `↑`/`↓`) y **`TournamentWorkspace`** (nueva pestaña **Tabla General**).
+    - Refactorización a `.ui-*`/`<app-icon>` (0 glifos `✕`/`↑`/`↓`): `stage-pipeline-map.ts`, `groups-board.ts` (selector **Por grupo | Tabla General | Ambas vistas** manteniendo tablas separadas intactas `RN-9`) y `tournament-workspace.ts` (nueva pestaña **Tabla General**).
+    - **Pulido visual formularios y tablas (`9f39618`)**: añadidos `.ui-field`, `.ui-label`, `.ui-table-compact` y `.ui-num` en `src/styles.css`; eliminado `display: flex` directo en `<td>` (`GlobalStandingsTable`, `GroupsBoard`, badges envueltos en `.cell-badges` en `TournamentWorkspace`); `.group-card` cambiado a `ui-card` con `minmax(min(440px, 100%), 1fr)` (`groups-board.css` **`3.33 kB`**); reemplazado `--text-primary` por `--text-main`; tarjetas `.opt-head`, `.ui-search-box`, signal reactivo `stageNameVal` y validadores `required`/entero/`max(2)` en `StageWizardModal` (`3.36 kB`); nodos DAG ampliados a `304×188` en `StagePipelineMap` (`3.77 kB`); `min-width: 0; width: 100%` en `ManageTournaments` (`3.96 kB`).
     - **Tests Vitest**: nuevos `dag-cycle.util.spec.ts`, `stage-wizard-modal.spec.ts`, `global-standings-table.spec.ts` y `groups-board.spec.ts`.
 - **Verificación y SQA**:
   - `node .agents/scripts/verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 40 drop tables, 57/57 FKs, 0 errores).
   - `nest build`: exit `0` | Jest Backend: **`37/37` suites, `213/213` tests PASSED** (+9 nuevos).
   - `tsc -p tsconfig.app.json --noEmit` + `ng build --configuration production`: exit `0`, **3 rutas SSR prerenderizadas**, **0 alertas CSS `> 4 kB`**.
   - Vitest (`src/app/features/tournaments/**/*.spec.ts`): **`10/10` suites, `22/22` tests PASSED** (+10 nuevos).
-  - **Verificadores paralelos (`verify_implementation.py`) — Ronda 1**: **`overall_status: PASS`** (`db: PASS`, `backend: PASS`, `frontend: PASS`, **`0` bloqueantes**).
-  - **SQA (`run_sqa_pipeline.py`) — Ronda 1**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**): 0 `.env`, 0 secretos, 0 SQL sin parametrizar, 0 XSS, 0 glifos legados.
+  - **Verificadores paralelos (`verify_implementation.py`) — Ronda post-pulido (`9f39618`)**: **`overall_status: PASS`** (`db: PASS`, `backend: PASS`, `frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) — Ronda post-pulido (`9f39618`)**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**): 0 `.env`, 0 secretos, 0 SQL sin parametrizar, 0 XSS, 0 glifos legados.
 - **Pendientes / Bloqueos**:
   - **Esperando aprobación explícita de Gate 3 (`SPEC-035`)** antes de hacer `git push` y abrir PR hacia `dev`.
   - Advertencias no bloqueantes (registradas en `PROJECT_CONTEXT.md`): validaciones finas `rulesForm` / `draftLinkCheck` reactivo / cancelación de requests en vuelo en `GlobalStandingsTable`, fixture `dateRecordStatusMatch` en `standings.service.spec.ts`, guardia defensiva si `stages` queda vacío por borrado concurrente, y BD aislada `DATABASE_URL_TEST`/Docker offline omitió E2E en vivo.
