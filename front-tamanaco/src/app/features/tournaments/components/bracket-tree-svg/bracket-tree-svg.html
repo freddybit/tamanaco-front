@@ -1,6 +1,6 @@
 <section class="bracket-wrapper">
   <header class="bracket-toolbar">
-    <h3>{{ title() }}</h3>
+    @if (headingLevel() === 'h3') { <h3>{{ title() }}</h3> } @else { <h2>{{ title() }}</h2> }
     <div class="zoom-controls" aria-label="Controles de zoom">
       @if (showExport() && layout().nodes.length > 0) {
         <button

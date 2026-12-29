@@ -13,3 +13,8 @@
 .charge-PARTIAL { background: var(--info-bg); color: var(--info); }
 .charge-PAID { background: var(--success-bg); color: var(--success); }
 .charge-CANCELLED { background: var(--danger-bg); color: var(--danger-hover); }
+@media (max-width: 640px) {
+  .filters-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .filters-form > :first-child { grid-column: 1 / -1; }
+  .filters-form .ui-select, .filters-form .ui-input, .filters-form .ui-btn { width: 100%; min-width: 0; }
+}

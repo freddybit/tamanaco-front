@@ -38,7 +38,7 @@
 
 .legal-head h1 {
   margin: var(--space-2) 0 var(--space-1);
-  font-size: 1.65rem;
+  font-size: var(--text-page-title);
   font-weight: 800;
   color: var(--primary-hover);
   letter-spacing: -0.02em;
@@ -48,7 +48,7 @@
 
 .legal-section h2 {
   margin: 0 0 var(--space-2);
-  font-size: 1.05rem;
+  font-size: var(--text-lg);
   font-weight: 700;
   color: var(--text-main);
 }
@@ -80,5 +80,4 @@
 @media (max-width: 640px) {
   .legal-page { padding: var(--space-4); }
   .legal-card { padding: var(--space-5); }
-  .legal-head h1 { font-size: 1.35rem; }
 }

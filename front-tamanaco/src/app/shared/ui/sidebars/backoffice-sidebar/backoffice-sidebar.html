@@ -69,7 +69,7 @@
       <button #btnhome type="button" class="dropdown-btn" (click)="toggleSubMenu(sidebar, submenuhome, btnhome)" [class.active-btn]="rlc.isActive">
         <app-icon name="user-circle" [size]="20" />
         <div class="user-btn">
-          <h3>{{ authService.displayName() }}</h3>
+          <strong>{{ authService.displayName() }}</strong>
           <p>{{ authService.primaryRole() }}</p>
         </div>
         <app-icon class="caret" name="chevron-down" [size]="16" />

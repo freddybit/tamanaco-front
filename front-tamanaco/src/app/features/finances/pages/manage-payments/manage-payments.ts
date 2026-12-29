@@ -10,7 +10,6 @@ import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
-import { FinancesNav } from '../../components/finances-nav/finances-nav';
 import { FinanceModal } from '../../components/finance-modal/finance-modal';
 import {
   exchangeRateLabel,
@@ -33,7 +32,7 @@ import type {
 
 @Component({
   selector: 'app-manage-payments',
-  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe, FinancesNav, FinanceModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
+  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe, FinanceModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './manage-payments.html',
   styleUrl: './manage-payments.css',
 })
