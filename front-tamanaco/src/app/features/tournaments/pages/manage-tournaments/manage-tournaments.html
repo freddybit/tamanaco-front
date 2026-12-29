@@ -72,7 +72,7 @@
   } @else {
     <section class="tournaments-grid">
       @for (tour of filteredTournaments(); track tour.tourKey) {
-        <article class="ui-card tour-card" [style]="buildThemeVars(tour)">
+        <article class="ui-card ui-card-interactive tour-card" [style]="buildThemeVars(tour)">
           <div class="card-banner" [class.is-fallback]="!tour.bannerUrl">
             @if (tour.bannerUrl) {
               <img [src]="tour.bannerUrl" [alt]="'Banner de ' + tour.tourName" />

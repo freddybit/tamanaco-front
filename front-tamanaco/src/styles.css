@@ -412,6 +412,21 @@ textarea {
   box-shadow: var(--shadow-sm);
 }
 
+.ui-card-flat {
+  box-shadow: var(--shadow-none);
+}
+
+.ui-card-interactive {
+  transition: transform var(--transition-base), box-shadow var(--transition-base),
+    border-color var(--transition-fast);
+}
+
+.ui-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--primary-border);
+}
+
 .ui-kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -691,6 +706,26 @@ textarea {
     color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-scale-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -765,5 +800,9 @@ textarea {
 .tour-theme-scope .ui-tab.active {
   background: var(--t-p);
   color: var(--tour-contrast, #ffffff);
+  border-color: var(--t-p);
+}
+
+.tour-card.ui-card-interactive:hover {
   border-color: var(--t-p);
 }

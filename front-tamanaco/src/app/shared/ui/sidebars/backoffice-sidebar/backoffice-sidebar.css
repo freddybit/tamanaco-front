@@ -1,5 +1,5 @@
 :host{display:contents}
-#sidebar{position:sticky;top:0;min-height:100vh;max-height:100vh;width:248px;padding:12px;background:var(--bg-surface);border-right:1px solid var(--border-color);box-shadow:var(--shadow-sm);font-size:.9rem;line-height:1.4;font-weight:500;align-self:start;flex-shrink:0;transition:width .22s,padding .22s;overflow:hidden auto;white-space:nowrap;z-index:20}
+#sidebar{position:sticky;top:0;min-height:100vh;max-height:100vh;width:248px;padding:12px;background:var(--bg-surface);border-right:1px solid var(--border-color);box-shadow:var(--shadow-sm);font-size:.9rem;line-height:1.4;font-weight:500;align-self:start;flex-shrink:0;transition:width .22s,padding .22s;overflow:hidden auto;white-space:nowrap;z-index:var(--z-sidebar)}
 #sidebar ul{list-style:none}
 .sidebar-top,.brand-text,#sidebar a,.dropdown-btn,.logout-btn{display:flex;align-items:center}
 .sidebar-top{justify-content:space-between;gap:8px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border-color)}

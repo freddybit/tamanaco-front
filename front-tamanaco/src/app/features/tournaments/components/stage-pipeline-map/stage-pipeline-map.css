@@ -24,7 +24,8 @@
 .dag-svg{position:absolute;inset:0;pointer-events:none}
 .dag-svg path{fill:none;stroke:var(--t-s);stroke-width:2.2}
 .dag-svg path.edge-loser{stroke:var(--t-t);stroke-dasharray:5 4}
-.stage-node{position:absolute;display:flex;flex-direction:column;justify-content:space-between;padding:12px;border:1px solid var(--border-strong);border-top:3px solid var(--t-p);border-radius:var(--radius-md);background:var(--bg-surface);box-shadow:var(--shadow-sm)}
+.stage-node{position:absolute;display:flex;flex-direction:column;justify-content:space-between;padding:12px;border:1px solid var(--border-strong);border-top:3px solid var(--t-p);border-radius:var(--radius-md);background:var(--bg-surface);box-shadow:var(--shadow-sm);transition:box-shadow var(--transition-fast)}
+.stage-node:hover{box-shadow:var(--shadow-md)}
 .node-title h3{font-size:.92rem;color:var(--primary-hover);margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .node-select{padding:3px 6px;font-size:.75rem;width:auto;min-height:30px}
 .node-help{font-size:.7rem;color:var(--text-muted);line-height:1.25}
