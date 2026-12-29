@@ -9,25 +9,27 @@
       />
     </div>
   } @else {
-    <header class="groups-toolbar">
-      <div class="stage-picker">
-        @for (st of groupStages(); track st.tournamentStageKey) {
-          <button
-            type="button"
-            class="ui-btn ui-btn-sm"
-            [class.ui-btn-primary]="currentStage()?.tournamentStageKey === st.tournamentStageKey"
-            [class.ui-btn-secondary]="currentStage()?.tournamentStageKey !== st.tournamentStageKey"
-            (click)="selectedStageKey.set(st.tournamentStageKey)"
-          >
-            {{ st.stageName }}
-          </button>
-        }
-      </div>
+    <header class="ui-toolbar groups-toolbar">
+      <div class="toolbar-left">
+        <div class="stage-picker">
+          @for (st of groupStages(); track st.tournamentStageKey) {
+            <button
+              type="button"
+              class="ui-btn ui-btn-sm tb-stage-btn"
+              [class.is-active]="currentStage()?.tournamentStageKey === st.tournamentStageKey"
+              [class.ui-btn-secondary]="currentStage()?.tournamentStageKey !== st.tournamentStageKey"
+              (click)="selectedStageKey.set(st.tournamentStageKey)"
+            >
+              {{ st.stageName }}
+            </button>
+          }
+        </div>
 
-      <div class="view-toggle" role="group" aria-label="Modo de visualización de tablas">
-        <button type="button" class="vt-btn" [class.active]="standingsViewMode() === 'groups'" (click)="standingsViewMode.set('groups')">Por grupo</button>
-        <button type="button" class="vt-btn" [class.active]="standingsViewMode() === 'global'" (click)="standingsViewMode.set('global')">Tabla General</button>
-        <button type="button" class="vt-btn" [class.active]="standingsViewMode() === 'both'" (click)="standingsViewMode.set('both')">Ambas vistas</button>
+        <div class="view-toggle" role="group" aria-label="Modo de visualización de tablas">
+          <button type="button" class="vt-btn" [class.active]="standingsViewMode() === 'groups'" (click)="standingsViewMode.set('groups')">Por grupo</button>
+          <button type="button" class="vt-btn" [class.active]="standingsViewMode() === 'global'" (click)="standingsViewMode.set('global')">Tabla General</button>
+          <button type="button" class="vt-btn" [class.active]="standingsViewMode() === 'both'" (click)="standingsViewMode.set('both')">Ambas vistas</button>
+        </div>
       </div>
 
       <div class="tool-actions">
@@ -36,7 +38,7 @@
           <span>Reglas y desempates</span>
         </button>
         @if (currentStage()?.format === 'SWISS') {
-          <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="nextSwissRound()">
+          <button type="button" class="ui-btn ui-btn-primary ui-btn-sm tb-tour-btn" (click)="nextSwissRound()">
             <app-icon name="plus" [size]="14" />
             <span>Ronda Suiza</span>
           </button>
@@ -48,7 +50,7 @@
               <option [ngValue]="t.tournamentStageKey">{{ t.stageName }}</option>
             }
           </select>
-          <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="!promoteTargetKey()" (click)="promote()">Promover</button>
+          <button type="button" class="ui-btn ui-btn-primary ui-btn-sm tb-tour-btn" [disabled]="!promoteTargetKey()" (click)="promote()">Promover</button>
         }
       </div>
     </header>

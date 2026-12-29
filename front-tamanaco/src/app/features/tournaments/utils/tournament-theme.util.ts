@@ -17,6 +17,15 @@ export function normalizeHexColor(
   return trimmed.toUpperCase();
 }
 
+export function hexToRgba(hexColor: string, alpha: number): string {
+  const normalized = normalizeHexColor(hexColor) ?? DEFAULT_TOURNAMENT_PRIMARY_COLOR;
+  const r = parseInt(normalized.slice(1, 3), 16);
+  const g = parseInt(normalized.slice(3, 5), 16);
+  const b = parseInt(normalized.slice(5, 7), 16);
+  const clamped = Math.min(1, Math.max(0, alpha));
+  return `rgba(${r}, ${g}, ${b}, ${clamped})`;
+}
+
 /**
  * Computes accessible text color (#FFFFFF or #0F172A) for any #RRGGBB background
  * using WCAG 2.1 relative luminance.
@@ -61,6 +70,8 @@ export function buildTournamentThemeVars(tour: {
   const secondary = normalizeHexColor(tour.secondaryColor) ?? primary;
   const tertiary = normalizeHexColor(tour.tertiaryColor) ?? secondary;
   const contrast = getContrastTextColor(primary);
+  const secondaryContrast = getContrastTextColor(secondary);
+  const tertiaryContrast = getContrastTextColor(tertiary);
   const pillBg =
     contrast === '#FFFFFF'
       ? 'rgba(255, 255, 255, 0.16)'
@@ -71,6 +82,11 @@ export function buildTournamentThemeVars(tour: {
     '--tour-secondary': secondary,
     '--tour-tertiary': tertiary,
     '--tour-contrast': contrast,
+    '--tour-secondary-contrast': secondaryContrast,
+    '--tour-tertiary-contrast': tertiaryContrast,
+    '--tour-soft': hexToRgba(primary, 0.09),
+    '--tour-secondary-soft': hexToRgba(secondary, 0.12),
+    '--tour-border': hexToRgba(primary, 0.3),
     '--tour-pill-bg': pillBg,
   };
 }

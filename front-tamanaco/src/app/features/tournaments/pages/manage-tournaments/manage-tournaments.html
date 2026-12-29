@@ -75,7 +75,7 @@
               <h2>{{ tour.tourName }}</h2>
               <div class="pills">
                 <span class="ui-badge ui-badge-neutral">{{ modalityLabels[tour.modality] || tour.modality }}</span>
-                <span class="ui-badge ui-badge-info">{{ statusLabels[tour.status] || tour.status }}</span>
+                <span class="ui-badge status-pill">{{ statusLabels[tour.status] || tour.status }}</span>
                 @if (tour.tennisCategory?.categoryName; as cat) {
                   <span class="ui-badge ui-badge-neutral">{{ cat }}</span>
                 }
@@ -103,7 +103,7 @@
                   <span>Editar</span>
                 </button>
               }
-              <a [routerLink]="['/backoffice/tournaments', tour.tourKey]" class="ui-btn ui-btn-secondary ui-btn-sm">
+              <a [routerLink]="['/backoffice/tournaments', tour.tourKey]" class="ui-btn ui-btn-primary ui-btn-sm open-btn">
                 <span>Abrir workspace</span>
                 <app-icon name="arrow-right" [size]="14" />
               </a>

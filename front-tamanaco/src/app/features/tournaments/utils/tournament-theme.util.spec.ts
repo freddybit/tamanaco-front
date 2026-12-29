@@ -36,6 +36,10 @@ describe('tournament-theme.util (SPEC-034)', () => {
     expect(vars['--tour-secondary']).toBe('#FACC15');
     expect(vars['--tour-tertiary']).toBe('#041162');
     expect(vars['--tour-contrast']).toBe('#0F172A');
+    expect(vars['--tour-secondary-contrast']).toBe('#0F172A');
+    expect(vars['--tour-tertiary-contrast']).toBe('#FFFFFF');
+    expect(vars['--tour-soft']).toBe('rgba(250, 204, 21, 0.09)');
+    expect(vars['--tour-border']).toBe('rgba(250, 204, 21, 0.3)');
 
     const fallbackVars = buildTournamentThemeVars({});
     expect(fallbackVars['--tour-primary']).toBe(DEFAULT_TOURNAMENT_PRIMARY_COLOR);

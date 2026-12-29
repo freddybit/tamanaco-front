@@ -1,4 +1,4 @@
-<article class="ui-page">
+<article class="ui-page" [style]="tournament() ? buildThemeVars(tournament()!) : null">
   <div class="topbar">
     <a routerLink="/backoffice/tournaments" class="ui-btn ui-btn-secondary ui-btn-sm">
       <app-icon name="arrow-left" [size]="15" />
@@ -50,7 +50,7 @@
         </div>
       </div>
       <div class="hero-badges">
-        <span class="ui-badge ui-badge-info">{{ statusLabels[tour.status] || tour.status }}</span>
+        <span class="ui-badge status-pill">{{ statusLabels[tour.status] || tour.status }}</span>
         <span class="hero-pill">Cuota: {{ tour.defaultFee | currency: 'USD' : 'symbol' : '1.2-2' }}</span>
         <span class="hero-pill">{{ tour.participations.length }} inscritos</span>
       </div>
@@ -82,11 +82,11 @@
     </nav>
 
     @if (activeTab() === 'inscriptions') {
-      <section class="ui-table-card">
+      <section class="ui-table-card insc-card">
         <header class="card-head">
           <h2>Participantes inscritos</h2>
           @if (authService.hasPermission('tournaments:create')) {
-            <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="inscriptionModalOpen.set(true)">
+            <button type="button" class="ui-btn ui-btn-primary ui-btn-sm tour-cta" (click)="inscriptionModalOpen.set(true)">
               <app-icon name="plus" [size]="15" />
               <span>Inscribir {{ tour.modality === 'DOUBLES' ? 'pareja' : 'jugador' }}</span>
             </button>

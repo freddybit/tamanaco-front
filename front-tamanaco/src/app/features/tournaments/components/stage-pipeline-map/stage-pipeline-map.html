@@ -37,14 +37,17 @@
         icon="layout-grid"
         title="Aún no hay fases configuradas"
         description="Elige una plantilla lista para usar o construye fases personalizadas paso a paso con reglas, participantes y conexiones."
-        actionLabel="Crear fase personalizada"
-        actionIcon="plus"
-        (action)="openCreateWizard()"
+        [actionLabel]="null"
+        [compact]="true"
       />
-      <div class="empty-secondary">
-        <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="templateModalOpen.set(true)">
-          <app-icon name="sparkles" [size]="14" />
+      <div class="empty-actions">
+        <button type="button" class="ui-btn ui-btn-primary tour-primary-btn" (click)="templateModalOpen.set(true)">
+          <app-icon name="sparkles" [size]="15" />
           <span>Usar plantilla rápida</span>
+        </button>
+        <button type="button" class="ui-btn ui-btn-secondary" (click)="openCreateWizard()">
+          <app-icon name="plus" [size]="15" />
+          <span>Crear fase personalizada</span>
         </button>
       </div>
     </div>
