@@ -21,6 +21,27 @@
 
 ---
 
+## 2026-12-29 — [SPEC-037] Cierre Gate 3: PR #22 mergeado hacia dev (+ Logo en Sidebar)
+- **Equipo / Fase**: Equipo 5 — Despliegue / Gate 3 confirmado por el usuario
+- **Rama / PR**: `feature/SPEC-037-tournaments-flexible-delete-group-replace-and-ux-clarity` → **PR #22 mergeado en `dev`** (https://github.com/freddybit/tamanaco-tennis-management/pull/22, merge commit `35e58b9`)
+- **Notion**: https://app.notion.com/p/44539948fd4481e9bee1c03b3210df19?pvs=204 (`Completado`)
+- **Cambios realizados**: rama pusheada, **PR #22** abierto y **mergeado hacia `dev`** (`35e58b9`, incl. logo de **Tamanaco Asociación Deportiva** en `backoffice-sidebar` `7e7c5b7`); rama local `dev` sincronizada y abierta `feature/SPEC-036-tournaments-standings-and-brackets-pdf-exports`.
+- **Pendientes / Bloqueos**: ninguno en `SPEC-037`.
+
+---
+
+## 2026-12-29 — [DESIGN-036] Diseño Técnico de Exportaciones PDF de Tablas y Llaves (Gate 2 Aprobado) + Logo en Sidebar
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Pendiente Gate 2** + Ajuste UI (`front-tamanaco/`)
+- **Rama / PR**: `SPEC-036/design.md` y esta entrada se mantienen locales sin commitear (para no mezclar con `feature/SPEC-037-...`); logo en sidebar commiteado en `7e7c5b7`. Rama objetivo `SPEC-036`: `feature/SPEC-036-tournaments-standings-and-brackets-pdf-exports` (desde `dev` tras merge de `SPEC-037`).
+- **Spec / Diseño**: `docs/specs/SPEC-036-tournaments-standings-and-brackets-pdf-exports/{spec,design}.md` (`Pendiente Gate 2`)
+- **Notion**: https://app.notion.com/p/44539948fd4481c186f8de95a8f1621e?pvs=204 (`Pendiente Gate 2`)
+- **Cambios realizados**:
+  - **Diseño `SPEC-036` (`design.md`)**: **0 cambios DDL**, **0 nuevos permisos RBAC** (40 tablas, 57 FKs, 28 permisos) y **0 dependencias nativas nuevas** (`pdfkit@0.17.2` únicamente). Extensiones retrocompatibles en `pdf-layout.util.ts` (`normalizePdfAccent`, `pickReadableTextColor`, `headerBgColor`), layout vectorial puro `bracket-pdf-layout.util.ts` con paginación para 32+ participantes y hoja dedicada para 3er puesto/consolación, servicio `TournamentsPdfExportService`, guardia Anti-IDOR `TournamentsSelfService.assertPlayerEnrolledInTournament()` + `EmptyExportQueryDto`, 6 endpoints PDF (`tournaments:read` y `tournaments:read_self` bajo `/my-tournaments/:tourKey/...`), extracción compartida de `download-blob.util.ts` y botones de descarga en `GroupsBoard`, `GlobalStandingsTable`, `BracketTreeSvg`, `TournamentWorkspace` y `PlayerSelfProfile`.
+  - **Logo en Sidebar (`7e7c5b7`)**: agregado encabezado de marca `a.sidebar-brand` en `backoffice-sidebar` enlazando a `/backoffice/tournaments` (`34×34` + **"Tamanaco / Asociación Deportiva"** expandido; logo centrado `32×32` con tooltip colapsado), sin alterar botones/submenús existentes. Verificado con `tsc --noEmit`, `ng build --configuration production` (**`0` warnings `anyComponentStyle`**) y `backoffice-sidebar.spec.ts` (**`5/5` tests PASSED**).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 2 (`SPEC-036`)** antes de tocar código de `SPEC-036` (y confirmación de **Gate 3 (`SPEC-037`)** para push/PR/merge hacia `dev`).
+
+---
+
 ## 2026-12-29 — [SPEC-037] Implementación, Verificación Paralela y SQA en Verde (Eliminación Libre, Reemplazo Flexible en Grupos y UX Autoexplicativa)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura Ronda 1) y Equipo 4 (SQA Estático y Dinámico Ronda 1) — **Pendiente Gate 3**
 - **Rama / PR**: `feature/SPEC-037-tournaments-flexible-delete-group-replace-and-ux-clarity` (creada desde `dev` `68fd84e`; sin push ni PR aún)
