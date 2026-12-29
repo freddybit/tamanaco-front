@@ -7,12 +7,14 @@ export interface BracketNodeLayout {
   width: number;
   height: number;
   roundIndex: number;
+  isFinal?: boolean;
 }
 
 export interface BracketEdgeLayout {
   id: string;
   d: string;
   type: 'winner' | 'loser';
+  isAdvanced?: boolean;
 }
 
 export interface BracketLayoutResult {
@@ -102,6 +104,7 @@ export function computeBracketLayout(matches: MatchNode[]): BracketLayoutResult 
         width: NODE_WIDTH,
         height: NODE_HEIGHT,
         roundIndex: rIdx,
+        isFinal: match.roundNumber === maxRound && match.nextWinnerMatchKey == null,
       };
       nodes.push(layout);
       nodeMap.set(match.matchKey, layout);
@@ -126,6 +129,7 @@ export function computeBracketLayout(matches: MatchNode[]): BracketLayoutResult 
           id: `w-${n.match.matchKey}-${target.match.matchKey}`,
           d: `M ${startX} ${startY} H ${midX} V ${endY} H ${endX}`,
           type: 'winner',
+          isAdvanced: n.match.winnerParticipationKey != null,
         });
       }
     }

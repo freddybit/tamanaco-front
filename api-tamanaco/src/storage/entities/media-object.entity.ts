@@ -9,14 +9,20 @@ import {
 } from 'typeorm';
 import { Profile } from '../../shared/entities/profile.entity';
 
-export type MediaPurpose = 'player-photo' | 'club-logo' | 'tournament-cover';
+export type MediaPurpose =
+  | 'player-photo'
+  | 'club-logo'
+  | 'tournament-cover'
+  | 'tournament-logo'
+  | 'tournament-banner'
+  | 'tournament-sponsor';
 export type MediaObjectStatus = 'PENDING' | 'CONFIRMED' | 'PENDING_DELETE';
 
 @Entity('mediaobject')
 @Unique('mediaobject_objectkey_uq', ['objectKey'])
 @Check(
   'mediaobject_purpose_check',
-  `purpose IN ('player-photo', 'club-logo', 'tournament-cover')`,
+  `purpose IN ('player-photo', 'club-logo', 'tournament-cover', 'tournament-logo', 'tournament-banner', 'tournament-sponsor')`,
 )
 @Check(
   'mediaobject_status_check',

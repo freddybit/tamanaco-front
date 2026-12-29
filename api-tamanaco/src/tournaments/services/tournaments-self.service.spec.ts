@@ -37,6 +37,12 @@ describe('TournamentsSelfService (SPEC-021)', () => {
             modality: 'DOUBLES',
             startDate: null,
             endDate: null,
+            logo: 'tournaments/logos/l1.webp',
+            banner: 'tournaments/banners/b1.webp',
+            sponsorImage: 'tournaments/sponsors/s1.webp',
+            primaryColor: '#1e40af',
+            secondaryColor: '#84cc16',
+            tertiaryColor: null,
             tennisCategory: { categoryName: '1ra' },
           },
           player: null,
@@ -60,7 +66,18 @@ describe('TournamentsSelfService (SPEC-021)', () => {
       getStageStandings: jest.fn(),
     } as unknown as StandingsService;
 
-    const service = new TournamentsSelfService(dataSource, stagesService, standingsService);
+    const storageService = {
+      resolvePublicUrl: jest.fn((v: string | null | undefined) =>
+        v ? `https://cdn.tamanaco.test/${v}` : null,
+      ),
+    } as any;
+
+    const service = new TournamentsSelfService(
+      dataSource,
+      stagesService,
+      standingsService,
+      storageService,
+    );
     const views = await service.getMyTournaments({
       profileKey: 7,
       email: 'player@tamanaco.com',
@@ -76,5 +93,11 @@ describe('TournamentsSelfService (SPEC-021)', () => {
     expect(views).toHaveLength(1);
     expect(views[0].tourKey).toBe(10);
     expect(views[0].myLabel).toBe('Carlos Mendoza / Valentina Herrera');
+    expect(views[0].logoUrl).toBe('https://cdn.tamanaco.test/tournaments/logos/l1.webp');
+    expect(views[0].bannerUrl).toBe('https://cdn.tamanaco.test/tournaments/banners/b1.webp');
+    expect(views[0].sponsorImageUrl).toBe('https://cdn.tamanaco.test/tournaments/sponsors/s1.webp');
+    expect(views[0].primaryColor).toBe('#1E40AF');
+    expect(views[0].secondaryColor).toBe('#84CC16');
+    expect(views[0].tertiaryColor).toBeNull();
   });
 });

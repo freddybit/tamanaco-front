@@ -54,6 +54,15 @@ export interface TournamentItem {
   status: TournamentStatus;
   modality: TournamentModality;
   defaultFee: number;
+  logo?: string;
+  banner?: string | null;
+  sponsorImage?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  sponsorImageUrl?: string | null;
+  primaryColor?: string;
+  secondaryColor?: string | null;
+  tertiaryColor?: string | null;
   tennisCategory_catKey?: number;
   tennisCategory?: {
     catKey: number;
@@ -69,6 +78,7 @@ export interface ParticipationPlayerInfo {
   docNumber: string | null;
   delinquencyStatus: string;
   rankingPosition: number | null;
+  photoUrl?: string | null;
 }
 
 export interface ParticipationChargeInfo {
@@ -132,6 +142,8 @@ export interface MatchNode {
   isWalkover: boolean;
   isRetired: boolean;
   status: string;
+  scheduledAt?: string | null;
+  pitchName?: string | null;
   nextWinnerMatchKey: number | null;
   nextWinnerSlot: 1 | 2 | null;
   nextLoserMatchKey: number | null;
@@ -188,14 +200,19 @@ export interface StandingRow {
   played: number;
   won: number;
   lost: number;
+  winPct?: number;
   walkoverWins: number;
   walkoverLosses: number;
+  setsPlayed?: number;
   setsWon: number;
   setsLost: number;
   setsDiff: number;
+  setsWinPct?: number;
+  gamesPlayed?: number;
   gamesWon: number;
   gamesLost: number;
   gamesDiff: number;
+  gamesWinPct?: number;
   points: number;
   rankingPosition: number | null;
   manualTiebreakRank: number | null;
@@ -222,6 +239,48 @@ export interface StageStandings {
   bestRunnersUp: StandingRow[];
 }
 
+export interface GlobalStandingGroupRef {
+  stageKey: number;
+  stageName: string;
+  groupStageKey: number;
+  groupName: string;
+  groupPosition: number;
+}
+
+export interface GlobalStandingRow extends StandingRow {
+  groupPosition: number;
+  stageKey: number;
+  stageName: string;
+  groupsSummary?: GlobalStandingGroupRef[];
+  pointsPerMatch: number;
+  setsDiffPerMatch: number;
+  gamesDiffPerMatch: number;
+}
+
+export interface GlobalStandingsResponse {
+  tourKey: number;
+  tourName: string;
+  modality: TournamentModality;
+  scope: 'ALL_GROUP_STAGES' | 'SINGLE_STAGE';
+  stageKeys: number[];
+  availableStages: Array<{
+    stageKey: number;
+    stageName: string;
+    format: 'ROUND_ROBIN' | 'SWISS';
+  }>;
+  referenceStageKey: number | null;
+  referenceStageName: string | null;
+  normalizeByPlayed: boolean;
+  appliedTiebreakers: TiebreakerCriterion[];
+  appliedPoints: {
+    pointsWin: number;
+    pointsLoss: number;
+    pointsWalkoverWin: number;
+    pointsWalkoverLoss: number;
+  };
+  rows: GlobalStandingRow[];
+}
+
 export interface PlayerTournamentView {
   tourKey: number;
   tourName: string;
@@ -230,6 +289,15 @@ export interface PlayerTournamentView {
   modality: TournamentModality;
   startDate: string | null;
   endDate: string | null;
+  logo?: string;
+  banner?: string | null;
+  sponsorImage?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  sponsorImageUrl?: string | null;
+  primaryColor?: string;
+  secondaryColor?: string | null;
+  tertiaryColor?: string | null;
   categoryName: string | null;
   myParticipationKey: number;
   myLabel: string;
@@ -262,4 +330,132 @@ export interface PlayerDetailsApiItem {
     playerStatusDate?: string;
     status?: { statusName?: string } | null;
   }>;
+}
+
+export type TournamentPaymentHandling = 'KEEP_CREDIT' | 'REVERSE_APPLIED_PAYMENTS';
+
+export interface TournamentDeleteImpact {
+  tourKey: number;
+  tourName: string;
+  status: TournamentStatus;
+  stagesCount: number;
+  matchesCount: number;
+  playedMatchesCount: number;
+  participationsCount: number;
+  chargesCount: number;
+  appliedPaymentsCount: number;
+  appliedPaymentsTotalUsd: number;
+  exclusivePaymentsCount: number;
+  sharedPaymentsCount: number;
+}
+
+export interface DeleteTournamentResponse {
+  message: string;
+  deletedTourKey: number;
+  paymentHandling: TournamentPaymentHandling;
+  recalculatedAccountsCount: number;
+  deletedPaymentsCount: number;
+  adjustedPaymentsCount: number;
+}
+
+export interface DeleteStageResponse {
+  message: string;
+  deletedStageKey: number;
+  deletedSubStagesCount: number;
+  deletedMatchesCount: number;
+  deletedLinksCount: number;
+}
+
+export interface ReplaceParticipantResponse {
+  groupStageKey: number;
+  outgoingParticipationKey: number;
+  incomingParticipationKey: number;
+  updatedMatches: number;
+  resetMatchesCount: number;
+}
+
+export interface ParticipantMatchHistoryItem {
+  matchKey: number;
+  stageKey: number;
+  stageName: string;
+  parentStageName: string | null;
+  roundNumber: number;
+  matchOrder: number;
+  opponentParticipationKey: number | null;
+  opponentLabel: string;
+  status: string;
+  outcome: 'WIN' | 'LOSS' | 'BYE' | 'PENDING';
+  scoreFormatted: string;
+  setsFor: number;
+  setsAgainst: number;
+  gamesFor: number;
+  gamesAgainst: number;
+  isWalkover: boolean;
+  isRetired: boolean;
+  isBye: boolean;
+}
+
+export interface ParticipantStageStats {
+  stageKey: number;
+  stageName: string;
+  format: StageFormat;
+  played: number;
+  won: number;
+  lost: number;
+  winPct: number;
+  setsPlayed: number;
+  setsWon: number;
+  setsLost: number;
+  setsDiff: number;
+  setsWinPct: number;
+  gamesPlayed: number;
+  gamesWon: number;
+  gamesLost: number;
+  gamesDiff: number;
+  gamesWinPct: number;
+}
+
+export interface ParticipantTournamentStats {
+  tourKey: number;
+  tourName: string;
+  modality: TournamentModality;
+  categoryName: string | null;
+  participationKey: number;
+  label: string;
+  players: Array<{
+    profileKey: number;
+    fullName: string;
+    docNumber: string | null;
+    rankingPosition: number | null;
+  }>;
+  totals: {
+    played: number;
+    won: number;
+    lost: number;
+    winPct: number;
+    walkoverWins: number;
+    walkoverLosses: number;
+    retiredWins: number;
+    retiredLosses: number;
+    byes: number;
+    pending: number;
+    setsPlayed: number;
+    setsWon: number;
+    setsLost: number;
+    setsDiff: number;
+    setsWinPct: number;
+    tiebreaksWon: number;
+    tiebreaksLost: number;
+    superTiebreaksWon: number;
+    superTiebreaksLost: number;
+    gamesPlayed: number;
+    gamesWon: number;
+    gamesLost: number;
+    gamesDiff: number;
+    gamesWinPct: number;
+    avgGamesWonPerMatch: number;
+    avgGamesLostPerMatch: number;
+  };
+  stages: ParticipantStageStats[];
+  matches: ParticipantMatchHistoryItem[];
 }

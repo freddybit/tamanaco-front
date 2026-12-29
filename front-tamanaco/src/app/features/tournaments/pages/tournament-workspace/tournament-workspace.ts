@@ -1,14 +1,19 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { Router, RouterLink } from '@angular/router';
+import { finalize, forkJoin } from 'rxjs';
 import { AuthService } from '../../../auth/services/auth.service';
 import { ToastService } from '../../../../shared/services/toast.service';
+import {
+  extractBlobErrorMessage,
+  triggerBlobDownload,
+} from '../../../../shared/utils/download-blob.util';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import type {
+  DeleteTournamentResponse,
   MatchNode,
   PlayerOption,
   TournamentDetail,
@@ -21,11 +26,19 @@ import {
   MODALITY_LABELS,
   TOURNAMENT_STATUS_LABELS,
 } from '../../utils/tournament-labels.util';
+import {
+  buildTournamentThemeVars,
+  resolveTournamentLogoUrl,
+} from '../../utils/tournament-theme.util';
 import { InscriptionModal } from '../../components/inscription-modal/inscription-modal';
 import { StagePipelineMap } from '../../components/stage-pipeline-map/stage-pipeline-map';
 import { GroupsBoard } from '../../components/groups-board/groups-board';
+import { GlobalStandingsTable } from '../../components/global-standings-table/global-standings-table';
 import { BracketTreeSvg } from '../../components/bracket-tree-svg/bracket-tree-svg';
 import { MatchResultModal } from '../../components/match-result-modal/match-result-modal';
+import { MatchFlyerModal } from '../../components/match-flyer-modal/match-flyer-modal';
+import { ParticipantStatsModal } from '../../components/participant-stats-modal/participant-stats-modal';
+import { DeleteTournamentModal } from '../../components/delete-tournament-modal/delete-tournament-modal';
 
 @Component({
   selector: 'app-tournament-workspace',
@@ -36,8 +49,12 @@ import { MatchResultModal } from '../../components/match-result-modal/match-resu
     InscriptionModal,
     StagePipelineMap,
     GroupsBoard,
+    GlobalStandingsTable,
     BracketTreeSvg,
     MatchResultModal,
+    MatchFlyerModal,
+    ParticipantStatsModal,
+    DeleteTournamentModal,
     AppIcon,
     AppSkeleton,
     EmptyState,
@@ -49,6 +66,7 @@ import { MatchResultModal } from '../../components/match-result-modal/match-resu
 export class TournamentWorkspace implements OnInit {
   private readonly tournamentsService = inject(TournamentsService);
   private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
   readonly authService = inject(AuthService);
 
   readonly id = input.required<string>();
@@ -56,19 +74,28 @@ export class TournamentWorkspace implements OnInit {
   readonly tournament = signal<TournamentDetail | null>(null);
   readonly graph = signal<TournamentGraph>({ stages: [], links: [] });
   readonly players = signal<PlayerOption[]>([]);
-  readonly activeTab = signal<'inscriptions' | 'pipeline' | 'groups' | 'bracket'>('inscriptions');
+  readonly activeTab = signal<'inscriptions' | 'pipeline' | 'groups' | 'global-standings' | 'bracket'>('inscriptions');
   readonly selectedBracketStageKey = signal<number | null>(null);
   readonly selectedGroupStageKey = signal<number | null>(null);
+  readonly reloadCounter = signal<number>(0);
+  readonly openRulesRequest = signal<{ stageKey: number; seq: number } | null>(null);
+  private rulesSeq = 0;
 
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
   readonly warningsBanner = signal<TournamentWarning[]>([]);
 
   readonly inscriptionModalOpen = signal<boolean>(false);
+  readonly deleteModalOpen = signal<boolean>(false);
+  readonly exportingBracket = signal<boolean>(false);
   readonly activeMatch = signal<MatchNode | null>(null);
+  readonly flyerMatch = signal<MatchNode | null>(null);
+  readonly statsParKey = signal<number | null>(null);
 
   readonly statusLabels = TOURNAMENT_STATUS_LABELS;
   readonly modalityLabels = MODALITY_LABELS;
+  readonly buildThemeVars = buildTournamentThemeVars;
+  readonly resolveLogoUrl = resolveTournamentLogoUrl;
 
   readonly tourKey = computed(() => Number(this.id()));
 
@@ -120,6 +147,7 @@ export class TournamentWorkspace implements OnInit {
       next: ({ detail, graph }) => {
         this.tournament.set(detail);
         this.graph.set(graph);
+        this.reloadCounter.update((n) => n + 1);
         this.isLoading.set(false);
       },
       error: (err) => {
@@ -183,5 +211,40 @@ export class TournamentWorkspace implements OnInit {
       this.selectedBracketStageKey.set(stage.tournamentStageKey);
       this.activeTab.set('bracket');
     }
+  }
+
+  onEditGroupRules(stageKey: number): void {
+    this.selectedGroupStageKey.set(stageKey);
+    this.activeTab.set('groups');
+    this.openRulesRequest.set({ stageKey, seq: ++this.rulesSeq });
+  }
+
+  onTournamentDeleted(res: DeleteTournamentResponse): void {
+    this.deleteModalOpen.set(false);
+    this.toastService.success(res.message || 'Torneo eliminado correctamente.');
+    void this.router.navigate(['/backoffice/tournaments']);
+  }
+
+  downloadActiveBracketPdf(): void {
+    const stage = this.activeBracketStage();
+    if (!stage || this.exportingBracket()) return;
+    this.exportingBracket.set(true);
+    this.tournamentsService
+      .exportBracketPdf(this.tourKey(), stage.tournamentStageKey)
+      .pipe(finalize(() => this.exportingBracket.set(false)))
+      .subscribe({
+        next: (response) => {
+          triggerBlobDownload(response, `llave-${this.tourKey()}-${stage.tournamentStageKey}.pdf`);
+          this.toastService.success('Llave PDF descargada.');
+        },
+        error: async (err) => {
+          const msg = await extractBlobErrorMessage(
+            err,
+            'No se pudo exportar la llave a PDF.',
+          );
+          this.errorMessage.set(msg);
+          this.toastService.error(msg);
+        },
+      });
   }
 }

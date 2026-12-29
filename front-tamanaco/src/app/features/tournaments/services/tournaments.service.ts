@@ -1,23 +1,30 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type {
   CategoryOption,
+  DeleteStageResponse,
+  DeleteTournamentResponse,
   EntryType,
+  GlobalStandingsResponse,
   MatchSetScore,
   ParticipationDetail,
+  ParticipantTournamentStats,
   PlayerDetailsApiItem,
   PlayerTournamentView,
+  ReplaceParticipantResponse,
   StageConfig,
   StageControlMode,
   StageFormat,
   StageLinkType,
   StageStandings,
+  TournamentDeleteImpact,
   TournamentDetail,
   TournamentGraph,
   TournamentItem,
   TournamentModality,
+  TournamentPaymentHandling,
   TournamentStatus,
   TournamentTemplateType,
   TournamentWarning,
@@ -58,6 +65,12 @@ export class TournamentsService {
     status?: TournamentStatus;
     modality: TournamentModality;
     defaultFee?: number;
+    logo: string;
+    banner?: string | null;
+    sponsorImage?: string | null;
+    primaryColor?: string;
+    secondaryColor?: string | null;
+    tertiaryColor?: string | null;
     categoryKey: number;
   }): Observable<TournamentDetail> {
     return this.http.post<TournamentDetail>(this.apiUrl, payload);
@@ -73,14 +86,31 @@ export class TournamentsService {
       status: TournamentStatus;
       modality: TournamentModality;
       defaultFee: number;
+      logo: string;
+      banner: string | null;
+      sponsorImage: string | null;
+      primaryColor: string;
+      secondaryColor: string | null;
+      tertiaryColor: string | null;
       categoryKey: number;
     }>,
   ): Observable<TournamentDetail> {
     return this.http.patch<TournamentDetail>(`${this.apiUrl}/${tourKey}`, payload);
   }
 
-  remove(tourKey: number): Observable<{ message: string }> {
-    return this.http.delete<{ message: string }>(`${this.apiUrl}/${tourKey}`);
+  getDeleteImpact(tourKey: number): Observable<TournamentDeleteImpact> {
+    return this.http.get<TournamentDeleteImpact>(`${this.apiUrl}/${tourKey}/delete-impact`);
+  }
+
+  remove(
+    tourKey: number,
+    paymentHandling?: TournamentPaymentHandling,
+  ): Observable<DeleteTournamentResponse> {
+    let params = new HttpParams();
+    if (paymentHandling) {
+      params = params.set('paymentHandling', paymentHandling);
+    }
+    return this.http.delete<DeleteTournamentResponse>(`${this.apiUrl}/${tourKey}`, { params });
   }
 
   getMyTournaments(): Observable<PlayerTournamentView[]> {
@@ -132,8 +162,18 @@ export class TournamentsService {
       stageOrder?: number;
       stageConfig?: StageConfig;
     },
-  ): Observable<any> {
-    return this.http.post(`${this.apiUrl}/${tourKey}/stages`, payload);
+  ): Observable<{
+    tournamentStageKey: number;
+    stageName: string;
+    format: StageFormat;
+    controlMode: StageControlMode;
+  }> {
+    return this.http.post<{
+      tournamentStageKey: number;
+      stageName: string;
+      format: StageFormat;
+      controlMode: StageControlMode;
+    }>(`${this.apiUrl}/${tourKey}/stages`, payload);
   }
 
   updateStage(
@@ -150,8 +190,8 @@ export class TournamentsService {
     return this.http.patch(`${this.apiUrl}/${tourKey}/stages/${stageKey}`, payload);
   }
 
-  deleteStage(tourKey: number, stageKey: number): Observable<any> {
-    return this.http.delete(`${this.apiUrl}/${tourKey}/stages/${stageKey}`);
+  deleteStage(tourKey: number, stageKey: number): Observable<DeleteStageResponse> {
+    return this.http.delete<DeleteStageResponse>(`${this.apiUrl}/${tourKey}/stages/${stageKey}`);
   }
 
   createLink(
@@ -190,6 +230,22 @@ export class TournamentsService {
     return this.http.post(`${this.apiUrl}/${tourKey}/stages/${stageKey}/confirm`, {});
   }
 
+  replaceParticipant(
+    tourKey: number,
+    stageKey: number,
+    payload: {
+      groupStageKey: number;
+      outgoingParticipationKey: number;
+      incomingParticipationKey: number;
+      confirmResetPlayedMatches?: boolean;
+    },
+  ): Observable<ReplaceParticipantResponse> {
+    return this.http.post<ReplaceParticipantResponse>(
+      `${this.apiUrl}/${tourKey}/stages/${stageKey}/replace-participant`,
+      payload,
+    );
+  }
+
   swapParticipants(
     tourKey: number,
     stageKey: number,
@@ -198,6 +254,7 @@ export class TournamentsService {
       sourceParticipationKey: number;
       targetStageKey: number;
       targetParticipationKey: number;
+      confirmResetPlayedMatches?: boolean;
     },
   ): Observable<any> {
     return this.http.post(`${this.apiUrl}/${tourKey}/stages/${stageKey}/swap`, payload);
@@ -238,6 +295,113 @@ export class TournamentsService {
   getStandings(tourKey: number, stageKey: number): Observable<StageStandings> {
     return this.http.get<StageStandings>(
       `${this.apiUrl}/${tourKey}/stages/${stageKey}/standings`,
+    );
+  }
+
+  getGlobalStandings(
+    tourKey: number,
+    options?: { stageKey?: number | null; normalizeByPlayed?: boolean },
+  ): Observable<GlobalStandingsResponse> {
+    let params = new HttpParams();
+    if (options?.stageKey != null && options.stageKey > 0) {
+      params = params.set('stageKey', String(options.stageKey));
+    }
+    if (options?.normalizeByPlayed != null) {
+      params = params.set('normalizeByPlayed', String(options.normalizeByPlayed));
+    }
+    return this.http.get<GlobalStandingsResponse>(
+      `${this.apiUrl}/${tourKey}/global-standings`,
+      { params },
+    );
+  }
+
+  getParticipantStats(
+    tourKey: number,
+    parKey: number,
+  ): Observable<ParticipantTournamentStats> {
+    return this.http.get<ParticipantTournamentStats>(
+      `${this.apiUrl}/${tourKey}/participants/${parKey}/stats`,
+    );
+  }
+
+  getMyTournamentStats(tourKey: number): Observable<ParticipantTournamentStats> {
+    return this.http.get<ParticipantTournamentStats>(
+      `${this.apiUrl}/my-tournaments/${tourKey}/my-stats`,
+    );
+  }
+
+  exportStageStandingsPdf(
+    tourKey: number,
+    stageKey: number,
+  ): Observable<HttpResponse<Blob>> {
+    return this.http.get(
+      `${this.apiUrl}/${tourKey}/stages/${stageKey}/standings/export`,
+      { observe: 'response', responseType: 'blob' },
+    );
+  }
+
+  exportGlobalStandingsPdf(
+    tourKey: number,
+    options?: { stageKey?: number | null; normalizeByPlayed?: boolean },
+  ): Observable<HttpResponse<Blob>> {
+    let params = new HttpParams();
+    if (options?.stageKey != null && options.stageKey > 0) {
+      params = params.set('stageKey', String(options.stageKey));
+    }
+    if (options?.normalizeByPlayed != null) {
+      params = params.set('normalizeByPlayed', String(options.normalizeByPlayed));
+    }
+    return this.http.get(`${this.apiUrl}/${tourKey}/global-standings/export`, {
+      params,
+      observe: 'response',
+      responseType: 'blob',
+    });
+  }
+
+  exportBracketPdf(
+    tourKey: number,
+    stageKey: number,
+  ): Observable<HttpResponse<Blob>> {
+    return this.http.get(
+      `${this.apiUrl}/${tourKey}/stages/${stageKey}/bracket/export`,
+      { observe: 'response', responseType: 'blob' },
+    );
+  }
+
+  exportMyStageStandingsPdf(
+    tourKey: number,
+    stageKey: number,
+  ): Observable<HttpResponse<Blob>> {
+    return this.http.get(
+      `${this.apiUrl}/my-tournaments/${tourKey}/stages/${stageKey}/standings/export`,
+      { observe: 'response', responseType: 'blob' },
+    );
+  }
+
+  exportMyGlobalStandingsPdf(
+    tourKey: number,
+    options?: { stageKey?: number | null; normalizeByPlayed?: boolean },
+  ): Observable<HttpResponse<Blob>> {
+    let params = new HttpParams();
+    if (options?.stageKey != null && options.stageKey > 0) {
+      params = params.set('stageKey', String(options.stageKey));
+    }
+    if (options?.normalizeByPlayed != null) {
+      params = params.set('normalizeByPlayed', String(options.normalizeByPlayed));
+    }
+    return this.http.get(
+      `${this.apiUrl}/my-tournaments/${tourKey}/global-standings/export`,
+      { params, observe: 'response', responseType: 'blob' },
+    );
+  }
+
+  exportMyBracketPdf(
+    tourKey: number,
+    stageKey: number,
+  ): Observable<HttpResponse<Blob>> {
+    return this.http.get(
+      `${this.apiUrl}/my-tournaments/${tourKey}/stages/${stageKey}/bracket/export`,
+      { observe: 'response', responseType: 'blob' },
     );
   }
 

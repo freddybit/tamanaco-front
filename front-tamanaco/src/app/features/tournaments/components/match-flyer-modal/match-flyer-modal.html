@@ -1,0 +1,153 @@
+<app-finance-modal
+  [open]="open()"
+  title="Flyer de Partido (9:16)"
+  subtitle="Formato Historia Instagram / WhatsApp (1080×1920 px)"
+  size="lg"
+  (closed)="closed.emit()"
+>
+  @if (flyerData(); as f) {
+    <div class="ly">
+      <div class="pv">
+        <article class="mf" [style]="flyerThemeVars()" aria-label="Vista previa del flyer">
+          <div class="ct" aria-hidden="true"><i></i></div>
+
+          <header class="hd">
+            <div class="lg">
+              <img [src]="f.tournamentLogoUrl" [alt]="f.tournamentName" />
+            </div>
+            <h3>{{ f.tournamentName }}</h3>
+            <div class="ph"><span>{{ f.phaseSubtitle }}</span></div>
+          </header>
+
+          <section class="mu">
+            <div class="sd">
+              <div class="as" [class.d]="f.slot1.players.length > 1">
+                @for (pl of f.slot1.players; track pl.fullName) {
+                  <div class="av" [class.w]="f.slot1.isWinner">
+                    @if (canShowImage(pl.photoUrl)) {
+                      <img [src]="pl.photoUrl" [alt]="pl.fullName" crossorigin="anonymous" (error)="markImageFailed(pl.photoUrl)" />
+                    } @else {
+                      <span>{{ pl.initials }}</span>
+                    }
+                  </div>
+                }
+              </div>
+              <div class="pl" [class.w]="f.slot1.isWinner">
+                <span>@if (f.slot1.seedNumber) { [{{ f.slot1.seedNumber }}] }{{ f.slot1.label }}</span>
+              </div>
+              @if (f.slot1.isWinner) {
+                <span class="wt">GANADOR</span>
+              }
+            </div>
+
+            <div class="vs" aria-hidden="true"><span>VS</span></div>
+
+            <div class="sd">
+              <div class="as" [class.d]="f.slot2.players.length > 1">
+                @for (pl of f.slot2.players; track pl.fullName) {
+                  <div class="av" [class.w]="f.slot2.isWinner">
+                    @if (canShowImage(pl.photoUrl)) {
+                      <img [src]="pl.photoUrl" [alt]="pl.fullName" crossorigin="anonymous" (error)="markImageFailed(pl.photoUrl)" />
+                    } @else {
+                      <span>{{ pl.initials }}</span>
+                    }
+                  </div>
+                }
+              </div>
+              <div class="pl" [class.w]="f.slot2.isWinner">
+                <span>@if (f.slot2.seedNumber) { [{{ f.slot2.seedNumber }}] }{{ f.slot2.label }}</span>
+              </div>
+              @if (f.slot2.isWinner) {
+                <span class="wt">GANADOR</span>
+              }
+            </div>
+          </section>
+
+          <section class="sc" [class.ok]="f.isFinished">
+            @if (f.isFinished || (f.isLive && f.scoreDisplay)) {
+              <small>Marcador oficial</small>
+              <div class="num">{{ f.scoreDisplay || '—' }}</div>
+            } @else {
+              <small>Fecha y sede</small>
+              <div class="dt">{{ f.scheduleLine }}</div>
+              @if (f.courtLine) {
+                <div class="cn">{{ f.courtLine }}</div>
+              }
+            }
+            <div class="bg" [class.ok]="f.statusBadgeText === 'FINALIZADO'" [class.wn]="f.statusBadgeText === 'WALKOVER' || f.statusBadgeText === 'RETIRO'">
+              <span>{{ f.statusBadgeText }}</span>
+            </div>
+          </section>
+
+          <footer class="ft" [class.hs]="canShowImage(f.sponsorImageUrl)">
+            <div class="br">
+              <div class="tl"><img [src]="f.tamanacoLogoUrl" alt="Tamanaco Asociación Deportiva" /></div>
+              <div>
+                <strong>TAMANACO</strong>
+                <small>ASOCIACIÓN DEPORTIVA</small>
+              </div>
+            </div>
+            @if (canShowImage(f.sponsorImageUrl)) {
+              <div class="sp">
+                <small>Presentado por</small>
+                <div class="sb">
+                  <img [src]="f.sponsorImageUrl" alt="Patrocinante" crossorigin="anonymous" (error)="markImageFailed(f.sponsorImageUrl)" />
+                </div>
+              </div>
+            }
+          </footer>
+        </article>
+      </div>
+
+      <aside class="ctl">
+        <div class="mc">
+          <span class="ui-badge ui-badge-info">1080 × 1920 px · PNG · 9:16</span>
+          <p>Archivo: <strong>{{ flyerFilename() }}</strong></p>
+          <p class="ui-muted">
+            Usa la paleta oficial del torneo y fallback automático si alguna foto externa no admite CORS.
+          </p>
+        </div>
+
+        @if (!f.isFinished) {
+          <div class="ov">
+            <label class="ui-field">
+              <span class="ui-label">Fecha y hora (opcional)</span>
+              <input
+                class="ui-input"
+                type="text"
+                placeholder="Ej. Sáb 30 Dic · 4:00 PM"
+                [ngModel]="customSchedule()"
+                (ngModelChange)="customSchedule.set($event)"
+              />
+            </label>
+            <label class="ui-field">
+              <span class="ui-label">Cancha (opcional)</span>
+              <input
+                class="ui-input"
+                type="text"
+                placeholder="Ej. Cancha Central"
+                [ngModel]="customCourt()"
+                (ngModelChange)="customCourt.set($event)"
+              />
+            </label>
+          </div>
+        }
+
+        <div class="act">
+          <button
+            type="button"
+            class="ui-btn tour-btn-primary"
+            [disabled]="downloading()"
+            (click)="downloadPng()"
+          >
+            <app-icon name="download" [size]="16" />
+            <span>{{ downloading() ? 'Generando PNG...' : 'Descargar Imagen PNG' }}</span>
+          </button>
+          <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">
+            Cerrar
+          </button>
+        </div>
+      </aside>
+    </div>
+  }
+</app-finance-modal>

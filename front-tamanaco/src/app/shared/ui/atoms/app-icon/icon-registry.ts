@@ -9,6 +9,7 @@ export type IconPrimitive =
 export const ICON_REGISTRY = {
   'chevron-right': [{ tag: 'path', d: 'm9 18 6-6-6-6' }],
   'chevron-down': [{ tag: 'path', d: 'm6 9 6 6 6-6' }],
+  'chevron-up': [{ tag: 'path', d: 'm18 15-6-6-6 6' }],
   'chevron-left': [{ tag: 'path', d: 'm15 18-6-6 6-6' }],
   'arrow-left': [
     { tag: 'path', d: 'm12 19-7-7 7-7' },
@@ -212,6 +213,15 @@ export const ICON_REGISTRY = {
     { tag: 'path', d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' },
     { tag: 'polyline', points: '17 8 12 3 7 8' },
     { tag: 'line', x1: 12, y1: 3, x2: 12, y2: 15 },
+  ],
+  'bar-chart': [
+    { tag: 'line', x1: 12, y1: 20, x2: 12, y2: 10 },
+    { tag: 'line', x1: 18, y1: 20, x2: 18, y2: 4 },
+    { tag: 'line', x1: 6, y1: 20, x2: 6, y2: 16 },
+  ],
+  camera: [
+    { tag: 'path', d: 'M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z' },
+    { tag: 'circle', cx: 12, cy: 13, r: 3 },
   ],
 } as const satisfies Record<string, readonly IconPrimitive[]>;
 

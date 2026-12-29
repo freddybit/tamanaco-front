@@ -16,10 +16,15 @@
 .field-label {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 4px;
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--text-secondary, #334155);
+}
+
+.required-mark {
+  color: var(--danger, #dc2626);
+  font-weight: 700;
 }
 
 .dropzone {

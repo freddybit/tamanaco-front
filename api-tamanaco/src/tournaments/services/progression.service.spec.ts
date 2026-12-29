@@ -101,4 +101,92 @@ describe('ProgressionService (SPEC-021)', () => {
       ),
     ).rejects.toThrow(ConflictException);
   });
+
+  it('propagates DOUBLES winner and loser preserving XOR invariant (double_doubleKey set, player_profileKey null)', async () => {
+    manager.findOne.mockImplementation(async (entity: any, opts: any) => {
+      if (entity === Participation) {
+        return {
+          partKey: opts.where.partKey,
+          player_profileKey: null,
+          double_doubleKey: opts.where.partKey === 201 ? 10 : 11,
+        };
+      }
+      if (entity === Match) {
+        return {
+          matchKey: opts.where.matchKey,
+          playerMatches: [],
+          recordStatusMatches: [
+            { recordStatusMatchKey: 1, dateRecordStatusMatch: new Date(), matchStatus: { statusName: 'PENDING' } },
+          ],
+        };
+      }
+      return null;
+    });
+
+    const affected = await service.propagateOutcome(
+      manager,
+      {
+        matchKey: 100,
+        nextWinnerMatchKey: 200,
+        nextWinnerSlot: 1,
+        nextLoserMatchKey: 300,
+        nextLoserSlot: 2,
+      } as Match,
+      201,
+      202,
+    );
+
+    expect(affected).toEqual([200, 300]);
+    expect(manager.save).toHaveBeenCalledWith(
+      PlayerMatch,
+      expect.objectContaining({
+        match_matchKey: 200,
+        slotNumber: 1,
+        player_profileKey: null,
+        double_doubleKey: 10,
+      }),
+    );
+    expect(manager.save).toHaveBeenCalledWith(
+      PlayerMatch,
+      expect.objectContaining({
+        match_matchKey: 300,
+        slotNumber: 2,
+        player_profileKey: null,
+        double_doubleKey: 11,
+      }),
+    );
+  });
+
+  it('blocks overwriting a downstream DOUBLES match slot with 409 if already completed', async () => {
+    manager.findOne.mockImplementation(async (entity: any, opts: any) => {
+      if (entity === Participation) {
+        return { partKey: 201, player_profileKey: null, double_doubleKey: 10 };
+      }
+      if (entity === Match) {
+        return {
+          matchKey: opts.where.matchKey,
+          playerMatches: [{ slotNumber: 1, player_profileKey: null, double_doubleKey: 99 }],
+          recordStatusMatches: [
+            { recordStatusMatchKey: 1, dateRecordStatusMatch: new Date(), matchStatus: { statusName: 'COMPLETED' } },
+          ],
+        };
+      }
+      return null;
+    });
+
+    await expect(
+      service.propagateOutcome(
+        manager,
+        {
+          matchKey: 100,
+          nextWinnerMatchKey: 200,
+          nextWinnerSlot: 1,
+          nextLoserMatchKey: null,
+          nextLoserSlot: null,
+        } as Match,
+        201,
+        null,
+      ),
+    ).rejects.toThrow(ConflictException);
+  });
 });

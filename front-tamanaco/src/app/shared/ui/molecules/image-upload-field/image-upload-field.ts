@@ -24,6 +24,7 @@ export class ImageUploadField {
 
   readonly id = input.required<string>();
   readonly label = input.required<string>();
+  readonly required = input<boolean>(false);
   readonly initialPreview = input<string | null>(null);
   readonly status = input<ImageUploadStatus>('idle');
   readonly progress = input<number>(0);

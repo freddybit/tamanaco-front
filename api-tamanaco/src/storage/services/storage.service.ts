@@ -57,12 +57,18 @@ const PURPOSE_PREFIX_MAP: Record<MediaPurpose, string> = {
   'player-photo': 'players',
   'club-logo': 'clubs',
   'tournament-cover': 'tournaments',
+  'tournament-logo': 'tournaments/logos',
+  'tournament-banner': 'tournaments/banners',
+  'tournament-sponsor': 'tournaments/sponsors',
 };
 
 const PURPOSE_REQUIRED_ANY_PERMISSION: Record<MediaPurpose, string[]> = {
   'player-photo': ['players:create', 'players:update'],
   'club-logo': ['accounts:manage'],
   'tournament-cover': ['tournaments:create', 'tournaments:update'],
+  'tournament-logo': ['tournaments:create', 'tournaments:update'],
+  'tournament-banner': ['tournaments:create', 'tournaments:update'],
+  'tournament-sponsor': ['tournaments:create', 'tournaments:update'],
 };
 
 @Injectable()
@@ -104,6 +110,7 @@ export class StorageService {
     if (!value || typeof value !== 'string') return false;
     const trimmed = value.trim();
     if (!trimmed) return false;
+    if (trimmed.startsWith('/')) return false;
     if (/^https?:\/\//i.test(trimmed)) return false;
     if (trimmed.toLowerCase().startsWith('data:image/')) return false;
     return true;
@@ -114,6 +121,7 @@ export class StorageService {
     const trimmed = value.trim();
     if (!trimmed) return null;
     if (
+      trimmed.startsWith('/') ||
       /^https?:\/\//i.test(trimmed) ||
       trimmed.toLowerCase().startsWith('data:image/')
     ) {

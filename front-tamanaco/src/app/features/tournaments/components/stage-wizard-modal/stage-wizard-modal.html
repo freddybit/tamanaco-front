@@ -1,0 +1,231 @@
+<app-finance-modal
+  [open]="open()"
+  [title]="modalTitle()"
+  subtitle="Configura paso a paso sin necesidad de plantilla."
+  size="lg"
+  (closed)="closeAndRefreshIfCreated()"
+>
+  <div class="wiz-wrap">
+    <nav class="wiz-steps" aria-label="Pasos de configuración">
+      <button type="button" class="wiz-step" [class.active]="step() === 1" [class.done]="step() > 1" (click)="goToStep(1)"><span>1</span> Datos y formato</button>
+      <button type="button" class="wiz-step" [class.active]="step() === 2" [class.done]="step() > 2" (click)="goToStep(2)"><span>2</span> Reglas</button>
+      <button type="button" class="wiz-step" [class.active]="step() === 3" [class.done]="step() > 3" (click)="goToStep(3)"><span>3</span> Participantes</button>
+      <button type="button" class="wiz-step" [class.active]="step() === 4" (click)="goToStep(4)"><span>4</span> Conexiones entre fases</button>
+    </nav>
+
+    @if (errorMessage(); as err) {
+      <div class="wiz-alert err" role="alert"><app-icon name="alert-circle" [size]="16" /><span>{{ err }}</span></div>
+    }
+    @if (partialWarning(); as warn) {
+      <div class="wiz-alert warn" role="status"><app-icon name="alert-triangle" [size]="16" /><span>{{ warn }}</span></div>
+    }
+
+    @if (step() === 1) {
+      <div class="wiz-body" [formGroup]="basicForm">
+        <label class="ui-field">
+          <span class="ui-label">Nombre de la fase *</span>
+          <input class="ui-input" type="text" maxlength="100" formControlName="stageName" (input)="onStageNameInput()" placeholder="Ej. Liga Inicial, Qualy o Cuadro Final" />
+        </label>
+
+        <div class="wiz-sec">
+          <h4>Formato de competencia</h4>
+          <div class="card-grid cols-3">
+            @for (item of formatMeta; track item.format) {
+              <button type="button" class="opt-card" [class.active]="selectedFormat() === item.format" (click)="selectFormat(item.format)">
+                <div class="opt-head">
+                  <app-icon [name]="item.icon" [size]="16" />
+                  <strong>{{ item.label }}</strong>
+                </div>
+                <small>{{ item.shortDescription }}</small>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="wiz-sec">
+          <h4>Modo de control</h4>
+          <div class="card-grid cols-3">
+            @for (item of controlMeta; track item.mode) {
+              <button type="button" class="opt-card" [class.active]="basicForm.controls.controlMode.value === item.mode" (click)="selectControlMode(item.mode)">
+                <div class="opt-head">
+                  <app-icon [name]="item.icon" [size]="16" />
+                  <strong>{{ item.label }}</strong>
+                </div>
+                <small>{{ item.description }}</small>
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    } @else if (step() === 2) {
+      <div class="wiz-body" [formGroup]="rulesForm">
+        @if (selectedFormat() === 'ROUND_ROBIN' || selectedFormat() === 'SWISS') {
+          @if (selectedFormat() === 'ROUND_ROBIN') {
+            <h4 class="wiz-subhead">Estructura de grupos</h4>
+            <div class="grid-4">
+              <label class="ui-field"><span class="ui-label">Grupos</span><input class="ui-input" type="number" min="1" step="1" formControlName="groupCount" /></label>
+              <label class="ui-field"><span class="ui-label">Vueltas</span><input class="ui-input" type="number" min="1" max="2" step="1" formControlName="roundsPerPair" /></label>
+              <label class="ui-field"><span class="ui-label">Clasif./grupo</span><input class="ui-input" type="number" min="1" step="1" formControlName="advanceCount" /></label>
+              <label class="ui-field"><span class="ui-label">Mejores 2°/3°</span><input class="ui-input" type="number" min="0" step="1" formControlName="bestRunnersUpCount" /></label>
+            </div>
+          }
+          <h4 class="wiz-subhead">Sistema de puntuación</h4>
+          <div class="grid-4">
+            <label class="ui-field"><span class="ui-label">Pts Victoria</span><input class="ui-input" type="number" min="0" formControlName="pointsWin" /></label>
+            <label class="ui-field"><span class="ui-label">Pts Derrota</span><input class="ui-input" type="number" min="0" formControlName="pointsLoss" /></label>
+            <label class="ui-field"><span class="ui-label">Pts WO (+)</span><input class="ui-input" type="number" min="0" formControlName="pointsWalkoverWin" /></label>
+            <label class="ui-field"><span class="ui-label">Pts WO (-)</span><input class="ui-input" type="number" min="0" formControlName="pointsWalkoverLoss" /></label>
+          </div>
+          <div class="wiz-sec">
+            <h4>Orden de desempates (aplicado también en la Tabla General)</h4>
+            <div class="tb-list">
+              @for (c of tiebreakers(); track c; let i = $index) {
+                <div class="tb-row">
+                  <span><b>{{ i + 1 }}.</b> {{ tiebreakerLabels[c] }}</span>
+                  <div class="tb-btns">
+                    <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Subir criterio" [disabled]="i === 0" (click)="moveTiebreaker(i, -1)"><app-icon name="chevron-up" [size]="15" /></button>
+                    <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Bajar criterio" [disabled]="i === tiebreakers().length - 1" (click)="moveTiebreaker(i, 1)"><app-icon name="chevron-down" [size]="15" /></button>
+                    <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Quitar criterio" [disabled]="tiebreakers().length <= 1" (click)="removeTiebreaker(i)"><app-icon name="x" [size]="14" /></button>
+                  </div>
+                </div>
+              }
+            </div>
+            @if (availableTiebreakersToAdd().length > 0) {
+              <div class="tb-add">
+                <select class="ui-select" [ngModel]="addTbChoice()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="addTbChoice.set($event)">
+                  <option value="">Añadir criterio...</option>
+                  @for (opt of availableTiebreakersToAdd(); track opt) { <option [value]="opt">{{ tiebreakerLabels[opt] }}</option> }
+                </select>
+                <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!addTbChoice()" (click)="addTiebreaker()"><app-icon name="plus" [size]="14" /> Añadir</button>
+              </div>
+            }
+          </div>
+        } @else if (selectedFormat() === 'SINGLE_ELIMINATION' || selectedFormat() === 'DOUBLE_ELIMINATION') {
+          <div class="grid-2">
+            @if (selectedFormat() === 'SINGLE_ELIMINATION') {
+              <label class="wiz-chk"><input type="checkbox" formControlName="hasThirdPlaceMatch" /><span>Incluir partido por 3er puesto</span></label>
+            } @else {
+              <label class="wiz-chk"><input type="checkbox" formControlName="includeConsolation" /><span>Habilitar cuadro de consolación</span></label>
+            }
+            <label class="ui-field">
+              <span class="ui-label">Seeding en Dobles</span>
+              <select class="ui-select" formControlName="doublesSeedingMode">
+                <option value="AVG">Promedio de rankings</option>
+                <option value="SUM">Suma de rankings</option>
+                <option value="MANUAL">Manual</option>
+              </select>
+            </label>
+          </div>
+        } @else {
+          <div class="wiz-info"><app-icon name="info" [size]="18" /><p>En formato <b>Personalizado / Libre</b> crearás y asignarás cada cruce manualmente desde el árbol de llaves o la fase.</p></div>
+        }
+      </div>
+    } @else if (step() === 3) {
+      <div class="wiz-body">
+        <div class="par-bar">
+          <div class="ui-search-box">
+            <app-icon name="search" [size]="15" />
+            <input type="text" placeholder="Buscar por nombre o cédula..." [ngModel]="participantSearch()" (ngModelChange)="participantSearch.set($event)" />
+          </div>
+          <div class="tb-btns">
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="selectAllParticipants()">Todos ({{ participations().length }})</button>
+            <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="clearParticipants()">Ninguno</button>
+          </div>
+        </div>
+        <p class="ui-muted wiz-note">
+          @if (mode() === 'edit') { Selecciona participantes adicionales si deseas incorporarlos a esta fase. }
+          @else { Paso opcional: {{ selectedParKeys().size }} seleccionado(s). Puedes asignar el resto después. }
+          · <b>Cabeza de serie (posición inicial):</b> opcional (1, 2, 3…) para ubicar favoritos y evitar que se crucen en primeras rondas.
+        </p>
+        <div class="par-list">
+          @for (p of filteredParticipations(); track p.partKey) {
+            <div class="par-row" [class.selected]="selectedParKeys().has(p.partKey)">
+              <label class="par-chk">
+                <input type="checkbox" [checked]="selectedParKeys().has(p.partKey)" (change)="toggleParticipant(p.partKey)" />
+                <span>{{ p.label }}</span>
+              </label>
+              @if (selectedParKeys().has(p.partKey)) {
+                <input
+                  class="ui-input seed-in"
+                  type="number"
+                  min="1"
+                  placeholder="Cabeza de serie"
+                  title="Cabeza de serie (posición inicial): 1, 2, 3… para ubicar favoritos"
+                  aria-label="Cabeza de serie (posición inicial)"
+                  [ngModel]="seedMap()[p.partKey] ?? null"
+                  (ngModelChange)="setSeed(p.partKey, $event)"
+                />
+              }
+            </div>
+          } @empty { <p class="ui-muted">No hay inscritos que coincidan con la búsqueda.</p> }
+        </div>
+      </div>
+    } @else {
+      <div class="wiz-body">
+        @if (otherRootStages().length === 0) {
+          <div class="wiz-info"><app-icon name="info" [size]="18" /><p>Esta es la primera fase del torneo. Podrás conectarla cuando agregues otra fase.</p></div>
+        } @else {
+          <div class="grid-3">
+            <label class="ui-field">
+              <span class="ui-label">Dirección</span>
+              <select class="ui-select" [ngModel]="linkDirection()" (ngModelChange)="linkDirection.set($event)">
+                <option value="INCOMING">Otra fase → Esta fase</option>
+                <option value="OUTGOING">Esta fase → Otra fase</option>
+              </select>
+            </label>
+            <label class="ui-field">
+              <span class="ui-label">Fase a conectar</span>
+              <select class="ui-select" [ngModel]="linkOtherStageKey()" (ngModelChange)="linkOtherStageKey.set($event ? +$event : null)">
+                <option [ngValue]="null">Selecciona...</option>
+                @for (s of otherRootStages(); track s.tournamentStageKey) { <option [ngValue]="s.tournamentStageKey">{{ s.stageName }}</option> }
+              </select>
+            </label>
+            <label class="ui-field">
+              <span class="ui-label">Tipo de pase</span>
+              <select class="ui-select" [ngModel]="linkTypeChoice()" (ngModelChange)="linkTypeChoice.set($event)">
+                <option value="QUALIFIERS">Clasificados</option>
+                <option value="BEST_RUNNERS_UP">Mejores 2°/3°</option>
+                <option value="LOSERS">Consolación</option>
+                <option value="MANUAL">Manual</option>
+              </select>
+            </label>
+          </div>
+          @if (draftLinkCheck().reason; as msg) {
+            <div class="wiz-alert err"><app-icon name="alert-triangle" [size]="15" /><span>{{ msg }}</span></div>
+          } @else if (draftLinkCheck().preview) {
+            <div class="wiz-info"><app-icon name="arrow-right" [size]="16" /><span>{{ draftLinkCheck().preview }}</span></div>
+          }
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="!draftLinkCheck().ok" (click)="addDraftLink()"><app-icon name="plus" [size]="14" /> Agregar enlace</button>
+
+          @if (draftLinks().length > 0) {
+            <div class="tb-list">
+              @for (d of draftLinks(); track d.id) {
+                <div class="tb-row">
+                  <span><span class="ui-badge ui-badge-info">{{ linkTypeLabels[d.linkType] }}</span> {{ describeDraft(d) }}</span>
+                  <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Quitar enlace" (click)="removeDraftLink(d.id)"><app-icon name="x" [size]="14" /></button>
+                </div>
+              }
+            </div>
+          }
+        }
+      </div>
+    }
+
+    <footer class="wiz-footer">
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="closeAndRefreshIfCreated()">{{ createdStageKey() ? 'Cerrar y ver mapa' : 'Cancelar' }}</button>
+      <div class="tb-btns">
+        @if (step() > 1) {
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="busy()" (click)="prevStep()"><app-icon name="arrow-left" [size]="14" /> Anterior</button>
+        }
+        @if (step() < 4 && !partialWarning()) {
+          <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="busy()" (click)="nextStep()">Siguiente <app-icon name="arrow-right" [size]="14" /></button>
+        } @else {
+          <button type="button" class="ui-btn tour-btn-primary ui-btn-sm" [disabled]="busy()" (click)="submit()">
+            <app-icon name="check" [size]="15" />
+            <span>{{ partialWarning() ? 'Reintentar pendientes' : (mode() === 'edit' ? 'Guardar cambios' : 'Crear fase') }}</span>
+          </button>
+        }
+      </div>
+    </footer>
+  </div>
+</app-finance-modal>

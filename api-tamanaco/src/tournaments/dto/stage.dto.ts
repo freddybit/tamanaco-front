@@ -275,6 +275,31 @@ export class SwapParticipantsDto {
   @IsInt()
   @Min(1)
   targetParticipationKey!: number;
+
+  @IsOptional()
+  @IsBoolean()
+  confirmResetPlayedMatches?: boolean;
+}
+
+export class ReplaceGroupParticipantDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  groupStageKey!: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  outgoingParticipationKey!: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  incomingParticipationKey!: number;
+
+  @IsOptional()
+  @IsBoolean()
+  confirmResetPlayedMatches?: boolean;
 }
 
 export class CreateManualMatchDto {

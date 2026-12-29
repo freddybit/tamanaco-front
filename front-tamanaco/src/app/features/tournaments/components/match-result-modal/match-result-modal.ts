@@ -1,5 +1,6 @@
-import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
 import type {
   MatchNode,
@@ -10,7 +11,7 @@ import { TournamentsService } from '../../services/tournaments.service';
 
 @Component({
   selector: 'app-match-result-modal',
-  imports: [FormsModule, FinanceModal],
+  imports: [FormsModule, FinanceModal, AppIcon],
   templateUrl: './match-result-modal.html',
   styleUrl: './match-result-modal.css',
 })
@@ -24,6 +25,7 @@ export class MatchResultModal {
   readonly allowManualSlots = input<boolean>(false);
   readonly closed = output<void>();
   readonly saved = output<void>();
+  readonly flyerRequested = output<MatchNode>();
 
   readonly resultStatus = signal<'COMPLETED' | 'WALKOVER' | 'RETIRED'>('COMPLETED');
   readonly winnerSlot = signal<1 | 2>(1);
@@ -32,6 +34,63 @@ export class MatchResultModal {
   readonly slot2ParKey = signal<number | null>(null);
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+
+  readonly slot1Label = computed(
+    () => this.match()?.slots?.[0]?.label || 'Por definir (Slot 1)',
+  );
+  readonly slot2Label = computed(
+    () => this.match()?.slots?.[1]?.label || 'Por definir (Slot 2)',
+  );
+
+  readonly computedWinner = computed<{
+    slot: 1 | 2 | null;
+    label: string;
+    sets1: number;
+    sets2: number;
+    isTie: boolean;
+  }>(() => {
+    const status = this.resultStatus();
+    if (status !== 'COMPLETED') {
+      const slot = this.winnerSlot();
+      return {
+        slot,
+        label: slot === 1 ? this.slot1Label() : this.slot2Label(),
+        sets1: 0,
+        sets2: 0,
+        isTie: false,
+      };
+    }
+
+    let sets1 = 0;
+    let sets2 = 0;
+    for (const s of this.sets()) {
+      const g1 = Number(s.gamesPlayerOne);
+      const g2 = Number(s.gamesPlayerTwo);
+      if (!Number.isFinite(g1) || !Number.isFinite(g2)) continue;
+      if (g1 > g2) {
+        sets1 += 1;
+      } else if (g2 > g1) {
+        sets2 += 1;
+      } else if (s.tieBreak || s.superTieBreak) {
+        const t1 = Number(s.tiePlayerOne ?? 0);
+        const t2 = Number(s.tiePlayerTwo ?? 0);
+        if (t1 > t2) sets1 += 1;
+        else if (t2 > t1) sets2 += 1;
+      }
+    }
+
+    if (sets1 === sets2) {
+      return { slot: null, label: '', sets1, sets2, isTie: true };
+    }
+    const slot: 1 | 2 = sets1 > sets2 ? 1 : 2;
+    return {
+      slot,
+      label: slot === 1 ? this.slot1Label() : this.slot2Label(),
+      sets1,
+      sets2,
+      isTie: false,
+    };
+  });
 
   constructor() {
     effect(() => {
@@ -67,6 +126,11 @@ export class MatchResultModal {
     });
   }
 
+  onSetFieldChange(): void {
+    // Reassign shallow copy so computedWinner() reacts to nested ngModel updates
+    this.sets.update((list) => list.map((s) => ({ ...s })));
+  }
+
   addSet(): void {
     const nextNum = this.sets().length + 1;
     this.sets.update((list) => [
@@ -79,6 +143,10 @@ export class MatchResultModal {
     this.sets.update((list) =>
       list.filter((_, i) => i !== idx).map((s, i) => ({ ...s, setNumber: i + 1 })),
     );
+  }
+
+  selectWinnerSlot(slot: 1 | 2): void {
+    this.winnerSlot.set(slot);
   }
 
   saveSlots(): void {

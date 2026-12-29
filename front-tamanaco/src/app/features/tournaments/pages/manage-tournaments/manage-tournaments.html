@@ -5,7 +5,6 @@
       <p class="ui-page-subtitle">Construye competencias multi-fase, grupos, llaves SVG con byes e inscripciones automáticas.</p>
     </div>
     <div class="ui-header-actions">
-      <span class="ui-badge ui-badge-info">{{ filteredTournaments().length }} torneos</span>
       @if (authService.hasPermission('tournaments:create')) {
         <button type="button" class="ui-btn ui-btn-primary" (click)="openCreateModal()">
           <app-icon name="plus" [size]="16" />
@@ -14,6 +13,21 @@
       }
     </div>
   </header>
+
+  <section class="tour-summary-strip" aria-label="Resumen de torneos">
+    <div class="stat-pill is-primary">
+      <strong class="stat-num">{{ filteredTournaments().length }}</strong>
+      <span class="stat-lbl">{{ filteredTournaments().length === 1 ? 'torneo' : 'torneos' }}</span>
+    </div>
+    <div class="stat-pill">
+      <strong class="stat-num">{{ inProgressCount() }}</strong>
+      <span class="stat-lbl">En curso</span>
+    </div>
+    <div class="stat-pill">
+      <strong class="stat-num">{{ openCount() }}</strong>
+      <span class="stat-lbl">Inscripciones abiertas</span>
+    </div>
+  </section>
 
   <section class="ui-toolbar">
     <div class="ui-search-box">
@@ -58,47 +72,68 @@
   } @else {
     <section class="tournaments-grid">
       @for (tour of filteredTournaments(); track tour.tourKey) {
-        <article class="ui-card tour-card">
+        <article class="ui-card tour-card" [style]="buildThemeVars(tour)">
+          <div class="card-banner" [class.is-fallback]="!tour.bannerUrl">
+            @if (tour.bannerUrl) {
+              <img [src]="tour.bannerUrl" [alt]="'Banner de ' + tour.tourName" />
+            }
+          </div>
+
           <header class="tour-head">
-            <div class="trophy-icon" aria-hidden="true">
-              <app-icon name="trophy" [size]="20" />
+            <div class="tour-logo">
+              <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" />
             </div>
-            <div>
+            <div class="head-text">
               <h2>{{ tour.tourName }}</h2>
               <div class="pills">
-                <span class="ui-badge ui-badge-neutral">{{ modalityLabels[tour.modality] || tour.modality }}</span>
+                <span class="ui-badge tour-badge-secondary">{{ modalityLabels[tour.modality] || tour.modality }}</span>
                 <span class="ui-badge ui-badge-info">{{ statusLabels[tour.status] || tour.status }}</span>
-                @if (tour.tennisCategory?.categoryName; as cat) { <span class="ui-badge ui-badge-neutral">{{ cat }}</span> }
+                @if (tour.tennisCategory?.categoryName; as cat) {
+                  <span class="ui-badge tour-badge-secondary">{{ cat }}</span>
+                }
               </div>
             </div>
           </header>
 
           <p class="tour-desc">{{ tour.tourDescription || 'Sin descripción registrada.' }}</p>
 
-          <div class="tour-stats">
-            <span><b>{{ tour.participantsCount ?? 0 }}</b> inscritos</span>
-            <span><b>{{ tour.stagesCount ?? 0 }}</b> fases</span>
-            <span>Cuota: <b>{{ tour.defaultFee | currency: 'USD' : 'symbol' : '1.2-2' }}</b></span>
-          </div>
-
-          <footer class="tour-meta">
-            <span class="ui-muted">
-              <app-icon name="calendar" [size]="14" />
-              {{ tour.startDate ? (tour.startDate | date: 'dd/MM/yyyy' : 'UTC') : 'Por definir' }}
-            </span>
-            <div class="card-actions">
-              @if (authService.hasPermission('tournaments:update')) {
-                <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="openEditModal(tour)">
-                  <app-icon name="pencil" [size]="14" />
-                  <span>Editar</span>
-                </button>
-              }
-              <a [routerLink]="['/backoffice/tournaments', tour.tourKey]" class="ui-btn ui-btn-secondary ui-btn-sm">
-                <span>Abrir workspace</span>
-                <app-icon name="arrow-right" [size]="14" />
-              </a>
+          <div class="card-bottom">
+            <div class="tour-stats">
+              <span><b>{{ tour.participantsCount ?? 0 }}</b> {{ (tour.participantsCount ?? 0) === 1 ? 'inscrito' : 'inscritos' }}</span>
+              <span><b>{{ tour.stagesCount ?? 0 }}</b> {{ (tour.stagesCount ?? 0) === 1 ? 'fase' : 'fases' }}</span>
+              <span>Cuota: <b>{{ tour.defaultFee | currency: 'USD' : 'symbol' : '1.2-2' }}</b></span>
             </div>
-          </footer>
+
+            <footer class="tour-meta">
+              <span class="ui-muted">
+                <app-icon name="calendar" [size]="14" />
+                {{ tour.startDate ? (tour.startDate | date: 'dd/MM/yyyy' : 'UTC') : 'Por definir' }}
+              </span>
+              <div class="card-actions">
+                @if (authService.hasPermission('tournaments:update')) {
+                  <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="openEditModal(tour)">
+                    <app-icon name="pencil" [size]="14" />
+                    <span>Editar</span>
+                  </button>
+                }
+                @if (authService.hasPermission('tournaments:delete')) {
+                  <button
+                    type="button"
+                    class="ui-btn ui-btn-danger-outline ui-btn-icon ui-btn-sm"
+                    [attr.aria-label]="'Eliminar ' + tour.tourName"
+                    title="Eliminar torneo"
+                    (click)="deletingTournament.set(tour)"
+                  >
+                    <app-icon name="trash-2" [size]="14" />
+                  </button>
+                }
+                <a [routerLink]="['/backoffice/tournaments', tour.tourKey]" class="ui-btn tour-btn-secondary ui-btn-sm">
+                  <span>Abrir workspace</span>
+                  <app-icon name="arrow-right" [size]="14" />
+                </a>
+              </div>
+            </footer>
+          </div>
         </article>
       } @empty {
         <div class="empty-grid">
@@ -118,29 +153,35 @@
   <app-finance-modal
     [open]="modalOpen()"
     [title]="editingTourKey() ? 'Editar Torneo' : 'Nuevo Torneo'"
-    size="md"
-    (closed)="modalOpen.set(false)"
+    size="lg"
+    (closed)="closeModal()"
   >
     @if (modalError()) {
       <div class="ui-modal-error" role="alert">{{ modalError() }}</div>
     }
     <form class="form-grid" [formGroup]="form" (ngSubmit)="saveTournament()">
-      <label class="span-2"><span>Nombre del torneo</span><input type="text" maxlength="100" formControlName="tourName" /></label>
-      <label><span>Modalidad</span>
+      <label class="span-2">
+        <span>Nombre del torneo <span class="req" aria-hidden="true">*</span></span>
+        <input type="text" maxlength="100" formControlName="tourName" />
+      </label>
+      <label>
+        <span>Modalidad</span>
         <select formControlName="modality">
           <option value="SINGLES">Singles</option>
           <option value="DOUBLES">Dobles</option>
         </select>
         @if (editingHasParticipants()) { <small class="ui-muted">No editable con inscritos</small> }
       </label>
-      <label><span>Categoría</span>
+      <label>
+        <span>Categoría <span class="req" aria-hidden="true">*</span></span>
         <select formControlName="categoryKey">
           <option [ngValue]="null">Selecciona...</option>
           @for (c of categories(); track c.catKey) { <option [ngValue]="c.catKey">{{ c.categoryName }}</option> }
         </select>
       </label>
       <label><span>Cuota inscripción (USD)</span><input type="text" inputmode="decimal" formControlName="defaultFee" /></label>
-      <label><span>Estado</span>
+      <label>
+        <span>Estado</span>
         <select formControlName="status">
           <option value="DRAFT">Borrador</option>
           <option value="OPEN">Inscripciones abiertas</option>
@@ -152,12 +193,146 @@
       <label><span>Fecha inicio</span><input type="date" formControlName="startDate" /></label>
       <label><span>Fecha cierre</span><input type="date" formControlName="endDate" /></label>
       <label class="span-2"><span>Descripción</span><textarea rows="2" formControlName="tourDescription"></textarea></label>
+
+      <section class="span-2 media-section">
+        <h3>Identidad visual (WebP en Neon Object Storage)</h3>
+        <div class="media-grid">
+          <image-upload-field
+            id="tour-logo"
+            label="Logo del torneo"
+            [required]="true"
+            [initialPreview]="logoPreview()"
+            [status]="logoState().status"
+            [progress]="logoState().progress"
+            [externalError]="logoState().error"
+            (fileSelected)="onImageSelected('logo', $event)"
+            (fileRemoved)="onImageRemoved('logo')"
+          />
+          <image-upload-field
+            id="tour-banner"
+            label="Banner / portada"
+            [initialPreview]="bannerPreview()"
+            [status]="bannerState().status"
+            [progress]="bannerState().progress"
+            [externalError]="bannerState().error"
+            (fileSelected)="onImageSelected('banner', $event)"
+            (fileRemoved)="onImageRemoved('banner')"
+          />
+          <image-upload-field
+            id="tour-sponsor"
+            label="Publicidad / patrocinante"
+            [initialPreview]="sponsorPreview()"
+            [status]="sponsorState().status"
+            [progress]="sponsorState().progress"
+            [externalError]="sponsorState().error"
+            (fileSelected)="onImageSelected('sponsorImage', $event)"
+            (fileRemoved)="onImageRemoved('sponsorImage')"
+          />
+        </div>
+      </section>
+
+      <section class="span-2 color-section">
+        <div class="color-head">
+          <h3>Paleta de colores (#RRGGBB)</h3>
+          <span
+            class="contrast-chip"
+            [style.background]="pickerValue('primaryColor')"
+            [style.color]="getContrastTextColor(pickerValue('primaryColor'))"
+          >
+            Vista previa contraste
+          </span>
+        </div>
+        <div class="color-grid">
+          <div class="color-field">
+            <label for="tour-primary-color">Color primario <span class="req" aria-hidden="true">*</span></label>
+            <div class="color-input-row">
+              <input
+                type="color"
+                aria-label="Selector color primario"
+                [value]="pickerValue('primaryColor')"
+                (input)="onColorPickerInput('primaryColor', $event)"
+              />
+              <input
+                id="tour-primary-color"
+                type="text"
+                maxlength="7"
+                placeholder="#041162"
+                formControlName="primaryColor"
+                (blur)="onHexTextBlur('primaryColor')"
+              />
+            </div>
+          </div>
+
+          <div class="color-field">
+            <label for="tour-secondary-color">Color secundario</label>
+            <div class="color-input-row">
+              <input
+                type="color"
+                aria-label="Selector color secundario"
+                [value]="pickerValue('secondaryColor')"
+                (input)="onColorPickerInput('secondaryColor', $event)"
+              />
+              <input
+                id="tour-secondary-color"
+                type="text"
+                maxlength="7"
+                placeholder="#1C47C6"
+                formControlName="secondaryColor"
+                (blur)="onHexTextBlur('secondaryColor')"
+              />
+              @if (form.controls.secondaryColor.value) {
+                <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon ui-btn-sm" aria-label="Limpiar color secundario" (click)="clearOptionalColor('secondaryColor')">
+                  <app-icon name="x" [size]="14" />
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="color-field">
+            <label for="tour-tertiary-color">Color terciario</label>
+            <div class="color-input-row">
+              <input
+                type="color"
+                aria-label="Selector color terciario"
+                [value]="pickerValue('tertiaryColor')"
+                (input)="onColorPickerInput('tertiaryColor', $event)"
+              />
+              <input
+                id="tour-tertiary-color"
+                type="text"
+                maxlength="7"
+                placeholder="#84CC16"
+                formControlName="tertiaryColor"
+                (blur)="onHexTextBlur('tertiaryColor')"
+              />
+              @if (form.controls.tertiaryColor.value) {
+                <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon ui-btn-sm" aria-label="Limpiar color terciario" (click)="clearOptionalColor('tertiaryColor')">
+                  <app-icon name="x" [size]="14" />
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      </section>
+
       <footer class="span-2 modal-actions">
-        <button type="button" class="ui-btn ui-btn-secondary" (click)="modalOpen.set(false)">Cancelar</button>
-        <button type="submit" class="ui-btn ui-btn-primary" [disabled]="isSubmitting() || form.invalid">
-          {{ isSubmitting() ? 'Guardando...' : 'Guardar torneo' }}
+        <button type="button" class="ui-btn ui-btn-secondary" (click)="closeModal()">Cancelar</button>
+        <button
+          type="submit"
+          class="ui-btn ui-btn-primary"
+          [disabled]="isSubmitting() || isUploadingMedia() || form.invalid"
+        >
+          {{ isSubmitting() ? 'Guardando...' : isUploadingMedia() ? 'Subiendo imágenes...' : 'Guardar torneo' }}
         </button>
       </footer>
     </form>
   </app-finance-modal>
+
+  <app-delete-tournament-modal
+    [open]="deletingTournament() !== null"
+    [tourKey]="deletingTournament()?.tourKey ?? null"
+    [tourName]="deletingTournament()?.tourName ?? ''"
+    (closed)="deletingTournament.set(null)"
+    (deleted)="onTournamentDeleted($event)"
+  />
 </article>

@@ -2,6 +2,17 @@
   <header class="bracket-toolbar">
     <h3>{{ title() }}</h3>
     <div class="zoom-controls" aria-label="Controles de zoom">
+      @if (showExport() && layout().nodes.length > 0) {
+        <button
+          type="button"
+          class="ui-btn ui-btn-secondary ui-btn-sm"
+          [disabled]="exporting()"
+          (click)="exportPdf.emit()"
+        >
+          <app-icon name="download" [size]="14" />
+          <span>{{ exporting() ? 'Generando PDF...' : 'Exportar Llave PDF' }}</span>
+        </button>
+      }
       <button type="button" (click)="zoomOut()" title="Alejar">−</button>
       <span>{{ (zoom() * 100).toFixed(0) }}%</span>
       <button type="button" (click)="zoomIn()" title="Acercar">+</button>
@@ -36,6 +47,7 @@
             <path
               [attr.d]="edge.d"
               [class.edge-winner]="edge.type === 'winner'"
+              [class.is-advanced]="edge.type === 'winner' && edge.isAdvanced"
               [class.edge-loser]="edge.type === 'loser'"
             />
           }
@@ -46,6 +58,8 @@
             class="match-card"
             [class.is-clickable]="!readOnly()"
             [class.is-bye]="node.match.isBye"
+            [class.is-final]="node.isFinal"
+            [class.is-live]="node.match.status === 'IN_PROGRESS'"
             [class.is-done]="node.match.status === 'COMPLETED' || node.match.status === 'WALKOVER' || node.match.status === 'RETIRED'"
             [style.left.px]="node.x"
             [style.top.px]="node.y"
@@ -65,16 +79,33 @@
                 <span class="player-name" [class.bye-text]="node.match.isBye && slot.slotNumber === 2">
                   {{ slot.label }}
                 </span>
-                @if (slot.entryType === 'RANKING_BYE' || slot.entryType === 'WILDCARD') {
+                @if (node.isFinal && isWinner(node.match, slot.participationKey)) {
+                  <span class="ui-badge tour-badge-tertiary champ-pill">Campeón</span>
+                } @else if (slot.entryType === 'RANKING_BYE' || slot.entryType === 'WILDCARD') {
                   <span class="entry-pill">{{ slot.entryType === 'WILDCARD' ? 'WC' : 'BYE' }}</span>
                 }
               </div>
             }
             <footer class="match-meta">
-              <span class="status-chip">{{ statusLabels[node.match.status] || node.match.status }}</span>
-              @if (node.match.sets.length > 0) {
-                <span class="score-text">{{ formatSetSummary(node.match.sets) }}</span>
-              }
+              <span class="status-chip" [class.is-live]="node.match.status === 'IN_PROGRESS'">
+                {{ statusLabels[node.match.status] || node.match.status }}
+              </span>
+              <span class="meta-right">
+                @if (node.match.sets.length > 0) {
+                  <span class="score-text">{{ formatSetSummary(node.match.sets) }}</span>
+                }
+                @if (!node.match.isBye) {
+                  <button
+                    type="button"
+                    class="btn-flyer"
+                    title="Compartir Flyer"
+                    aria-label="Compartir Flyer"
+                    (click)="onFlyerClick($event, node.match)"
+                  >
+                    <app-icon name="camera" [size]="12" />
+                  </button>
+                }
+              </span>
             </footer>
           </div>
         }

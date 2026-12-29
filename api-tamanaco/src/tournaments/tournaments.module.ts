@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentsModule } from '../payments/payments.module';
+import { StorageModule } from '../storage/storage.module';
 import { TournamentsService } from './services/tournaments.service';
 import { ParticipationsService } from './services/participations.service';
 import { TournamentsController } from './controllers/tournaments.controller';
@@ -15,6 +16,7 @@ import { StandingsService } from './services/standings.service';
 import { ProgressionService } from './services/progression.service';
 import { MatchesService } from './services/matches.service';
 import { TournamentsSelfService } from './services/tournaments-self.service';
+import { TournamentsPdfExportService } from './services/tournaments-pdf-export.service';
 import { Participation } from './entities/participation.entity';
 import { Tournament } from './entities/tournament.entity';
 import { TournamentRepository } from './repositories/tournament.repository';
@@ -32,12 +34,14 @@ import { Double } from '../players/entities/double.entity';
 import { PlayerDouble } from '../players/entities/player-double.entity';
 import { Account } from '../payments/entities/account.entity';
 import { Charge } from '../payments/entities/charge.entity';
+import { Payment } from '../payments/entities/payment.entity';
 import { PaymentAllocation } from '../payments/entities/payment-allocation.entity';
 import { PlayerTennisCategory } from '../tennis-categories/entities/player-tennis-category.entity';
 
 @Module({
   imports: [
     PaymentsModule,
+    StorageModule,
     TypeOrmModule.forFeature([
       Tournament,
       Participation,
@@ -55,6 +59,7 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
       PlayerDouble,
       Account,
       Charge,
+      Payment,
       PaymentAllocation,
       PlayerTennisCategory,
     ]),
@@ -76,6 +81,7 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
     StandingsService,
     ProgressionService,
     MatchesService,
+    TournamentsPdfExportService,
     TournamentRepository,
   ],
 })
