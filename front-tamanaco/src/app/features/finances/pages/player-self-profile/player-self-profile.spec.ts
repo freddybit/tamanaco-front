@@ -1,6 +1,7 @@
 import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
@@ -244,6 +245,7 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
     await TestBed.configureTestingModule({
       imports: [PlayerSelfProfile],
       providers: [
+        provideRouter([]),
         { provide: FinancesService, useValue: mockFinancesService },
         { provide: TournamentsService, useValue: mockTournamentsService },
         { provide: AuthService, useValue: mockAuthService },

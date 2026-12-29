@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
@@ -13,7 +13,7 @@ import {
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, AppIcon, ErrorState],
+  imports: [ReactiveFormsModule, RouterLink, AppIcon, ErrorState],
   templateUrl: './login.html',
   styleUrl: './login.css',
 })
@@ -101,6 +101,10 @@ export class Login {
           if (err instanceof HttpErrorResponse) {
             if (err.status === 401) {
               this.errorMessage.set('Credenciales inválidas. Verifica tus datos.');
+              return;
+            }
+            if (err.status === 429) {
+              this.errorMessage.set('Demasiados intentos. Espera un minuto e intenta nuevamente.');
               return;
             }
             if (err.status === 0) {

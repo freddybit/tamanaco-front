@@ -1,0 +1,24 @@
+{
+  "name": "Tamanaco Asociación Deportiva",
+  "short_name": "Tamanaco",
+  "description": "Plataforma oficial para gestión de torneos de tenis, jugadores y relaciones de cuenta.",
+  "lang": "es-VE",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#041162",
+  "background_color": "#0B132B",
+  "icons": [
+    {
+      "src": "/images/logos/tamanaco-favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/logos/tamanaco-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

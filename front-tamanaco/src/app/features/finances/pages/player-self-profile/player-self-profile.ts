@@ -1,6 +1,7 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
@@ -47,7 +48,7 @@ import type {
 
 @Component({
   selector: 'app-player-self-profile',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, BracketTreeSvg, ParticipantStatsModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, RouterLink, BracketTreeSvg, ParticipantStatsModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './player-self-profile.html',
   styleUrl: './player-self-profile.css',
 })

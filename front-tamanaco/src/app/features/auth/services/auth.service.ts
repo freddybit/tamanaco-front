@@ -112,6 +112,11 @@ export class AuthService {
       );
   }
 
+  private isAuthRejection(err: unknown): boolean {
+    const status = (err as { status?: number } | null)?.status;
+    return status === 401 || status === 403;
+  }
+
   ensureSession(): Observable<boolean> {
     if (this._currentUser() !== null) {
       return of(true);
@@ -131,8 +136,10 @@ export class AuthService {
       .pipe(
         tap((user) => this._currentUser.set(user)),
         map(() => true),
-        catchError(() => {
-          this.clearSession();
+        catchError((err: unknown) => {
+          if (this.isAuthRejection(err)) {
+            this.clearSession();
+          }
           return of(false);
         }),
         finalize(() => {
@@ -150,8 +157,10 @@ export class AuthService {
     }
     return this.http.get<AuthUser>(`${environment.apiUrl}/auth/me`).pipe(
       tap((user) => this._currentUser.set(user)),
-      catchError(() => {
-        this.clearSession();
+      catchError((err: unknown) => {
+        if (this.isAuthRejection(err)) {
+          this.clearSession();
+        }
         return of(null);
       }),
     );
