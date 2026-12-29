@@ -194,3 +194,43 @@ export const TERMINAL_MATCH_STATUSES: ReadonlySet<string> = new Set([
   'RETIRED',
   'BYE',
 ]);
+
+export interface TournamentDeleteImpactDto {
+  tourKey: number;
+  tourName: string;
+  status: TournamentStatus;
+  stagesCount: number;
+  matchesCount: number;
+  playedMatchesCount: number;
+  participationsCount: number;
+  chargesCount: number;
+  appliedPaymentsCount: number;
+  appliedPaymentsTotalUsd: number;
+  exclusivePaymentsCount: number;
+  sharedPaymentsCount: number;
+}
+
+export interface DeleteTournamentResponseDto {
+  message: string;
+  deletedTourKey: number;
+  paymentHandling: 'KEEP_CREDIT' | 'REVERSE_APPLIED_PAYMENTS';
+  recalculatedAccountsCount: number;
+  deletedPaymentsCount: number;
+  adjustedPaymentsCount: number;
+}
+
+export interface DeleteStageResponseDto {
+  message: string;
+  deletedStageKey: number;
+  deletedSubStagesCount: number;
+  deletedMatchesCount: number;
+  deletedLinksCount: number;
+}
+
+export interface ReplaceParticipantResponseDto {
+  groupStageKey: number;
+  outgoingParticipationKey: number;
+  incomingParticipationKey: number;
+  updatedMatches: number;
+  resetMatchesCount: number;
+}

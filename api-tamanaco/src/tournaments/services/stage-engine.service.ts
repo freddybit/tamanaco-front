@@ -8,6 +8,7 @@ import { DataSource, EntityManager, In } from 'typeorm';
 import { TournamentStage } from '../entities/tournament-stage.entity';
 import { StageParticipation } from '../entities/stage-participation';
 import { Match } from '../entities/match.entity';
+import { Set as MatchSet } from '../entities/set.entity';
 import { PlayerMatch } from '../entities/player-match.entity';
 import { MatchStatus } from '../entities/match-status.entity';
 import { RecordStatusMatch } from '../entities/record-status-match.entity';
@@ -25,11 +26,15 @@ import {
 import {
   DEFAULT_STAGE_CONFIG,
   TERMINAL_MATCH_STATUSES,
+  type ReplaceParticipantResponseDto,
   type StageConfig,
 } from '../interfaces/tournament.interfaces';
 import { latestMatchStatusName } from '../utils/tournament-helpers.util';
 import { mapPgError } from '../../payments/utils/pg-error.util';
-import type { SwapParticipantsDto } from '../dto/stage.dto';
+import type {
+  ReplaceGroupParticipantDto,
+  SwapParticipantsDto,
+} from '../dto/stage.dto';
 
 @Injectable()
 export class StageEngineService {
@@ -490,6 +495,194 @@ export class StageEngineService {
     }
   }
 
+  private isSameEntity(pm: PlayerMatch, p: Participation): boolean {
+    return p.player_profileKey != null
+      ? pm.player_profileKey === p.player_profileKey
+      : pm.double_doubleKey === p.double_doubleKey;
+  }
+
+  private isPlayedNonBye(match: Match): boolean {
+    const st = latestMatchStatusName(match.recordStatusMatches);
+    return TERMINAL_MATCH_STATUSES.has(st) && st !== 'BYE';
+  }
+
+  private async resetPlayedMatchesInTx(
+    manager: EntityManager,
+    playedMatches: Match[],
+  ): Promise<void> {
+    if (playedMatches.length === 0) return;
+
+    const matchIds = playedMatches.map((m) => m.matchKey);
+    await manager.delete(MatchSet, { match_matchKey: In(matchIds) });
+
+    const pendingStatus = await this.resolveMatchStatus(manager, 'PENDING');
+    for (const match of playedMatches) {
+      await manager.update(
+        Match,
+        { matchKey: match.matchKey },
+        {
+          winnerParticipationKey: null,
+          isWalkover: false,
+          isRetired: false,
+        },
+      );
+      await manager.save(
+        RecordStatusMatch,
+        manager.create(RecordStatusMatch, {
+          dateRecordStatusMatch: new Date(),
+          matchStatus_matchStatusKey: pendingStatus.matchStatusKey,
+          match_matchKey: match.matchKey,
+        }),
+      );
+    }
+  }
+
+  async replaceParticipant(
+    tourKey: number,
+    parentStageKey: number,
+    dto: ReplaceGroupParticipantDto,
+  ): Promise<ReplaceParticipantResponseDto> {
+    if (dto.outgoingParticipationKey === dto.incomingParticipationKey) {
+      throw new BadRequestException(
+        'El participante entrante debe ser diferente al participante saliente.',
+      );
+    }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const groupStage = await queryRunner.manager.findOne(TournamentStage, {
+        where: { tournamentStageKey: dto.groupStageKey, tournament_tourKey: tourKey },
+      });
+      if (!groupStage) {
+        throw new NotFoundException(
+          `El grupo o fase #${dto.groupStageKey} no existe en este torneo.`,
+        );
+      }
+
+      if (
+        parentStageKey !== dto.groupStageKey &&
+        groupStage.tournamentStage_tournamentStageKey !== parentStageKey
+      ) {
+        throw new BadRequestException(
+          `El grupo #${dto.groupStageKey} no pertenece a la fase #${parentStageKey}.`,
+        );
+      }
+
+      const [outgoingPar, incomingPar] = await Promise.all([
+        queryRunner.manager.findOne(Participation, {
+          where: { partKey: dto.outgoingParticipationKey, tournament_tourKey: tourKey },
+        }),
+        queryRunner.manager.findOne(Participation, {
+          where: { partKey: dto.incomingParticipationKey, tournament_tourKey: tourKey },
+        }),
+      ]);
+      if (!outgoingPar || !incomingPar) {
+        throw new NotFoundException(
+          'Una o ambas inscripciones no pertenecen a este torneo.',
+        );
+      }
+
+      const [spOut, spIn] = await Promise.all([
+        queryRunner.manager.findOne(StageParticipation, {
+          where: {
+            TournamentStage_tournamentStageKey: dto.groupStageKey,
+            Participation_parKey: dto.outgoingParticipationKey,
+          },
+        }),
+        queryRunner.manager.findOne(StageParticipation, {
+          where: {
+            TournamentStage_tournamentStageKey: dto.groupStageKey,
+            Participation_parKey: dto.incomingParticipationKey,
+          },
+        }),
+      ]);
+      if (!spOut) {
+        throw new BadRequestException(
+          'El participante saliente no está asignado en este grupo.',
+        );
+      }
+      if (spIn) {
+        throw new ConflictException(
+          'El participante seleccionado ya forma parte de este grupo. Usa la opción de intercambio si deseas cambiar posiciones.',
+        );
+      }
+
+      const groupMatches = await queryRunner.manager.find(Match, {
+        where: { tournamentStage_tournamentStageKey: dto.groupStageKey },
+        relations: { playerMatches: true, recordStatusMatches: { matchStatus: true } },
+      });
+
+      const affectedMatches = (groupMatches ?? []).filter((m) =>
+        (m.playerMatches ?? []).some((pm) => this.isSameEntity(pm, outgoingPar)),
+      );
+      const affectedPlayed = affectedMatches.filter((m) => this.isPlayedNonBye(m));
+
+      if (affectedPlayed.length > 0 && !dto.confirmResetPlayedMatches) {
+        throw new ConflictException({
+          code: 'RESET_CONFIRMATION_REQUIRED',
+          affectedMatchesCount: affectedPlayed.length,
+          message: `Este participante ya disputó ${affectedPlayed.length} partido(s). Confirma para reiniciar esos resultados y realizar el reemplazo.`,
+        });
+      }
+
+      await this.resetPlayedMatchesInTx(queryRunner.manager, affectedPlayed);
+
+      await queryRunner.manager.update(
+        StageParticipation,
+        { stageParticipationKey: spOut.stageParticipationKey },
+        {
+          Participation_parKey: dto.incomingParticipationKey,
+          manualTiebreakRank: null,
+        },
+      );
+
+      let updatedMatches = 0;
+      for (const match of affectedMatches) {
+        let touched = false;
+        for (const pm of match.playerMatches ?? []) {
+          if (this.isSameEntity(pm, outgoingPar)) {
+            pm.player_profileKey = incomingPar.player_profileKey;
+            pm.double_doubleKey = incomingPar.double_doubleKey;
+            await queryRunner.manager.save(PlayerMatch, pm);
+            touched = true;
+          }
+        }
+        if (touched) {
+          if (
+            match.isBye &&
+            match.winnerParticipationKey === dto.outgoingParticipationKey
+          ) {
+            await queryRunner.manager.update(
+              Match,
+              { matchKey: match.matchKey },
+              { winnerParticipationKey: dto.incomingParticipationKey },
+            );
+          }
+          updatedMatches += 1;
+        }
+      }
+
+      await queryRunner.commitTransaction();
+      return {
+        groupStageKey: dto.groupStageKey,
+        outgoingParticipationKey: dto.outgoingParticipationKey,
+        incomingParticipationKey: dto.incomingParticipationKey,
+        updatedMatches,
+        resetMatchesCount: affectedPlayed.length,
+      };
+    } catch (error) {
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
+      mapPgError(error, 'Error al reemplazar participante en el grupo');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
   async swapParticipants(tourKey: number, dto: SwapParticipantsDto) {
     if (
       dto.sourceStageKey === dto.targetStageKey &&
@@ -527,14 +720,32 @@ export class StageEngineService {
         throw new NotFoundException('Una o ambas inscripciones no pertenecen a este torneo.');
       }
 
-      // Check neither stage has played matches for these participants
       const stageIds = [...new Set([dto.sourceStageKey, dto.targetStageKey])];
-      const hasPlayed = await this.hasPlayedMatches(queryRunner.manager, stageIds);
-      if (hasPlayed) {
-        throw new ConflictException(
-          'No se puede intercambiar participantes cuando ya existen partidos jugados en la fase.',
-        );
+      const matches = await queryRunner.manager.find(Match, {
+        where: { tournamentStage_tournamentStageKey: In(stageIds) },
+        relations: { playerMatches: true, recordStatusMatches: { matchStatus: true } },
+      });
+
+      const affectedMatches = (matches ?? []).filter((match) =>
+        (match.playerMatches ?? []).some(
+          (pm) =>
+            (match.tournamentStage_tournamentStageKey === dto.sourceStageKey &&
+              this.isSameEntity(pm, srcPar)) ||
+            (match.tournamentStage_tournamentStageKey === dto.targetStageKey &&
+              this.isSameEntity(pm, dstPar)),
+        ),
+      );
+      const affectedPlayed = affectedMatches.filter((m) => this.isPlayedNonBye(m));
+
+      if (affectedPlayed.length > 0 && !dto.confirmResetPlayedMatches) {
+        throw new ConflictException({
+          code: 'RESET_CONFIRMATION_REQUIRED',
+          affectedMatchesCount: affectedPlayed.length,
+          message: `Uno o ambos participantes ya disputaron ${affectedPlayed.length} partido(s). Confirma para reiniciar esos resultados y realizar el intercambio.`,
+        });
       }
+
+      await this.resetPlayedMatchesInTx(queryRunner.manager, affectedPlayed);
 
       // Swap StageParticipation if moving across different stages
       if (dto.sourceStageKey !== dto.targetStageKey) {
@@ -567,6 +778,7 @@ export class StageEngineService {
             seedNumber: spA.seedNumber,
             entryType: spA.entryType,
             manualSlot: spA.manualSlot,
+            manualTiebreakRank: null,
           }),
           queryRunner.manager.create(StageParticipation, {
             TournamentStage_tournamentStageKey: dto.targetStageKey,
@@ -574,32 +786,25 @@ export class StageEngineService {
             seedNumber: spB.seedNumber,
             entryType: spB.entryType,
             manualSlot: spB.manualSlot,
+            manualTiebreakRank: null,
           }),
         ]);
       }
 
-      // Swap PlayerMatch references inside pending matches of the affected stages
-      const matches = await queryRunner.manager.find(Match, {
-        where: { tournamentStage_tournamentStageKey: In(stageIds) },
-        relations: { playerMatches: true },
-      });
-
-      const isSameEntity = (pm: PlayerMatch, p: Participation) =>
-        p.player_profileKey != null
-          ? pm.player_profileKey === p.player_profileKey
-          : pm.double_doubleKey === p.double_doubleKey;
-
       let updatedMatches = 0;
-      for (const match of matches) {
+      for (const match of affectedMatches) {
         let touched = false;
         for (const pm of match.playerMatches ?? []) {
-          if (isSameEntity(pm, srcPar) && match.tournamentStage_tournamentStageKey === dto.sourceStageKey) {
+          if (
+            this.isSameEntity(pm, srcPar) &&
+            match.tournamentStage_tournamentStageKey === dto.sourceStageKey
+          ) {
             pm.player_profileKey = dstPar.player_profileKey;
             pm.double_doubleKey = dstPar.double_doubleKey;
             await queryRunner.manager.save(PlayerMatch, pm);
             touched = true;
           } else if (
-            isSameEntity(pm, dstPar) &&
+            this.isSameEntity(pm, dstPar) &&
             match.tournamentStage_tournamentStageKey === dto.targetStageKey
           ) {
             pm.player_profileKey = srcPar.player_profileKey;
@@ -611,11 +816,17 @@ export class StageEngineService {
         if (touched) {
           if (match.isBye) {
             if (match.winnerParticipationKey === dto.sourceParticipationKey) {
-              match.winnerParticipationKey = dto.targetParticipationKey;
-              await queryRunner.manager.save(Match, match);
+              await queryRunner.manager.update(
+                Match,
+                { matchKey: match.matchKey },
+                { winnerParticipationKey: dto.targetParticipationKey },
+              );
             } else if (match.winnerParticipationKey === dto.targetParticipationKey) {
-              match.winnerParticipationKey = dto.sourceParticipationKey;
-              await queryRunner.manager.save(Match, match);
+              await queryRunner.manager.update(
+                Match,
+                { matchKey: match.matchKey },
+                { winnerParticipationKey: dto.sourceParticipationKey },
+              );
             }
           }
           updatedMatches += 1;
@@ -626,9 +837,12 @@ export class StageEngineService {
       return {
         updatedStages: stageIds,
         updatedMatches,
+        resetMatchesCount: affectedPlayed.length,
       };
     } catch (error) {
-      await queryRunner.rollbackTransaction();
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
       mapPgError(error, 'Error al intercambiar participantes');
     } finally {
       await queryRunner.release();

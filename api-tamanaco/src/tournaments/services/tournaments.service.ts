@@ -6,22 +6,31 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 import type { MediaPurpose } from '../../storage/entities/media-object.entity';
 import { StorageService } from '../../storage/services/storage.service';
+import { FinancesLedgerService } from '../../payments/services/finances-ledger.service';
+import { Charge } from '../../payments/entities/charge.entity';
+import { Payment } from '../../payments/entities/payment.entity';
+import { fromCents, roundMoney, toCents } from '../../payments/utils/money.util';
+import { mapPgError } from '../../payments/utils/pg-error.util';
 import { CreateTournamentDto } from '../dto/create-tournament.dto';
 import { UpdateTournamentDto } from '../dto/update-tournament.dto';
 import { TournamentsQueryDto } from '../dto/tournaments-query.dto';
+import type { TournamentPaymentHandling } from '../dto/delete-tournament-query.dto';
 import { TournamentRepository } from '../repositories/tournament.repository';
 import { Tournament } from '../entities/tournament.entity';
+import { TournamentStage } from '../entities/tournament-stage.entity';
+import { Participation } from '../entities/participation.entity';
 import { Match } from '../entities/match.entity';
-import { roundMoney } from '../../payments/utils/money.util';
-import { mapPgError } from '../../payments/utils/pg-error.util';
 import {
   DEFAULT_TOURNAMENT_LOGO,
   DEFAULT_TOURNAMENT_PRIMARY_COLOR,
   TERMINAL_MATCH_STATUSES,
+  type DeleteTournamentResponseDto,
+  type TournamentDeleteImpactDto,
+  type TournamentStatus,
 } from '../interfaces/tournament.interfaces';
 import {
   formatParticipationLabel,
@@ -51,6 +60,8 @@ export class TournamentsService {
     private readonly dataSource: DataSource,
     @Optional()
     private readonly storageService?: StorageService,
+    @Optional()
+    private readonly financesLedgerService?: FinancesLedgerService,
   ) {}
 
   private assertDateRange(startDate?: Date | null, endDate?: Date | null): void {
@@ -373,33 +384,193 @@ export class TournamentsService {
     return await this.findOne(tourKey);
   }
 
-  async remove(tourKey: number) {
+  async getDeleteImpact(tourKey: number): Promise<TournamentDeleteImpactDto> {
     const existing = await this.tournamentRepository.findById(tourKey);
     if (!existing) {
       throw new NotFoundException(`Torneo #${tourKey} no encontrado`);
     }
 
-    const matches = await this.matchRepository.find({
-      where: { tournamentStage: { tournament_tourKey: tourKey } },
-      relations: { recordStatusMatches: { matchStatus: true } },
-    });
-    const hasPlayedMatch = matches.some((m) => {
+    const manager = this.dataSource.manager;
+    const [stages, matches, participationsCount, charges] = await Promise.all([
+      manager.find(TournamentStage, { where: { tournament_tourKey: tourKey } }),
+      this.matchRepository.find({
+        where: { tournamentStage: { tournament_tourKey: tourKey } },
+        relations: { recordStatusMatches: { matchStatus: true } },
+      }),
+      manager.count(Participation, { where: { tournament_tourKey: tourKey } }),
+      manager.find(Charge, {
+        where: { participation: { tournament_tourKey: tourKey } },
+        relations: { paymentAllocations: true },
+      }),
+    ]);
+
+    const playedMatchesCount = matches.filter((m) => {
       const st = latestMatchStatusName(m.recordStatusMatches);
       return TERMINAL_MATCH_STATUSES.has(st) && st !== 'BYE';
-    });
-    if (hasPlayedMatch) {
-      throw new ConflictException(
-        `El torneo #${tourKey} tiene partidos finalizados y no puede eliminarse.`,
-      );
+    }).length;
+
+    const tourChargeKeys = new Set(charges.map((c) => c.chargeKey));
+    const appliedByPaymentKey = new Map<number, number>();
+    let totalAppliedCents = 0;
+
+    for (const charge of charges) {
+      for (const alloc of charge.paymentAllocations ?? []) {
+        const cents = toCents(alloc.amountApplied);
+        if (cents <= 0) continue;
+        totalAppliedCents += cents;
+        appliedByPaymentKey.set(
+          alloc.payment_paymentKey,
+          (appliedByPaymentKey.get(alloc.payment_paymentKey) ?? 0) + cents,
+        );
+      }
     }
+
+    let exclusivePaymentsCount = 0;
+    let sharedPaymentsCount = 0;
+
+    if (appliedByPaymentKey.size > 0) {
+      const payments = await manager.find(Payment, {
+        where: { paymentKey: In([...appliedByPaymentKey.keys()]) },
+        relations: { paymentAllocations: true },
+      });
+
+      for (const payment of payments) {
+        const appliedToTourCents = appliedByPaymentKey.get(payment.paymentKey) ?? 0;
+        const otherAllocsCents = (payment.paymentAllocations ?? [])
+          .filter((a) => !tourChargeKeys.has(a.charge_chargeKey))
+          .reduce((sum, a) => sum + toCents(a.amountApplied), 0);
+
+        if (otherAllocsCents === 0 && appliedToTourCents >= toCents(payment.paymentAmount)) {
+          exclusivePaymentsCount += 1;
+        } else {
+          sharedPaymentsCount += 1;
+        }
+      }
+    }
+
+    return {
+      tourKey: existing.tourKey,
+      tourName: existing.tourName,
+      status: existing.status as TournamentStatus,
+      stagesCount: stages.length,
+      matchesCount: matches.length,
+      playedMatchesCount,
+      participationsCount,
+      chargesCount: charges.length,
+      appliedPaymentsCount: appliedByPaymentKey.size,
+      appliedPaymentsTotalUsd: fromCents(totalAppliedCents),
+      exclusivePaymentsCount,
+      sharedPaymentsCount,
+    };
+  }
+
+  async remove(
+    tourKey: number,
+    paymentHandling: TournamentPaymentHandling = 'KEEP_CREDIT',
+  ): Promise<DeleteTournamentResponseDto> {
+    const existing = await this.tournamentRepository.findById(tourKey);
+    if (!existing) {
+      throw new NotFoundException(`Torneo #${tourKey} no encontrado`);
+    }
+
+    const effectiveHandling: TournamentPaymentHandling =
+      paymentHandling === 'REVERSE_APPLIED_PAYMENTS'
+        ? 'REVERSE_APPLIED_PAYMENTS'
+        : 'KEEP_CREDIT';
 
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
     const keysToDeletePostCommit: string[] = [];
+    let recalculatedAccountsCount = 0;
+    let deletedPaymentsCount = 0;
+    let adjustedPaymentsCount = 0;
 
     try {
+      const charges = await queryRunner.manager.find(Charge, {
+        where: { participation: { tournament_tourKey: tourKey } },
+        relations: { paymentAllocations: true },
+      });
+
+      const affectedAccountKeys = Array.from(
+        new Set(
+          (charges ?? [])
+            .map((c) => c.account_accountKey)
+            .filter((k): k is number => typeof k === 'number'),
+        ),
+      ).sort((a, b) => a - b);
+
+      if (this.financesLedgerService) {
+        for (const accountKey of affectedAccountKeys) {
+          await this.financesLedgerService.lockAccount(queryRunner.manager, accountKey);
+        }
+      }
+
+      if (effectiveHandling === 'REVERSE_APPLIED_PAYMENTS') {
+        const tourChargeKeys = new Set((charges ?? []).map((c) => c.chargeKey));
+        const appliedByPaymentKey = new Map<number, number>();
+
+        for (const charge of charges ?? []) {
+          for (const alloc of charge.paymentAllocations ?? []) {
+            const cents = toCents(alloc.amountApplied);
+            if (cents <= 0) continue;
+            appliedByPaymentKey.set(
+              alloc.payment_paymentKey,
+              (appliedByPaymentKey.get(alloc.payment_paymentKey) ?? 0) + cents,
+            );
+          }
+        }
+
+        if (appliedByPaymentKey.size > 0) {
+          const payments = await queryRunner.manager.find(Payment, {
+            where: { paymentKey: In([...appliedByPaymentKey.keys()]) },
+            relations: { paymentAllocations: true },
+          });
+
+          for (const payment of payments) {
+            const appliedToTourCents = appliedByPaymentKey.get(payment.paymentKey) ?? 0;
+            const prevPaymentCents = toCents(payment.paymentAmount);
+            const otherAllocsCents = (payment.paymentAllocations ?? [])
+              .filter((a) => !tourChargeKeys.has(a.charge_chargeKey))
+              .reduce((sum, a) => sum + toCents(a.amountApplied), 0);
+
+            if (otherAllocsCents === 0 && appliedToTourCents >= prevPaymentCents) {
+              await queryRunner.manager.delete(Payment, { paymentKey: payment.paymentKey });
+              deletedPaymentsCount += 1;
+            } else {
+              const nextPaymentCents = Math.max(
+                otherAllocsCents,
+                prevPaymentCents - appliedToTourCents,
+              );
+              const badge = (payment.badge || 'USD').toUpperCase();
+              let nextOriginalCents: number;
+              if (badge === 'USD') {
+                nextOriginalCents = Math.max(
+                  0,
+                  toCents(payment.originalAmount) - appliedToTourCents,
+                );
+              } else {
+                const prevOriginalCents = toCents(payment.originalAmount);
+                nextOriginalCents =
+                  prevPaymentCents > 0
+                    ? Math.round(prevOriginalCents * (nextPaymentCents / prevPaymentCents))
+                    : 0;
+              }
+              await queryRunner.manager.update(
+                Payment,
+                { paymentKey: payment.paymentKey },
+                {
+                  paymentAmount: fromCents(nextPaymentCents),
+                  originalAmount: fromCents(nextOriginalCents),
+                },
+              );
+              adjustedPaymentsCount += 1;
+            }
+          }
+        }
+      }
+
       if (this.storageService) {
         const managedKeys = Array.from(
           new Set(
@@ -415,9 +586,22 @@ export class TournamentsService {
       }
 
       await queryRunner.manager.delete(Tournament, { tourKey });
+
+      if (this.financesLedgerService) {
+        for (const accountKey of affectedAccountKeys) {
+          await this.financesLedgerService.recalculateAccountAndPlayerStatus(
+            queryRunner.manager,
+            accountKey,
+          );
+          recalculatedAccountsCount += 1;
+        }
+      }
+
       await queryRunner.commitTransaction();
     } catch (error) {
-      await queryRunner.rollbackTransaction();
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
       mapPgError(error, 'Error al eliminar el torneo');
     } finally {
       await queryRunner.release();
@@ -427,6 +611,13 @@ export class TournamentsService {
       await this.storageService.deleteObjectsBestEffort(keysToDeletePostCommit);
     }
 
-    return { message: `Torneo #${tourKey} eliminado exitosamente` };
+    return {
+      message: `Torneo #${tourKey} eliminado exitosamente`,
+      deletedTourKey: tourKey,
+      paymentHandling: effectiveHandling,
+      recalculatedAccountsCount,
+      deletedPaymentsCount,
+      adjustedPaymentsCount,
+    };
   }
 }

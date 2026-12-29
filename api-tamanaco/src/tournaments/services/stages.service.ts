@@ -18,6 +18,7 @@ import { computeTopologicalLevels, wouldCreateCycle } from '../utils/dag-validat
 import {
   DEFAULT_STAGE_CONFIG,
   TERMINAL_MATCH_STATUSES,
+  type DeleteStageResponseDto,
 } from '../interfaces/tournament.interfaces';
 import {
   formatParticipationLabel,
@@ -271,30 +272,73 @@ export class StagesService {
     }
   }
 
-  async deleteStage(tourKey: number, stageKey: number) {
-    const stage = await this.dataSource.manager.findOne(TournamentStage, {
-      where: { tournamentStageKey: stageKey, tournament_tourKey: tourKey },
-      relations: { SubStages: true },
-    });
-    if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
+  async deleteStage(tourKey: number, stageKey: number): Promise<DeleteStageResponseDto> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
-    const ids = [stageKey, ...(stage.SubStages ?? []).map((s) => s.tournamentStageKey)];
-    const matches = await this.dataSource.manager.find(Match, {
-      where: { tournamentStage_tournamentStageKey: In(ids) },
-      relations: { recordStatusMatches: { matchStatus: true } },
-    });
-    const played = matches.some((m) => {
-      const st = latestMatchStatusName(m.recordStatusMatches);
-      return TERMINAL_MATCH_STATUSES.has(st) && st !== 'BYE';
-    });
-    if (played) {
-      throw new ConflictException(
-        'No se puede eliminar una fase que contiene partidos finalizados.',
-      );
+    try {
+      const stage = await queryRunner.manager.findOne(TournamentStage, {
+        where: { tournamentStageKey: stageKey, tournament_tourKey: tourKey },
+        relations: { SubStages: true },
+      });
+      if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
+
+      const allTourStages = await queryRunner.manager.find(TournamentStage, {
+        where: { tournament_tourKey: tourKey },
+      });
+      const idSet = new Set<number>([stageKey]);
+      for (const s of stage.SubStages ?? []) {
+        idSet.add(s.tournamentStageKey);
+      }
+      let added = true;
+      while (added) {
+        added = false;
+        for (const s of allTourStages ?? []) {
+          if (
+            s.tournamentStage_tournamentStageKey != null &&
+            idSet.has(s.tournamentStage_tournamentStageKey) &&
+            !idSet.has(s.tournamentStageKey)
+          ) {
+            idSet.add(s.tournamentStageKey);
+            added = true;
+          }
+        }
+      }
+
+      const ids = Array.from(idSet);
+      const deletedSubStagesCount = Math.max(0, ids.length - 1);
+
+      const [matches, links] = await Promise.all([
+        queryRunner.manager.find(Match, {
+          where: { tournamentStage_tournamentStageKey: In(ids) },
+        }),
+        queryRunner.manager.find(TournamentStageLink, {
+          where: [{ sourceStageKey: In(ids) }, { targetStageKey: In(ids) }],
+        }),
+      ]);
+
+      const deletedMatchesCount = (matches ?? []).length;
+      const deletedLinksCount = new Set((links ?? []).map((l) => l.stageLinkKey)).size;
+
+      await queryRunner.manager.delete(TournamentStage, { tournamentStageKey: stageKey });
+      await queryRunner.commitTransaction();
+
+      return {
+        message: `Fase #${stageKey} eliminada exitosamente`,
+        deletedStageKey: stageKey,
+        deletedSubStagesCount,
+        deletedMatchesCount,
+        deletedLinksCount,
+      };
+    } catch (error) {
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
+      mapPgError(error, 'Error al eliminar la fase');
+    } finally {
+      await queryRunner.release();
     }
-
-    await this.dataSource.manager.delete(TournamentStage, { tournamentStageKey: stageKey });
-    return { message: `Fase #${stageKey} eliminada exitosamente` };
   }
 
   async createLink(tourKey: number, dto: CreateStageLinkDto) {

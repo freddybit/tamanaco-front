@@ -14,6 +14,7 @@ import { TournamentsSelfService } from '../services/tournaments-self.service';
 import { CreateTournamentDto } from '../dto/create-tournament.dto';
 import { UpdateTournamentDto } from '../dto/update-tournament.dto';
 import { TournamentsQueryDto } from '../dto/tournaments-query.dto';
+import { DeleteTournamentQueryDto } from '../dto/delete-tournament-query.dto';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
@@ -53,6 +54,12 @@ export class TournamentsController {
     return this.tournamentsService.findOne(id);
   }
 
+  @RequirePermissions('tournaments:delete')
+  @Get(':id/delete-impact')
+  getDeleteImpact(@Param('id', ParseIntPipe) id: number) {
+    return this.tournamentsService.getDeleteImpact(id);
+  }
+
   @RequirePermissions('tournaments:update')
   @Patch(':id')
   update(
@@ -65,7 +72,10 @@ export class TournamentsController {
 
   @RequirePermissions('tournaments:delete')
   @Delete(':id')
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.tournamentsService.remove(id);
+  remove(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: DeleteTournamentQueryDto,
+  ) {
+    return this.tournamentsService.remove(id, query?.paymentHandling);
   }
 }
