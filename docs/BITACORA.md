@@ -21,6 +21,41 @@
 
 ---
 
+## 2026-12-29 — [SPEC-035] Implementación, Verificación Paralela y SQA en Verde (Constructor de Fases Personalizadas y Tabla General del Torneo)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura Ronda 1) y Equipo 4 (SQA Estático y Dinámico Ronda 1) — **Pendiente Gate 3**
+- **Rama / PR**: `feature/SPEC-035-custom-stages-builder-ux-and-global-standings` (creada desde `dev` `36f4725`; sin push ni PR aún)
+- **Commits**: `ea02350` (Gate 2 docs), `bbfcf89` (backend), `46cf5f3` (frontend)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-035-custom-stages-builder-ux-and-global-standings/{spec,design}.md` (`Listo para Despliegue`)
+  - Notion: https://app.notion.com/p/44539948fd44814d8372f6e124d7f816?pvs=204 (`Listo para Despliegue`)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: **0 cambios DDL ni semillas** (se mantienen **40 tablas, 57 FKs y 28 permisos RBAC**).
+  - **Backend (`api-tamanaco/` — `bbfcf89`)**:
+    - Nuevo `GlobalStandingsQueryDto` (`stageKey?`, `normalizeByPlayed?` con `@Transform` estricto bajo `ValidationPipe(whitelist: true, forbidNonWhitelisted: true)`).
+    - Nuevas interfaces `GlobalStandingGroupRef`, `GlobalStandingRowDto`, `GlobalStandingsResponseDto` en `tournament.interfaces.ts`.
+    - `StandingsService`: extensión retrocompatible de `metricValue()` y `rankRows()` (`normalizeByPlayed` con guardia `played <= 0`, `strictCrossGroupH2H` con `hasCompletePairwiseH2H()` para omitir `HEAD_TO_HEAD` entre grupos distintos sin alterar el orden configurado por el organizador), extracción de `computeStageStandingsInternal()` y nuevo método `getGlobalStandings()` (reutilizable por `SPEC-036`).
+    - `MatchesController`: nuevo endpoint `GET /tournaments/:tourKey/global-standings` (`@RequirePermissions('tournaments:read')`).
+    - **Tests**: ampliado `standings.service.spec.ts` (desempates dinámicos, `strictCrossGroupH2H`, `normalizeByPlayed` + `played=0`, Dobles, vacío en solo eliminación, `400`/`404`) y nuevo `global-standings-rbac.integration.spec.ts` (`401`/`403`/`200`/`400`).
+  - **Frontend (`front-tamanaco/` — `46cf5f3`)**:
+    - Icono `'chevron-up'` en `icon-registry.ts`; modelos `GlobalStanding*` y `TournamentsService.getGlobalStandings()`.
+    - Utilidades puras `dag-cycle.util.ts` (`wouldCreateCycle`, `wouldDuplicateLink`, `describeLinkNaturalLanguage`) y metadatos extendidos en `tournament-labels.util.ts`.
+    - Nuevo **`StageWizardModal`** (4 pasos + modo edición + reglas adaptadas al formato + buscador de inscritos/seeds + enlaces DAG anti-ciclo + retry parcial sin duplicar fase `RN-1`; `3.12 kB` CSS).
+    - Nuevo **`GlobalStandingsTable`** (selector de alcance, toggle *Normalizar por partido jugado*, `appliedTiebreakers` visibles + botón *Modificar reglas*, contraste WCAG 2.1; `1.70 kB` CSS).
+    - Refactorización de **`StagePipelineMap`** (`3.71 kB` CSS; `<app-empty-state>` doble CTA, botón editar, enlaces legibles, validación anti-ciclo, 0 glifos `✕`), **`GroupsBoard`** (`3.83 kB` CSS; selector **Por grupo | Tabla General | Ambas vistas** manteniendo tablas separadas intactas `RN-9`, 0 glifos `↑`/`↓`) y **`TournamentWorkspace`** (nueva pestaña **Tabla General**).
+    - **Tests Vitest**: nuevos `dag-cycle.util.spec.ts`, `stage-wizard-modal.spec.ts`, `global-standings-table.spec.ts` y `groups-board.spec.ts`.
+- **Verificación y SQA**:
+  - `node .agents/scripts/verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 40 drop tables, 57/57 FKs, 0 errores).
+  - `nest build`: exit `0` | Jest Backend: **`37/37` suites, `213/213` tests PASSED** (+9 nuevos).
+  - `tsc -p tsconfig.app.json --noEmit` + `ng build --configuration production`: exit `0`, **3 rutas SSR prerenderizadas**, **0 alertas CSS `> 4 kB`**.
+  - Vitest (`src/app/features/tournaments/**/*.spec.ts`): **`10/10` suites, `22/22` tests PASSED** (+10 nuevos).
+  - **Verificadores paralelos (`verify_implementation.py`) — Ronda 1**: **`overall_status: PASS`** (`db: PASS`, `backend: PASS`, `frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) — Ronda 1**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**): 0 `.env`, 0 secretos, 0 SQL sin parametrizar, 0 XSS, 0 glifos legados.
+- **Pendientes / Bloqueos**:
+  - **Esperando aprobación explícita de Gate 3 (`SPEC-035`)** antes de hacer `git push` y abrir PR hacia `dev`.
+  - Advertencias no bloqueantes (registradas en `PROJECT_CONTEXT.md`): validaciones finas `rulesForm` / `draftLinkCheck` reactivo / cancelación de requests en vuelo en `GlobalStandingsTable`, fixture `dateRecordStatusMatch` en `standings.service.spec.ts`, guardia defensiva si `stages` queda vacío por borrado concurrente, y BD aislada `DATABASE_URL_TEST`/Docker offline omitió E2E en vivo.
+
+---
+
 ## 2026-12-29 — [DESIGN-035] Diseño Técnico del Constructor de Fases Personalizadas y Tabla General del Torneo (Pendiente Gate 2)
 - **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Pendiente Gate 2**
 - **Rama / PR**: local sin commitear (para no mezclar con PR #20 de `SPEC-034`); rama objetivo `feature/SPEC-035-custom-stages-builder-ux-and-global-standings` (desde `dev` tras merge de PR #20)
