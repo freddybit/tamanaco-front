@@ -315,7 +315,7 @@
                 </div>
                 @for (g of st.groups; track g.groupStageKey) {
                   <div>
-                    <h3>{{ g.groupName }}</h3>
+                    <h4>{{ g.groupName }}</h4>
                     <div class="ui-table-scroll">
                       <table class="ui-table ui-table-compact">
                         <thead>
@@ -362,6 +362,7 @@
               @for (bs of bracketStagesFor(tour); track bs.tournamentStageKey) {
                 <app-bracket-tree-svg
                   [title]="bs.stageName"
+                  headingLevel="h3"
                   [matches]="bs.matches"
                   [readOnly]="true"
                   [showExport]="bs.matches.length > 0"

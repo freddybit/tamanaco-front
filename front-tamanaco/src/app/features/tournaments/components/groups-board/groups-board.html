@@ -87,7 +87,7 @@
           @for (g of st.groups; track g.groupStageKey) {
             <article class="ui-card group-card">
               <header class="group-head">
-                <h3>{{ g.groupName }}</h3>
+                <h2>{{ g.groupName }}</h2>
                 <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm btn-xs" (click)="openManualTiebreak(g)">Desempate manual</button>
               </header>
               <div class="gb-table-box">
@@ -161,7 +161,7 @@
 
               @if (currentStage()?.format === 'ROUND_ROBIN' && g.rows.length >= 2) {
                 <div class="matrix-wrap">
-                  <h4>Matriz cruzada</h4>
+                  <h3>Matriz cruzada</h3>
                   <div class="ui-table-scroll">
                     <table class="mx-table">
                       <thead><tr><th></th>@for (c of g.rows; track c.participationKey) { <th>{{ c.position }}</th> }</tr></thead>
@@ -186,7 +186,7 @@
               }
 
               <div class="group-matches">
-                <h4>Partidos ({{ matchesForGroup(g.groupStageKey).length }})</h4>
+                <h3>Partidos ({{ matchesForGroup(g.groupStageKey).length }})</h3>
                 @for (m of matchesForGroup(g.groupStageKey); track m.matchKey) {
                   <div class="m-row">
                     <button type="button" class="match-pill" [class.is-live]="m.status === 'IN_PROGRESS'" (click)="matchSelected.emit(m)">
@@ -234,7 +234,7 @@
         <label class="ui-field"><span class="ui-label">Mejores 2°/3°</span><input class="ui-input" type="number" min="0" formControlName="bestRunnersUpCount" /></label>
       </div>
       <div class="tb-list">
-        <h4>Orden de desempates</h4>
+        <h3>Orden de desempates</h3>
         @for (c of tiebreakers(); track c; let i = $index) {
           <div class="tb-row">
             <span><b>{{ i + 1 }}.</b> {{ tiebreakerLabels[c] }}</span>

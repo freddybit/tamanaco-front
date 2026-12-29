@@ -1,5 +1,5 @@
 <article class="accounts-page ui-page">
-  <header class="page-header ui-page-header">
+  <header class="ui-page-header">
     <div>
       <h1>Gestión de Cuentas y Accesos</h1>
       <p class="ui-page-subtitle">
@@ -71,7 +71,7 @@
         @for (role of roles(); track role.roleKey) {
           <div class="ui-card matrix-card">
             <div class="matrix-header">
-              <span [class]="roleBadgeClass(role.roleName)">{{ role.roleName }}</span>
+              <h3 class="matrix-title"><span [class]="roleBadgeClass(role.roleName)">{{ role.roleName }}</span></h3>
               <small class="ui-muted">{{ role.permissions.length }} permisos</small>
             </div>
             <p class="matrix-desc">{{ role.roleDescription || 'Sin descripción' }}</p>

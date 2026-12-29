@@ -28,7 +28,7 @@
         </label>
 
         <div class="wiz-sec">
-          <h4>Formato de competencia</h4>
+          <h3>Formato de competencia</h3>
           <div class="card-grid cols-3">
             @for (item of formatMeta; track item.format) {
               <button type="button" class="opt-card" [class.active]="selectedFormat() === item.format" (click)="selectFormat(item.format)">
@@ -43,7 +43,7 @@
         </div>
 
         <div class="wiz-sec">
-          <h4>Modo de control</h4>
+          <h3>Modo de control</h3>
           <div class="card-grid cols-3">
             @for (item of controlMeta; track item.mode) {
               <button type="button" class="opt-card" [class.active]="basicForm.controls.controlMode.value === item.mode" (click)="selectControlMode(item.mode)">
@@ -61,7 +61,7 @@
       <div class="wiz-body" [formGroup]="rulesForm">
         @if (selectedFormat() === 'ROUND_ROBIN' || selectedFormat() === 'SWISS') {
           @if (selectedFormat() === 'ROUND_ROBIN') {
-            <h4 class="wiz-subhead">Estructura de grupos</h4>
+            <h3 class="wiz-subhead">Estructura de grupos</h3>
             <div class="grid-4">
               <label class="ui-field"><span class="ui-label">Grupos</span><input class="ui-input" type="number" min="1" step="1" formControlName="groupCount" /></label>
               <label class="ui-field"><span class="ui-label">Vueltas</span><input class="ui-input" type="number" min="1" max="2" step="1" formControlName="roundsPerPair" /></label>
@@ -69,7 +69,7 @@
               <label class="ui-field"><span class="ui-label">Mejores 2°/3°</span><input class="ui-input" type="number" min="0" step="1" formControlName="bestRunnersUpCount" /></label>
             </div>
           }
-          <h4 class="wiz-subhead">Sistema de puntuación</h4>
+          <h3 class="wiz-subhead">Sistema de puntuación</h3>
           <div class="grid-4">
             <label class="ui-field"><span class="ui-label">Pts Victoria</span><input class="ui-input" type="number" min="0" formControlName="pointsWin" /></label>
             <label class="ui-field"><span class="ui-label">Pts Derrota</span><input class="ui-input" type="number" min="0" formControlName="pointsLoss" /></label>
@@ -77,7 +77,7 @@
             <label class="ui-field"><span class="ui-label">Pts WO (-)</span><input class="ui-input" type="number" min="0" formControlName="pointsWalkoverLoss" /></label>
           </div>
           <div class="wiz-sec">
-            <h4>Orden de desempates (aplicado también en la Tabla General)</h4>
+            <h3>Orden de desempates (aplicado también en la Tabla General)</h3>
             <div class="tb-list">
               @for (c of tiebreakers(); track c; let i = $index) {
                 <div class="tb-row">

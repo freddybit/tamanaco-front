@@ -10,10 +10,10 @@ li a:hover,.dropdown-btn:hover{background:var(--bg-subtle);color:var(--primary-h
 .logout-btn:hover{background:var(--danger-bg)}
 .caret,.toggle-chevron{transition:transform .18s}
 .rotate .caret,.rotate .toggle-chevron{transform:rotate(180deg)}
-strong,small,h3,.dropdown-btn>span{overflow:hidden;text-overflow:ellipsis}
+strong,small,.dropdown-btn>span{overflow:hidden;text-overflow:ellipsis}
 .brand-text,.user-btn{min-width:0;overflow:hidden;flex:1}
 .brand-text{display:flex;flex-direction:column;line-height:1.15}
-strong,h3{font-weight:800;color:var(--primary-hover);font-size:.92rem}
+strong{font-weight:800;color:var(--primary-hover);font-size:.92rem}
 small,.user-btn p{font-size:.72rem;font-weight:600}
 small{color:var(--text-muted)}
 .dropdown-btn>span{flex:1}
@@ -42,7 +42,7 @@ img{object-fit:contain;flex:none}
 .mob-header{top:0;height:58px;padding:0 12px;justify-content:space-between;border-bottom:1px solid var(--border-color);box-shadow:var(--shadow-sm)}
 .mob-brand{gap:10px;padding:4px 6px;font-weight:800}
 .mob-brand img{width:32px;height:26px}
-.mob-menu-btn{width:40px;height:40px;justify-content:center;color:var(--text-primary)}
+.mob-menu-btn{width:40px;height:40px;justify-content:center;color:var(--text-main)}
 .mob-backdrop{position:fixed;inset:58px 0 0;background:#0f172a66;backdrop-filter:blur(2px);z-index:calc(var(--z-sidebar) + 1)}
 #sidebar{position:fixed;top:58px;right:0;bottom:0;width:min(290px,84vw);padding:12px 12px calc(72px + env(safe-area-inset-bottom,0px));overflow-y:auto;border-left:1px solid var(--border-color);box-shadow:var(--shadow-lg);z-index:calc(var(--z-sidebar) + 2);translate:100%;visibility:hidden;transition:.22s}
 #sidebar.mob-open{translate:0;visibility:visible}

@@ -9,7 +9,6 @@ import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
-import { FinancesNav } from '../../components/finances-nav/finances-nav';
 import { chargeOriginLabel, chargeStatusLabel } from '../../utils/finance-labels.util';
 import {
   extractBlobErrorMessage,
@@ -25,7 +24,7 @@ import type {
 
 @Component({
   selector: 'app-manage-charges',
-  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe, FinancesNav, AppIcon, AppSkeleton, EmptyState, ErrorState],
+  imports: [RouterLink, ReactiveFormsModule, CurrencyPipe, DatePipe, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './manage-charges.html',
   styleUrl: './manage-charges.css',
 })
