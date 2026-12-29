@@ -21,6 +21,33 @@
 
 ---
 
+## 2026-12-29 — [SPEC-036] Fix de reglas de desempate, efectividad completa (`%`), estadísticas detalladas y SQA PASS
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura Rondas 1 y 2) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
+- **Rama / Commits**: `feature/SPEC-036-tournaments-standings-and-brackets-pdf-exports` (`7be0e05`, `5b49b81`, `27a7614`, `8c6fd49`)
+- **Cambios realizados**:
+  - **Bug #1 — Reglas de desempate (`400 Bad Request` por claves JSONB legadas)**:
+    - Causa raíz confirmada en Neon dev: filas antiguas en `tournamentstage.stageconfig` contenían claves heredadas (`pointsPerWin`, `pointsPerWalkoverLoss`, `swissRounds`) que el frontend reenviaba con `...stage.stageConfig` al `PATCH`, siendo rechazadas por `ValidationPipe({ forbidNonWhitelisted: true })`.
+    - **Backend (`7be0e05`, `27a7614`)**: `sanitizeStageConfig()` exportada en `stages.service.ts` (filtra únicamente las 13 claves válidas de `StageConfig`), aplicada en `getTournamentGraph()`, `createStage()` y `updateStage()`; `updateStage()` envuelve el `save` de la fase padre y la propagación a subfases hijas en una transacción `QueryRunner` atómica con guarda `isTransactionActive` en `rollbackTransaction()`.
+    - **Frontend (`5b49b81`)**: eliminado el spread `...stage.stageConfig` en `GroupsBoard.saveConfig()` y `StageWizardModal.submit()`, enviando solo claves whitelisted; nuevo `configModalError` inline dentro del modal de reglas sin ocultar la tabla principal.
+  - **Métricas completas de efectividad (`PJ/PG/PP/%`, `SJ/SG/SP/%`, `GJ/GG/GP/%`)**:
+    - `StandingRowDto` / `StandingsService`: agregados `winPct`, `setsPlayed`, `setsWinPct`, `gamesPlayed`, `gamesWinPct` con `pct1()` en tablas de grupo y Tabla General.
+    - `TournamentsPdfExportService`: `exportStageStandingsPdf()` en `LETTER` Landscape (`margin: 28`, `contentWidth = 736 pt`) con columnas completas de efectividad en grupos, Mejores Segundos/Terceros, Tabla General Consolidada y `exportGlobalStandingsPdf()`.
+    - UI: encabezados agrupados de 2 filas (`Partidos`, `Sets`, `Games` + `%`) en `GroupsBoard` (`.groups-grid` a `1fr`), `GlobalStandingsTable` y `PlayerSelfProfile` (*Mis Torneos*, sin modificar `player-self-profile.css`).
+  - **Estadísticas detalladas del participante en el torneo**:
+    - **Backend (`7be0e05`, `27a7614`, `8c6fd49`)**: `StandingsService.getParticipantTournamentStats(tourKey, parKey)` (totales, WO, retiros, tie-breaks, super tie-breaks, promedios por partido, desglose por fase e historial orientado; `loadParticipationsMaps()` incluye `identityDocument`), `GET /tournaments/:tourKey/participants/:parKey/stats` (`tournaments:read`), `GET /tournaments/my-tournaments/:tourKey/my-stats` (`tournaments:read_self`, Anti-IDOR con `findMyParticipationKeyInTournament()`, **enmascarando `docNumber` del compañero en Dobles**), y mensaje `403` unificado en `TournamentsSelfService` para estadísticas y reportes.
+    - **Frontend (`5b49b81`)**: nuevo icono `'bar-chart'` en `icon-registry.ts`, `ParticipantStatsModal` (barras KPI de Partidos/Sets/Games, chips WO/Retiros/TB/Super TB, tabla por fase e historial orientado) integrado desde nombre clicable/botón en `GroupsBoard`, `GlobalStandingsTable`, `TournamentWorkspace` (*Inscripciones*) y `PlayerSelfProfile` (*Mis Torneos*, `[selfMode]="true"`).
+  - **BD (`sql/`)**: **0 cambios DDL ni semillas** (40 tablas, 57 FKs, 28 permisos RBAC).
+- **Verificación y SQA**:
+  - `nest build`: exit `0` | `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 40 drop tables, 57/57 FKs, 0 errores).
+  - Jest Backend: **`42/42` suites, `241/241` tests PASSED** (incl. rollback transaccional de `updateStage` y enmascaramiento `docNumber` en Dobles).
+  - `tsc -p tsconfig.app.json --noEmit`: exit `0` | `ng build --configuration production`: exit `0`, bundle inicial **`757.57 kB`**, **`0` warnings CSS `anyComponentStyle` (`> 4.00 kB`)**.
+  - Vitest (`tournaments/**/*.spec.ts` + `player-self-profile.spec.ts`): **`15/15` suites, `44/44` tests PASSED** (incl. nuevo `participant-stats-modal.spec.ts`).
+  - **Equipo 3 (`verify_implementation.py`)**: Ronda 1 detectó 1 bloqueante (`updateStage` sin `QueryRunner`, corregido en `27a7614`); **Ronda 2: `PASS`** (`db`, `backend`, `frontend` — `0` bloqueantes).
+  - **Equipo 4 (`run_sqa_pipeline.py`)**: **`PASS`** (`static`, `dynamic` — `0` defectos; 0 secretos, SQL parametrizado, XSS=0, Anti-IDOR y enmascaramiento verificados; E2E live-DB omitido porque `DATABASE_URL_TEST`/Docker puerto `5433` están offline).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 3 (`SPEC-036`)** para `git push`, creación de PR y merge hacia `dev`. Advertencias no bloqueantes registradas en `PROJECT_CONTEXT.md` (cargar `identityDocument` solo en `getParticipantTournamentStats()`, sincronizar `SPEC-036/design.md` con el layout Landscape/métricas/stats, extraer `sendPdfResponse()`, desacoplar `errorMessage` de exportación PDF de carga de tabla, `Set<string>` en `exportingTourKey`, y E2E live-DB).
+
+---
+
 ## 2026-12-29 — [SPEC-036] Refinamiento visual PDF: paleta 3 colores, encabezados sin solapes, aire y Tabla General Consolidada
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
 - **Rama / Commit**: `feature/SPEC-036-tournaments-standings-and-brackets-pdf-exports` (`bd6505a`)
