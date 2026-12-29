@@ -60,6 +60,11 @@ jobs:
           JWT_SECRET: ci-test-jwt-secret
         run: npm test -- --passWithNoTests
 
+      - name: Security dependency audit (backend)
+        working-directory: api-tamanaco
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Run backend API E2E tests (RBAC & Players)
         working-directory: api-tamanaco
         env:
@@ -67,6 +72,7 @@ jobs:
           JWT_SECRET: ci-test-jwt-secret
           ADMIN_EMAIL: ci.admin@tamanaco.test
           ADMIN_PASSWORD: CiAdminPassword123!
+          THROTTLE_LOGIN_LIMIT: '100'
         run: npm run test:e2e -- test/auth-rbac.e2e-spec.ts test/players.e2e-spec.ts
 
   frontend-check:
@@ -91,6 +97,11 @@ jobs:
       - name: Type-check Angular app
         working-directory: front-tamanaco
         run: npx tsc -p tsconfig.app.json --noEmit
+
+      - name: Security dependency audit (frontend)
+        working-directory: front-tamanaco
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Run Frontend Auth/RBAC unit tests
         working-directory: front-tamanaco

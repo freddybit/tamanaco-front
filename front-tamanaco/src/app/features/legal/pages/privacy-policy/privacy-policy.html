@@ -1,0 +1,79 @@
+<article class="legal-page">
+  <nav class="legal-nav" aria-label="Navegación legal">
+    <a routerLink="/auth/login" class="ui-btn ui-btn-secondary ui-btn-sm">
+      <app-icon name="arrow-left" [size]="15" />
+      <span>Volver al inicio de sesión</span>
+    </a>
+    <div class="legal-switch">
+      <a routerLink="/legal/terminos" class="ui-btn ui-btn-ghost ui-btn-sm">
+        <app-icon name="file-text" [size]="15" />
+        <span>Ver Términos y Condiciones</span>
+      </a>
+    </div>
+  </nav>
+
+  <section class="legal-card">
+    <header class="legal-head">
+      <span class="ui-badge ui-badge-info">Documento Público</span>
+      <h1>Política de Privacidad y Protección de Datos</h1>
+      <p>Tamanaco Asociación Deportiva · República Bolivariana de Venezuela · Última actualización: 29 de diciembre de 2026</p>
+    </header>
+
+    <div class="legal-section">
+      <h2>1. Responsable del tratamiento</h2>
+      <p>
+        <strong>Tamanaco Asociación Deportiva</strong> (en adelante, «la Asociación») es responsable del tratamiento de los datos personales registrados en esta plataforma. Para consultas, rectificaciones o solicitudes de eliminación puedes escribir al canal oficial:
+        <a href="mailto:tamanaco.ven@gmail.com">tamanaco.ven@gmail.com</a>.
+      </p>
+    </div>
+
+    <div class="legal-section">
+      <h2>2. Datos personales que recopilamos</h2>
+      <ul>
+        <li><strong>Identificación:</strong> nombres, apellidos, sexo, fecha de nacimiento y documento de identidad (cédula).</li>
+        <li><strong>Contacto y ubicación:</strong> correo electrónico, teléfono y ubicación geográfica opcional.</li>
+        <li><strong>Información deportiva:</strong> categorías, rankings, inscripciones en torneos (Singles y Dobles), resultados de partidos, estadísticas y estados de participación.</li>
+        <li><strong>Fotografías y material visual:</strong> fotos de perfil de jugadores, logotipos y banners de torneos, utilizados en fichas internas, cuadros y flyers automáticos (formato 9:16).</li>
+        <li><strong>Información financiera interna:</strong> cargos de inscripción, productos, pagos registrados (USD, VES o EUR), imputaciones y relaciones de cuenta.</li>
+      </ul>
+    </div>
+
+    <div class="legal-section">
+      <h2>3. Finalidad y uso de imagen deportiva</h2>
+      <p>
+        Los datos se utilizan exclusivamente para administrar la operación deportiva, inscripciones, programación de partidos, generación de tablas y llaves PDF, emisión de relaciones de cuenta y elaboración de flyers informativos de partidos compartibles en redes sociales de la Asociación (como Instagram o WhatsApp).
+      </p>
+    </div>
+
+    <div class="legal-section">
+      <h2>4. Menores de edad y representantes legales</h2>
+      <p>
+        En caso de jugadores niños, niñas o adolescentes, la inscripción y el uso de su imagen deportiva dentro de cuadros, resultados o flyers se realiza bajo la autorización y conocimiento de su padre, madre o representante legal, conforme al marco de protección integral vigente en Venezuela (incluyendo la Ley Orgánica para la Protección de Niños, Niñas y Adolescentes — LOPNNA).
+      </p>
+    </div>
+
+    <div class="legal-section">
+      <h2>5. Proveedores tecnológicos y seguridad</h2>
+      <ul>
+        <li><strong>Neon:</strong> base de datos PostgreSQL gestionada con conexión cifrada TLS y almacenamiento de objetos (Object Storage) para imágenes WebP.</li>
+        <li><strong>Google Cloud Run:</strong> infraestructura de ejecución de la API backend con controles RBAC, validación estricta y limitación de solicitudes.</li>
+        <li><strong>Vercel:</strong> alojamiento del portal web con cabeceras de seguridad HTTP y política de seguridad de contenido (CSP).</li>
+      </ul>
+    </div>
+
+    <div class="legal-section">
+      <h2>6. Almacenamiento local y cookies</h2>
+      <p>
+        Esta aplicación utiliza exclusivamente el almacenamiento técnico del navegador (<code>localStorage</code> bajo la clave <code>tamanaco_access_token</code>) para mantener la sesión autenticada del usuario. <strong>No utilizamos cookies de rastreo, analítica invasiva ni publicidad de terceros.</strong>
+      </p>
+    </div>
+
+    <div class="legal-section">
+      <h2>7. Derechos del titular</h2>
+      <p>
+        Todo jugador, representante legal o miembro del personal puede solicitar acceso, corrección, actualización o retiro de sus datos personales y fotografías escribiendo a
+        <a href="mailto:tamanaco.ven@gmail.com">tamanaco.ven@gmail.com</a>.
+      </p>
+    </div>
+  </section>
+</article>

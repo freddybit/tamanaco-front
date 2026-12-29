@@ -137,4 +137,31 @@ describe('AuthService (SPEC-015 & SPEC-018)', () => {
     expect(service.isAuthenticated()).toBe(false);
     expect(navSpy).toHaveBeenCalledWith(['/auth/login']);
   });
+
+  it('SPEC-038: preserves token on transient 500/network errors and clears on 401/403', () => {
+    window.localStorage.setItem(AUTH_TOKEN_KEY, 'stored-token');
+    let ok = true;
+
+    service.ensureSession().subscribe((res) => (ok = res));
+    httpMock
+      .expectOne(`${environment.apiUrl}/auth/me`)
+      .flush({ message: 'Server error' }, { status: 500, statusText: 'Internal Server Error' });
+
+    expect(ok).toBe(false);
+    expect(window.localStorage.getItem(AUTH_TOKEN_KEY)).toBe('stored-token');
+
+    service.refreshSession().subscribe();
+    httpMock
+      .expectOne(`${environment.apiUrl}/auth/me`)
+      .error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+
+    expect(window.localStorage.getItem(AUTH_TOKEN_KEY)).toBe('stored-token');
+
+    service.refreshSession().subscribe();
+    httpMock
+      .expectOne(`${environment.apiUrl}/auth/me`)
+      .flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(window.localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull();
+  });
 });

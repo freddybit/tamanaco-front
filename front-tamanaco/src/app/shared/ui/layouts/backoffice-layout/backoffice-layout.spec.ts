@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { BackofficeLayout } from './backoffice-layout';
 
@@ -8,7 +9,8 @@ describe('BackofficeLayout', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [BackofficeLayout]
+      imports: [BackofficeLayout],
+      providers: [provideRouter([])],
     })
     .compileComponents();
 

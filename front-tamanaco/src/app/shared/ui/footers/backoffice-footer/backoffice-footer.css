@@ -13,6 +13,22 @@
   font-size: 0.8rem;
 }
 
+.bo-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.bo-meta a {
+  color: var(--primary, #1c47c6);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bo-meta a:hover {
+  text-decoration: underline;
+}
+
 .bo-version {
   font-weight: 600;
   color: var(--deep-color, #041162);

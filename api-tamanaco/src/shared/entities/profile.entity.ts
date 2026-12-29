@@ -9,7 +9,7 @@ export class Profile {
     @PrimaryGeneratedColumn({ name: 'profilekey', type: 'int' })
     profileKey!: number;
 
-    @Column({ name: 'hashpassword', type: 'text' })
+    @Column({ name: 'hashpassword', type: 'text', select: false })
     hashPassword!: string;
 
     @Column({ name: 'profilecreationdate', type: 'timestamp' })

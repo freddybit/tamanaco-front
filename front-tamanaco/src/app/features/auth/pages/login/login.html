@@ -47,6 +47,7 @@
             <input
               id="id"
               type="text"
+              maxlength="255"
               placeholder="correo@ejemplo.com o cédula"
               formControlName="identifier"
               autocomplete="username"
@@ -61,6 +62,7 @@
             <input
               id="password"
               [type]="showPassword() ? 'text' : 'password'"
+              maxlength="72"
               placeholder="Ingresa tu contraseña"
               formControlName="password"
               autocomplete="current-password"
@@ -86,7 +88,11 @@
         </button>
       </form>
 
-      <p class="login-hint">Acceso exclusivo para jugadores, staff y administradores registrados.</p>
+      <p class="login-hint">
+        Acceso exclusivo para jugadores, staff y administradores registrados.
+        Consulta nuestra <a routerLink="/legal/privacidad">Política de Privacidad</a> y
+        <a routerLink="/legal/terminos">Términos y Condiciones</a>.
+      </p>
     </div>
   </section>
 </article>

@@ -21,7 +21,9 @@ export const playerSelfGuard: CanActivateFn = () => {
       if (authenticated && authService.canAccessBackoffice()) {
         return router.createUrlTree(['/backoffice/players']);
       }
-      authService.clearSession();
+      if (authenticated) {
+        authService.clearSession();
+      }
       return router.createUrlTree(['/auth/login']);
     }),
   );
