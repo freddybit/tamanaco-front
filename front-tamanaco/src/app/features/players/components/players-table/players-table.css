@@ -43,12 +43,15 @@
 }
 
 .players-table thead th {
-  background: linear-gradient(135deg, var(--primary-hover) 0%, var(--primary) 100%);
-  color: var(--bg-surface);
-  border-bottom-color: var(--primary-hover);
+  background: var(--bg-subtle);
+  color: var(--primary-hover);
+  border-bottom: 1px solid var(--primary-border);
 }
 
-.players-table thead th.sortable:hover { background: var(--primary-hover); }
+.players-table thead th.sortable:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
 .players-table tbody tr:hover { background: var(--primary-soft); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 .sortable { cursor: pointer; user-select: none; }
