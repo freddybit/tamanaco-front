@@ -12,6 +12,10 @@ import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-st
 import { TournamentsService } from '../../../tournaments/services/tournaments.service';
 import { BracketTreeSvg } from '../../../tournaments/components/bracket-tree-svg/bracket-tree-svg';
 import {
+  buildTournamentThemeVars,
+  resolveTournamentLogoUrl,
+} from '../../../tournaments/utils/tournament-theme.util';
+import {
   chargeOriginLabel,
   chargeProgressPercent,
   chargeStatusLabel,
@@ -73,6 +77,8 @@ export class PlayerSelfProfile implements OnInit {
   readonly formatExchangeRate = formatExchangeRate;
   readonly periodPresets = PERIOD_PRESET_OPTIONS;
   readonly activePeriodPreset = signal<PeriodPreset | 'custom'>('all');
+  readonly buildThemeVars = buildTournamentThemeVars;
+  readonly resolveLogoUrl = resolveTournamentLogoUrl;
 
   readonly dateFilterForm = new FormGroup({
     fromDate: new FormControl('', { nonNullable: true }),
