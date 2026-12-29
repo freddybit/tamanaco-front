@@ -86,21 +86,52 @@ describe('BackofficeSidebar (SPEC-015 & SPEC-018)', () => {
     expect(brandLink?.textContent).toContain('Asociación Deportiva');
   });
 
-  it('renders short mobile tab label "Perfil" and closes previous submenu when opening another', () => {
+  it('renders mobile header drawer and icon-only bottom navigation respecting RBAC', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.tab-label')?.textContent?.trim()).toBe('Perfil');
+    const header = el.querySelector('.mob-header') as HTMLElement | null;
+    const menuBtn = header?.querySelector('.mob-menu-btn') as HTMLButtonElement | null;
+    const sidebar = el.querySelector('#sidebar') as HTMLElement | null;
+    const mobLogo = header?.querySelector('.mob-brand img') as HTMLImageElement | null;
+
+    expect(header).toBeTruthy();
+    expect(mobLogo?.getAttribute('src')).toBe('/images/logos/tamanaco-logo.webp');
+    expect(header?.textContent).toContain('Tamanaco');
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(sidebar?.classList.contains('mob-open')).toBe(false);
+
+    menuBtn?.click();
+    fixture.detectChanges();
+    expect(component.mobileMenuOpen()).toBe(true);
+    expect(sidebar?.classList.contains('mob-open')).toBe(true);
+
+    const backdrop = el.querySelector('.mob-backdrop') as HTMLElement | null;
+    expect(backdrop).toBeTruthy();
+    backdrop?.click();
+    fixture.detectChanges();
+    expect(component.mobileMenuOpen()).toBe(false);
+    expect(sidebar?.classList.contains('mob-open')).toBe(false);
+
+    menuBtn?.click();
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(component.mobileMenuOpen()).toBe(false);
 
     const buttons = el.querySelectorAll('.dropdown-btn');
     (buttons[0] as HTMLButtonElement).click();
     (buttons[1] as HTMLButtonElement).click();
     expect(el.querySelectorAll('.sub-menu.show').length).toBe(1);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(el.querySelectorAll('.sub-menu.show').length).toBe(0);
-
-    (buttons[0] as HTMLButtonElement).click();
-    expect(el.querySelectorAll('.sub-menu.show').length).toBe(1);
     document.body.click();
     expect(el.querySelectorAll('.sub-menu.show').length).toBe(0);
+
+    const bottomLinks = Array.from(el.querySelectorAll('.mob-bottom-nav a')) as HTMLAnchorElement[];
+    expect(bottomLinks.length).toBe(2); // STAFF has players:read & payments:read only
+    expect(bottomLinks.map((a) => a.getAttribute('href'))).toEqual([
+      '/backoffice/players',
+      '/backoffice/finances',
+    ]);
+    expect(bottomLinks.every((a) => (a.textContent?.trim() ?? '') === '')).toBe(true);
+    expect(el.querySelector('.mob-bottom-nav a[href="/backoffice/accounts"]')).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, inject, Renderer2 } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, inject, Renderer2, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter } from 'rxjs';
@@ -17,6 +17,7 @@ export class BackofficeSidebar {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   readonly authService = inject(AuthService);
+  readonly mobileMenuOpen = signal(false);
 
   constructor() {
     this.router.events
@@ -24,7 +25,7 @@ export class BackofficeSidebar {
         filter((e) => e instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(() => this.closeAllSubMenus());
+      .subscribe(() => this.closeMobileMenu());
   }
 
   @HostListener('document:click', ['$event'])
@@ -37,6 +38,19 @@ export class BackofficeSidebar {
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
+    this.closeMobileMenu();
+  }
+
+  toggleMobileMenu(): void {
+    if (this.mobileMenuOpen()) {
+      this.closeMobileMenu();
+    } else {
+      this.mobileMenuOpen.set(true);
+    }
+  }
+
+  closeMobileMenu(): void {
+    this.mobileMenuOpen.set(false);
     this.closeAllSubMenus();
   }
 
@@ -51,7 +65,7 @@ export class BackofficeSidebar {
   }
 
   onLogout(): void {
-    this.closeAllSubMenus();
+    this.closeMobileMenu();
     this.authService.logout();
   }
 

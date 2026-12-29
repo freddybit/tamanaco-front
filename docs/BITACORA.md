@@ -21,6 +21,25 @@
 
 ---
 
+## 2026-12-29 — [UI/UX] Header Móvil con Menú Hamburguesa + Barra Inferior de 4 Iconos (y Ajustes Post-Auditoría)
+- **Equipo / Fase**: Implementación Frontend (`front-tamanaco/`) — sin cambios en BD ni Backend
+- **Rama / Commits**: `feature/ui-ux-polish-responsive` (`f22695a`, `f3899a8`, `05d9674`, y este commit)
+- **Cambios realizados (`front-tamanaco/`)**:
+  - **Navegación móvil (`≤ 768px`)** — reemplaza la Tab Bar con etiquetas por:
+    - **Header fijo superior (`.mob-header`, `58px`)**: logo Tamanaco (`tamanaco-logo.webp`) + nombre a la izquierda y botón hamburguesa (`.mob-menu-btn`, ícono `menu`/`x`) a la derecha que abre un **drawer lateral** con todas las opciones del sidebar (usuario/rol, Torneos, Jugadores, Finanzas, Cuentas, Desconectarse — respetando RBAC).
+    - **Barra inferior fija (`.mob-bottom-nav`, `58px + safe-area-inset-bottom`)**: **solo 4 iconos sin texto** (`aria-label`/`title`, protegidos por RBAC): Ver torneos (`trophy`), Ver jugadores (`users`), Cuentas corrientes (`wallet`) y Gestor de cuentas (`shield`).
+    - Desktop/tablet (`≥ 769px`) mantiene intacto el sidebar sticky/colapsable (`248px`/`64px`).
+    - Nuevo ícono `'menu'` en `icon-registry.ts`, `mobileMenuOpen` signal + cierre automático en navegación, backdrop y `Escape`.
+    - `backoffice-sidebar.css` 100% autocontenido y compactado bajo el presupuesto de `4.00 kB`.
+  - **Ajustes previos incluidos en la rama**: header limpio en `players-table` y exclusión de jugadores ya inscritos (Singles y Dobles) en `inscription-modal` (`f22695a`); fix de overflow en `match-flyer-modal` (`f3899a8`).
+- **Verificación**:
+  - `tsc -p tsconfig.app.json --noEmit`: exit `0`.
+  - `ng test --watch=false --include src/app/shared/ui/sidebars/backoffice-sidebar/backoffice-sidebar.spec.ts`: **`6/6` tests PASSED**.
+  - `ng build --configuration production`: exit `0`, **`0` warnings `anyComponentStyle`**, **`6` rutas SSR prerenderizadas**, total inicial `773.98 kB`.
+- **Pendientes / Bloqueos**: revisión visual del usuario en teléfono y confirmación para push / PR hacia `dev`.
+
+---
+
 ## 2026-12-29 — [UI/UX] Pulido Integral, Tokens, Contraste WCAG, WebP, Tab Bar Apple HIG y Responsive (Pasos 1–6)
 - **Equipo / Fase**: Diseño/Implementación Frontend (`front-tamanaco/`) — sin cambios en BD ni Backend
 - **Rama / Commits**: `feature/ui-ux-polish-responsive` (desde `dev` `a955f7d`; commits `58ef9c3` Paso 1, `72b767f` Paso 2, `3ebe0a9` Paso 3, `b1754b2` Paso 4, `b3947b9` Paso 5, y commit Paso 6)

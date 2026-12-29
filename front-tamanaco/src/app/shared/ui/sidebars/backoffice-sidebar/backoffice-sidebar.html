@@ -1,4 +1,37 @@
-<aside id="sidebar" #sidebar class="close" aria-label="Menú principal">
+<header class="mob-header">
+  <a
+    class="mob-brand"
+    routerLink="/backoffice/tournaments"
+    aria-label="Tamanaco Asociación Deportiva"
+    (click)="closeMobileMenu()"
+  >
+    <img
+      src="/images/logos/tamanaco-logo.webp"
+      alt="Logo Tamanaco Asociación Deportiva"
+      width="32"
+      height="26"
+      decoding="async"
+      fetchpriority="high"
+    />
+    <strong>Tamanaco</strong>
+  </a>
+  <button
+    type="button"
+    class="mob-menu-btn"
+    aria-controls="sidebar"
+    [attr.aria-expanded]="mobileMenuOpen()"
+    [attr.aria-label]="mobileMenuOpen() ? 'Cerrar menú' : 'Abrir menú'"
+    (click)="toggleMobileMenu()"
+  >
+    <app-icon [name]="mobileMenuOpen() ? 'x' : 'menu'" [size]="22" />
+  </button>
+</header>
+
+@if (mobileMenuOpen()) {
+  <div class="mob-backdrop" aria-hidden="true" (click)="closeMobileMenu()"></div>
+}
+
+<aside id="sidebar" #sidebar class="close" [class.mob-open]="mobileMenuOpen()" aria-label="Menú principal">
   <ul>
     <li class="sidebar-top">
       <a
@@ -39,7 +72,6 @@
           <h3>{{ authService.displayName() }}</h3>
           <p>{{ authService.primaryRole() }}</p>
         </div>
-        <span class="tab-label">Perfil</span>
         <app-icon class="caret" name="chevron-down" [size]="16" />
       </button>
       <ul #submenuhome class="sub-menu" routerLinkActive #rlc="routerLinkActive">
@@ -121,3 +153,53 @@
     }
   </ul>
 </aside>
+
+<nav class="mob-bottom-nav" aria-label="Accesos rápidos">
+  @if (authService.hasPermission('tournaments:read')) {
+    <a
+      routerLink="/backoffice/tournaments"
+      routerLinkActive="mob-active"
+      aria-label="Ver torneos"
+      title="Ver torneos"
+      (click)="closeMobileMenu()"
+    >
+      <app-icon name="trophy" [size]="22" />
+    </a>
+  }
+  @if (authService.hasPermission('players:read')) {
+    <a
+      routerLink="/backoffice/players"
+      routerLinkActive="mob-active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      aria-label="Ver jugadores"
+      title="Ver jugadores"
+      (click)="closeMobileMenu()"
+    >
+      <app-icon name="users" [size]="22" />
+    </a>
+  }
+  @if (authService.hasPermission('payments:read')) {
+    <a
+      routerLink="/backoffice/finances"
+      routerLinkActive="mob-active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      aria-label="Cuentas corrientes"
+      title="Cuentas corrientes"
+      (click)="closeMobileMenu()"
+    >
+      <app-icon name="wallet" [size]="22" />
+    </a>
+  }
+  @if (authService.hasPermission('accounts:read')) {
+    <a
+      routerLink="/backoffice/accounts"
+      routerLinkActive="mob-active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      aria-label="Gestor de cuentas"
+      title="Gestor de cuentas"
+      (click)="closeMobileMenu()"
+    >
+      <app-icon name="shield" [size]="22" />
+    </a>
+  }
+</nav>

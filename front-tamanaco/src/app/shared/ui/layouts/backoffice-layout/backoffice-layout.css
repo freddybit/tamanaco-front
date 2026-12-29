@@ -36,6 +36,6 @@
 
 @media (max-width: 768px) {
   .content {
-    padding: 1rem 0.9rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    padding: calc(58px + 1rem) 0.9rem calc(58px + 1.25rem + env(safe-area-inset-bottom, 0px));
   }
 }
