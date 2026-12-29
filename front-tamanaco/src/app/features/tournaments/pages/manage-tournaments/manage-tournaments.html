@@ -5,7 +5,6 @@
       <p class="ui-page-subtitle">Construye competencias multi-fase, grupos, llaves SVG con byes e inscripciones automáticas.</p>
     </div>
     <div class="ui-header-actions">
-      <span class="ui-badge ui-badge-info">{{ filteredTournaments().length }} torneos</span>
       @if (authService.hasPermission('tournaments:create')) {
         <button type="button" class="ui-btn ui-btn-primary" (click)="openCreateModal()">
           <app-icon name="plus" [size]="16" />
@@ -14,6 +13,21 @@
       }
     </div>
   </header>
+
+  <section class="tour-summary-strip" aria-label="Resumen de torneos">
+    <div class="stat-pill is-primary">
+      <strong class="stat-num">{{ filteredTournaments().length }}</strong>
+      <span class="stat-lbl">{{ filteredTournaments().length === 1 ? 'torneo' : 'torneos' }}</span>
+    </div>
+    <div class="stat-pill">
+      <strong class="stat-num">{{ inProgressCount() }}</strong>
+      <span class="stat-lbl">En curso</span>
+    </div>
+    <div class="stat-pill">
+      <strong class="stat-num">{{ openCount() }}</strong>
+      <span class="stat-lbl">Inscripciones abiertas</span>
+    </div>
+  </section>
 
   <section class="ui-toolbar">
     <div class="ui-search-box">
@@ -59,13 +73,11 @@
     <section class="tournaments-grid">
       @for (tour of filteredTournaments(); track tour.tourKey) {
         <article class="ui-card tour-card" [style]="buildThemeVars(tour)">
-          @if (tour.bannerUrl) {
-            <div class="card-banner">
+          <div class="card-banner" [class.is-fallback]="!tour.bannerUrl">
+            @if (tour.bannerUrl) {
               <img [src]="tour.bannerUrl" [alt]="'Banner de ' + tour.tourName" />
-            </div>
-          } @else {
-            <div class="card-accent-bar" aria-hidden="true"></div>
-          }
+            }
+          </div>
 
           <header class="tour-head">
             <div class="tour-logo">
@@ -74,10 +86,10 @@
             <div class="head-text">
               <h2>{{ tour.tourName }}</h2>
               <div class="pills">
-                <span class="ui-badge ui-badge-neutral">{{ modalityLabels[tour.modality] || tour.modality }}</span>
-                <span class="ui-badge status-pill">{{ statusLabels[tour.status] || tour.status }}</span>
+                <span class="ui-badge tour-badge-secondary">{{ modalityLabels[tour.modality] || tour.modality }}</span>
+                <span class="ui-badge ui-badge-info">{{ statusLabels[tour.status] || tour.status }}</span>
                 @if (tour.tennisCategory?.categoryName; as cat) {
-                  <span class="ui-badge ui-badge-neutral">{{ cat }}</span>
+                  <span class="ui-badge tour-badge-secondary">{{ cat }}</span>
                 }
               </div>
             </div>
@@ -85,30 +97,32 @@
 
           <p class="tour-desc">{{ tour.tourDescription || 'Sin descripción registrada.' }}</p>
 
-          <div class="tour-stats">
-            <span><b>{{ tour.participantsCount ?? 0 }}</b> inscritos</span>
-            <span><b>{{ tour.stagesCount ?? 0 }}</b> fases</span>
-            <span>Cuota: <b>{{ tour.defaultFee | currency: 'USD' : 'symbol' : '1.2-2' }}</b></span>
-          </div>
-
-          <footer class="tour-meta">
-            <span class="ui-muted">
-              <app-icon name="calendar" [size]="14" />
-              {{ tour.startDate ? (tour.startDate | date: 'dd/MM/yyyy' : 'UTC') : 'Por definir' }}
-            </span>
-            <div class="card-actions">
-              @if (authService.hasPermission('tournaments:update')) {
-                <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="openEditModal(tour)">
-                  <app-icon name="pencil" [size]="14" />
-                  <span>Editar</span>
-                </button>
-              }
-              <a [routerLink]="['/backoffice/tournaments', tour.tourKey]" class="ui-btn ui-btn-primary ui-btn-sm open-btn">
-                <span>Abrir workspace</span>
-                <app-icon name="arrow-right" [size]="14" />
-              </a>
+          <div class="card-bottom">
+            <div class="tour-stats">
+              <span><b>{{ tour.participantsCount ?? 0 }}</b> {{ (tour.participantsCount ?? 0) === 1 ? 'inscrito' : 'inscritos' }}</span>
+              <span><b>{{ tour.stagesCount ?? 0 }}</b> {{ (tour.stagesCount ?? 0) === 1 ? 'fase' : 'fases' }}</span>
+              <span>Cuota: <b>{{ tour.defaultFee | currency: 'USD' : 'symbol' : '1.2-2' }}</b></span>
             </div>
-          </footer>
+
+            <footer class="tour-meta">
+              <span class="ui-muted">
+                <app-icon name="calendar" [size]="14" />
+                {{ tour.startDate ? (tour.startDate | date: 'dd/MM/yyyy' : 'UTC') : 'Por definir' }}
+              </span>
+              <div class="card-actions">
+                @if (authService.hasPermission('tournaments:update')) {
+                  <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="openEditModal(tour)">
+                    <app-icon name="pencil" [size]="14" />
+                    <span>Editar</span>
+                  </button>
+                }
+                <a [routerLink]="['/backoffice/tournaments', tour.tourKey]" class="ui-btn tour-btn-secondary ui-btn-sm">
+                  <span>Abrir workspace</span>
+                  <app-icon name="arrow-right" [size]="14" />
+                </a>
+              </div>
+            </footer>
+          </div>
         </article>
       } @empty {
         <div class="empty-grid">

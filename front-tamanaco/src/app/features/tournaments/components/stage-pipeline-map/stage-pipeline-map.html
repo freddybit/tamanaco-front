@@ -7,16 +7,16 @@
       </p>
     </div>
     <div class="bar-actions">
-      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="templateModalOpen.set(true)">
+      <button type="button" class="ui-btn tour-btn-primary ui-btn-sm" (click)="templateModalOpen.set(true)">
         <app-icon name="sparkles" [size]="14" />
         <span>Aplicar plantilla</span>
       </button>
-      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openCreateWizard()">
+      <button type="button" class="ui-btn tour-btn-secondary ui-btn-sm" (click)="openCreateWizard()">
         <app-icon name="plus" [size]="14" />
         <span>Crear fase personalizada</span>
       </button>
       @if (rootStages().length >= 2) {
-        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openLinkModal()">
+        <button type="button" class="ui-btn tour-btn-secondary ui-btn-sm" (click)="openLinkModal()">
           <app-icon name="arrow-right" [size]="14" />
           <span>Conectar fases</span>
         </button>
@@ -32,21 +32,23 @@
   }
 
   @if (dagLayout().nodes.length === 0) {
-    <div class="empty-box">
-      <app-empty-state
-        icon="layout-grid"
-        title="Aún no hay fases configuradas"
-        description="Elige una plantilla lista para usar o construye fases personalizadas paso a paso con reglas, participantes y conexiones."
-        [actionLabel]="null"
-        [compact]="true"
-      />
-      <div class="empty-actions">
-        <button type="button" class="ui-btn ui-btn-primary tour-primary-btn" (click)="templateModalOpen.set(true)">
-          <app-icon name="sparkles" [size]="15" />
+    <div class="empty-stage-card" role="status">
+      <div class="empty-stage-info">
+        <div class="empty-stage-icon">
+          <app-icon name="layout-grid" [size]="22" />
+        </div>
+        <div>
+          <h3>Aún no hay fases configuradas</h3>
+          <p class="ui-muted">Elige una plantilla rápida o construye fases personalizadas paso a paso con reglas, participantes y conexiones.</p>
+        </div>
+      </div>
+      <div class="empty-stage-actions">
+        <button type="button" class="ui-btn tour-btn-primary ui-btn-sm" (click)="templateModalOpen.set(true)">
+          <app-icon name="sparkles" [size]="14" />
           <span>Usar plantilla rápida</span>
         </button>
-        <button type="button" class="ui-btn ui-btn-secondary" (click)="openCreateWizard()">
-          <app-icon name="plus" [size]="15" />
+        <button type="button" class="ui-btn tour-btn-secondary ui-btn-sm" (click)="openCreateWizard()">
+          <app-icon name="plus" [size]="14" />
           <span>Crear fase personalizada</span>
         </button>
       </div>
@@ -101,7 +103,7 @@
 
             <div class="node-actions">
               @if (n.stage.controlMode !== 'MANUAL' && n.stage.format !== 'CUSTOM') {
-                <button type="button" class="ui-btn ui-btn-primary ui-btn-sm btn-xs" [disabled]="busy()" (click)="generate(n.stage)">Generar</button>
+                <button type="button" class="ui-btn tour-btn-primary ui-btn-sm btn-xs" [disabled]="busy()" (click)="generate(n.stage)">Generar</button>
               }
               @if (n.stage.status === 'DRAFT') {
                 <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm btn-xs" (click)="confirm(n.stage)">Confirmar</button>

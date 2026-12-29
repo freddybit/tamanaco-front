@@ -151,6 +151,13 @@ export class ManageTournaments implements OnInit {
   readonly statusLabels = TOURNAMENT_STATUS_LABELS;
   readonly modalityLabels = MODALITY_LABELS;
 
+  readonly inProgressCount = computed(
+    () => this.tournaments().filter((t) => t.status === 'IN_PROGRESS').length,
+  );
+  readonly openCount = computed(
+    () => this.tournaments().filter((t) => t.status === 'OPEN').length,
+  );
+
   readonly filteredTournaments = computed(() => {
     const q = this.search().trim().toLowerCase();
     const st = this.statusFilter();

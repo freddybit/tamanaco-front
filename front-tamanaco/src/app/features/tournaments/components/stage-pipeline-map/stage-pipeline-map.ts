@@ -3,7 +3,6 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
-import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import type {
   ParticipationDetail,
   StageControlMode,
@@ -35,7 +34,7 @@ interface DagNodePos {
 
 @Component({
   selector: 'app-stage-pipeline-map',
-  imports: [ReactiveFormsModule, FinanceModal, StageWizardModal, AppIcon, EmptyState],
+  imports: [ReactiveFormsModule, FinanceModal, StageWizardModal, AppIcon],
   templateUrl: './stage-pipeline-map.html',
   styleUrl: './stage-pipeline-map.css',
 })

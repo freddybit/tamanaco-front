@@ -9,15 +9,15 @@
       />
     </div>
   } @else {
-    <header class="ui-toolbar groups-toolbar">
-      <div class="toolbar-left">
+    <header class="groups-toolbar">
+      <div class="gb-left">
         <div class="stage-picker">
           @for (st of groupStages(); track st.tournamentStageKey) {
             <button
               type="button"
-              class="ui-btn ui-btn-sm tb-stage-btn"
-              [class.is-active]="currentStage()?.tournamentStageKey === st.tournamentStageKey"
-              [class.ui-btn-secondary]="currentStage()?.tournamentStageKey !== st.tournamentStageKey"
+              class="ui-btn ui-btn-sm"
+              [class.tour-btn-primary]="currentStage()?.tournamentStageKey === st.tournamentStageKey"
+              [class.tour-btn-secondary]="currentStage()?.tournamentStageKey !== st.tournamentStageKey"
               (click)="selectedStageKey.set(st.tournamentStageKey)"
             >
               {{ st.stageName }}
@@ -33,12 +33,12 @@
       </div>
 
       <div class="tool-actions">
-        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openConfig()">
+        <button type="button" class="ui-btn tour-btn-secondary ui-btn-sm" (click)="openConfig()">
           <app-icon name="sliders" [size]="14" />
           <span>Reglas y desempates</span>
         </button>
         @if (currentStage()?.format === 'SWISS') {
-          <button type="button" class="ui-btn ui-btn-primary ui-btn-sm tb-tour-btn" (click)="nextSwissRound()">
+          <button type="button" class="ui-btn tour-btn-primary ui-btn-sm" (click)="nextSwissRound()">
             <app-icon name="plus" [size]="14" />
             <span>Ronda Suiza</span>
           </button>
@@ -50,7 +50,7 @@
               <option [ngValue]="t.tournamentStageKey">{{ t.stageName }}</option>
             }
           </select>
-          <button type="button" class="ui-btn ui-btn-primary ui-btn-sm tb-tour-btn" [disabled]="!promoteTargetKey()" (click)="promote()">Promover</button>
+          <button type="button" class="ui-btn tour-btn-primary ui-btn-sm" [disabled]="!promoteTargetKey()" (click)="promote()">Promover</button>
         }
       </div>
     </header>
@@ -157,9 +157,13 @@
               <div class="group-matches">
                 <h4>Partidos ({{ matchesForGroup(g.groupStageKey).length }})</h4>
                 @for (m of matchesForGroup(g.groupStageKey); track m.matchKey) {
-                  <button type="button" class="match-pill" (click)="matchSelected.emit(m)">
+                  <button type="button" class="match-pill" [class.is-live]="m.status === 'IN_PROGRESS'" (click)="matchSelected.emit(m)">
                     <span>{{ m.slots[0].label }} vs {{ m.slots[1].label }}</span>
-                    <strong>{{ m.sets.length > 0 ? formatSetSummary(m.sets) : (statusLabels[m.status] || m.status) }}</strong>
+                    @if (m.status === 'IN_PROGRESS') {
+                      <span class="ui-badge tour-badge-tertiary">En vivo</span>
+                    } @else {
+                      <strong>{{ m.sets.length > 0 ? formatSetSummary(m.sets) : (statusLabels[m.status] || m.status) }}</strong>
+                    }
                   </button>
                 } @empty { <p class="ui-muted">Sin partidos generados aún.</p> }
               </div>
