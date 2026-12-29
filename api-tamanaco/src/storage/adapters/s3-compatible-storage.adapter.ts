@@ -6,6 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
   DeleteObjectCommand,
+  GetObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -15,6 +16,7 @@ import {
   ObjectStoragePort,
   PresignedUploadRequest,
   PresignedUploadResult,
+  StoredObjectPayload,
 } from '../ports/object-storage.port';
 
 @Injectable()
@@ -117,6 +119,38 @@ export class S3CompatibleStorageAdapter implements ObjectStoragePort {
       objectKey: request.objectKey,
       expiresIn: request.expiresInSeconds,
     };
+  }
+
+  async getObject(objectKey: string): Promise<StoredObjectPayload | null> {
+    const client = this.getClientOrThrow();
+    try {
+      const res = await client.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: objectKey,
+        }),
+      );
+      if (!res.Body) return null;
+      const bytes = await res.Body.transformToByteArray();
+      return {
+        buffer: Buffer.from(bytes),
+        contentType: res.ContentType || 'image/webp',
+      };
+    } catch (error) {
+      const err = error as {
+        name?: string;
+        Code?: string;
+        $metadata?: { httpStatusCode?: number };
+      };
+      if (
+        err?.name === 'NoSuchKey' ||
+        err?.Code === 'NoSuchKey' ||
+        err?.$metadata?.httpStatusCode === 404
+      ) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   async deleteObject(objectKey: string): Promise<void> {

@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   HttpException,
   HttpStatus,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -50,6 +51,7 @@ describe('StorageService (SPEC-033)', () => {
         objectKey: 'players/generated.webp',
         expiresIn: 300,
       }),
+      getObject: jest.fn().mockResolvedValue(null),
       deleteObject: jest.fn().mockResolvedValue(undefined),
       deleteObjects: jest.fn().mockResolvedValue({ deleted: [], failed: [] }),
       buildPublicUrl: jest.fn(
@@ -422,5 +424,49 @@ describe('StorageService (SPEC-033)', () => {
     expect(service.isManagedObjectKey('/images/logos/tamanaco-logo.png')).toBe(false);
     expect(service.isManagedObjectKey('data:image/png;base64,abc')).toBe(false);
     expect(service.isManagedObjectKey('https://old.example/a.png')).toBe(false);
+  });
+
+  describe('getConfirmedObject (CORS-safe media proxy)', () => {
+    it('returns object buffer and contentType for CONFIRMED media object', async () => {
+      mediaRepo.findByObjectKey.mockResolvedValue({
+        mediaKey: 15,
+        objectKey: 'players/abc.webp',
+        status: 'CONFIRMED',
+        contentType: 'image/webp',
+      } as MediaObject);
+      storagePort.getObject.mockResolvedValue({
+        buffer: Buffer.from('webp-bytes'),
+        contentType: 'image/webp',
+      });
+
+      const res = await service.getConfirmedObject('players/abc.webp');
+      expect(res.contentType).toBe('image/webp');
+      expect(res.buffer.toString()).toBe('webp-bytes');
+      expect(storagePort.getObject).toHaveBeenCalledWith('players/abc.webp');
+    });
+
+    it('rejects unmanaged external URLs with 400 (SSRF protection)', async () => {
+      await expect(
+        service.getConfirmedObject('https://evil.example.com/secret.webp'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mediaRepo.findByObjectKey).not.toHaveBeenCalled();
+    });
+
+    it('throws 404 when object is missing or not CONFIRMED', async () => {
+      mediaRepo.findByObjectKey.mockResolvedValue({
+        mediaKey: 16,
+        objectKey: 'players/pending.webp',
+        status: 'PENDING',
+        contentType: 'image/webp',
+      } as MediaObject);
+      await expect(
+        service.getConfirmedObject('players/pending.webp'),
+      ).rejects.toThrow(NotFoundException);
+
+      mediaRepo.findByObjectKey.mockResolvedValue(null);
+      await expect(
+        service.getConfirmedObject('players/missing.webp'),
+      ).rejects.toThrow(NotFoundException);
+    });
   });
 });
