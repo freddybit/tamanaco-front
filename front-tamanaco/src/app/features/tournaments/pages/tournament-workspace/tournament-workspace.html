@@ -59,20 +59,20 @@
         </div>
       </header>
 
-      <nav class="tabs" role="tablist">
-        <button type="button" class="tab-btn" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
+      <nav class="ui-tabs" role="tablist">
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
           Inscripciones ({{ tour.participations.length }})
         </button>
-        <button type="button" class="tab-btn" [class.active]="activeTab() === 'pipeline'" (click)="activeTab.set('pipeline')">
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'pipeline'" (click)="activeTab.set('pipeline')">
           Mapa de Fases ({{ graph().stages.length }})
         </button>
-        <button type="button" class="tab-btn" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
           Fase de Grupos
         </button>
-        <button type="button" class="tab-btn" [class.active]="activeTab() === 'global-standings'" (click)="activeTab.set('global-standings')">
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'global-standings'" (click)="activeTab.set('global-standings')">
           Tabla General
         </button>
-        <button type="button" class="tab-btn" [class.active]="activeTab() === 'bracket'" (click)="activeTab.set('bracket')">
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'bracket'" (click)="activeTab.set('bracket')">
           Árbol de Llaves (SVG)
         </button>
       </nav>

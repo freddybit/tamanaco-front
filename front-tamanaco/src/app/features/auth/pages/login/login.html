@@ -78,7 +78,7 @@
           </div>
         </div>
 
-        <button form="login" type="submit" class="ui-btn ui-btn-primary submit-btn" [disabled]="isSubmitting()">
+        <button form="login" type="submit" class="ui-btn ui-btn-primary ui-btn-lg submit-btn" [class.is-loading]="isSubmitting()" [disabled]="isSubmitting()">
           @if (isSubmitting()) {
             <span>Ingresando...</span>
           } @else {

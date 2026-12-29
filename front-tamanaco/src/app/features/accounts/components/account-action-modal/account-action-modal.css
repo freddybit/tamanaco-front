@@ -3,7 +3,6 @@
 .modal-header{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:1rem}
 .modal-header h2{margin:0;font-size:1.2rem;color:var(--primary-hover)}
 .modal-subtitle{margin:.2rem 0 0;font-size:.85rem;color:var(--text-muted)}
-.btn-close{border:1px solid var(--border-color);background:var(--bg-subtle);color:var(--text-secondary);border-radius:var(--radius-sm);width:32px;height:32px;cursor:pointer;flex-shrink:0}
 .modal-form{display:flex;flex-direction:column;gap:.85rem}
 .field{display:flex;flex-direction:column;gap:.3rem;font-size:.85rem;color:var(--text-secondary);font-weight:600}
 .field input{padding:.55rem .75rem;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-size:.9rem;color:var(--text-main)}
@@ -26,8 +25,3 @@
 .confirm-check{display:flex;align-items:flex-start;gap:.5rem;margin-top:.55rem;font-weight:600;cursor:pointer}
 .danger-check{background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger-ink);padding:.65rem .8rem;border-radius:var(--radius-sm);font-size:.83rem}
 .modal-actions{display:flex;justify-content:flex-end;gap:.6rem;margin-top:.4rem}
-.btn-primary,.btn-secondary,.btn-danger{padding:.55rem 1rem;border-radius:var(--radius-sm);font-size:.87rem;font-weight:600;cursor:pointer;border:1px solid transparent}
-.btn-primary{background:var(--primary);color:var(--bg-surface)}
-.btn-secondary{background:var(--bg-surface);border-color:var(--border-strong);color:var(--text-secondary)}
-.btn-danger{background:var(--danger);color:var(--bg-surface)}
-.btn-primary:disabled,.btn-secondary:disabled,.btn-danger:disabled{opacity:.55;cursor:not-allowed}

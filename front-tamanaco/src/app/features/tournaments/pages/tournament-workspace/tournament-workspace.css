@@ -1,5 +1,5 @@
 :host{display:block;width:100%;min-width:0}
-.topbar,.hero-badges,.tabs,.stage-picker,.cell-badges{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.topbar,.hero-badges,.stage-picker,.cell-badges{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .topbar{justify-content:space-between}
 .cell-badges{gap:4px}
 .tour-theme-scope{display:flex;flex-direction:column;gap:var(--space-4)}
@@ -20,9 +20,6 @@
 .hero-pill{padding:4px var(--space-3);border-radius:var(--radius-pill);background:var(--tour-pill-bg,rgba(255,255,255,.18));border:1px solid var(--tour-pill-border,rgba(255,255,255,.3));font-size:.78rem;font-weight:700;color:inherit}
 .hero.has-banner .hero-pill{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.34);color:#fff}
 .hero-status{text-transform:uppercase;letter-spacing:.03em;font-size:.72rem}
-.tab-btn{padding:var(--space-2) var(--space-4);border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--bg-surface);color:var(--text-secondary);font-weight:600;cursor:pointer}
-.tab-btn:hover:not(.active){border-color:var(--t-s);background:var(--t-s-soft);color:var(--text-main)}
-.tab-btn.active{background:var(--t-p);color:var(--tour-contrast,#fff);border-color:var(--t-p)}
 .card-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--space-3);padding:var(--space-4);border-bottom:1px solid var(--border-color)}
 .card-head h2{font-size:1.02rem;color:var(--primary-hover)}
 .sponsor-footer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);margin-top:var(--space-2);padding:var(--space-5) var(--space-4);background:var(--bg-subtle);border-top:1px solid var(--border-color);border-radius:var(--radius-md)}
