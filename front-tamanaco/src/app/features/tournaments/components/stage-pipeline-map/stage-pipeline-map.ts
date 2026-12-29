@@ -127,8 +127,8 @@ export class StagePipelineMap {
   });
 
   readonly dagLayout = computed(() => {
-    const W = 280;
-    const H = 172;
+    const W = 304;
+    const H = 188;
     const X_GAP = 72;
     const Y_GAP = 26;
     const PAD = 18;

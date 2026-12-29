@@ -82,6 +82,10 @@ export class GlobalStandingsTable {
       });
   }
 
+  onNormalizeChange(event: Event): void {
+    this.normalizeByPlayed.set((event.target as HTMLInputElement).checked);
+  }
+
   onEditRules(): void {
     const refKey = this.data()?.referenceStageKey;
     if (refKey != null) {

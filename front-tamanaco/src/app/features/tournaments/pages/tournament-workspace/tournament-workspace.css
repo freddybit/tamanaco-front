@@ -40,3 +40,4 @@
 .tab-btn.active { background: var(--primary-hover); color: #fff; border-color: var(--primary-hover); }
 .card-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--border-color); }
 .card-head h2 { font-size: 1.02rem; color: var(--primary-hover); }
+.cell-badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }

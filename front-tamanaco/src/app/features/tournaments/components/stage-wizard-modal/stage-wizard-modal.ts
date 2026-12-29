@@ -92,14 +92,14 @@ export class StageWizardModal {
   });
 
   readonly rulesForm = new FormGroup({
-    groupCount: new FormControl<number>(2, { nonNullable: true, validators: [Validators.min(1)] }),
-    roundsPerPair: new FormControl<number>(1, { nonNullable: true, validators: [Validators.min(1)] }),
-    advanceCount: new FormControl<number>(2, { nonNullable: true, validators: [Validators.min(1)] }),
-    bestRunnersUpCount: new FormControl<number>(0, { nonNullable: true, validators: [Validators.min(0)] }),
-    pointsWin: new FormControl<number>(3, { nonNullable: true, validators: [Validators.min(0)] }),
-    pointsLoss: new FormControl<number>(1, { nonNullable: true, validators: [Validators.min(0)] }),
-    pointsWalkoverWin: new FormControl<number>(3, { nonNullable: true, validators: [Validators.min(0)] }),
-    pointsWalkoverLoss: new FormControl<number>(0, { nonNullable: true, validators: [Validators.min(0)] }),
+    groupCount: new FormControl<number>(2, { nonNullable: true, validators: [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)] }),
+    roundsPerPair: new FormControl<number>(1, { nonNullable: true, validators: [Validators.required, Validators.min(1), Validators.max(2), Validators.pattern(/^\d+$/)] }),
+    advanceCount: new FormControl<number>(2, { nonNullable: true, validators: [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)] }),
+    bestRunnersUpCount: new FormControl<number>(0, { nonNullable: true, validators: [Validators.required, Validators.min(0), Validators.pattern(/^\d+$/)] }),
+    pointsWin: new FormControl<number>(3, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    pointsLoss: new FormControl<number>(1, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    pointsWalkoverWin: new FormControl<number>(3, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    pointsWalkoverLoss: new FormControl<number>(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
     hasThirdPlaceMatch: new FormControl<boolean>(false, { nonNullable: true }),
     includeConsolation: new FormControl<boolean>(false, { nonNullable: true }),
     doublesSeedingMode: new FormControl<'SUM' | 'AVG' | 'MANUAL'>('AVG', { nonNullable: true }),
@@ -119,6 +119,7 @@ export class StageWizardModal {
   private nextDraftId = 1;
 
   readonly selectedFormat = signal<StageFormat>('ROUND_ROBIN');
+  readonly stageNameVal = signal<string>('');
 
   readonly modalTitle = computed(() =>
     this.mode() === 'edit' ? 'Editar fase' : 'Crear fase personalizada',
@@ -153,7 +154,7 @@ export class StageWizardModal {
     const editingKey = this.createdStageKey() ?? this.editingStage()?.tournamentStageKey ?? -1;
     const otherStage = this.otherRootStages().find((s) => s.tournamentStageKey === other);
     const otherName = otherStage?.stageName ?? `Fase #${other}`;
-    const thisName = this.basicForm.controls.stageName.value.trim() || 'Esta fase';
+    const thisName = this.stageNameVal().trim() || this.basicForm.controls.stageName.value.trim() || 'Esta fase';
     const src = this.linkDirection() === 'INCOMING' ? other : editingKey;
     const dst = this.linkDirection() === 'INCOMING' ? editingKey : other;
     const srcName = this.linkDirection() === 'INCOMING' ? otherName : thisName;
@@ -217,6 +218,7 @@ export class StageWizardModal {
         controlMode: editing.controlMode,
       });
       this.selectedFormat.set(editing.format);
+      this.stageNameVal.set(editing.stageName);
       this.rulesForm.reset({
         groupCount: cfg.groupCount ?? 2,
         roundsPerPair: cfg.roundsPerPair ?? 1,
@@ -240,6 +242,7 @@ export class StageWizardModal {
         controlMode: 'SEMI_MANUAL',
       });
       this.selectedFormat.set('ROUND_ROBIN');
+      this.stageNameVal.set('');
       this.rulesForm.reset({
         groupCount: 2,
         roundsPerPair: 1,
@@ -257,6 +260,10 @@ export class StageWizardModal {
       this.selectedParKeys.set(new Set());
       this.seedMap.set({});
     }
+  }
+
+  onStageNameInput(): void {
+    this.stageNameVal.set(this.basicForm.controls.stageName.value);
   }
 
   selectFormat(format: StageFormat): void {
@@ -334,14 +341,31 @@ export class StageWizardModal {
     const otherName =
       this.otherRootStages().find((s) => s.tournamentStageKey === d.otherStageKey)?.stageName ??
       `Fase #${d.otherStageKey}`;
-    const thisName = this.basicForm.controls.stageName.value.trim() || 'Esta fase';
+    const thisName = this.stageNameVal().trim() || this.basicForm.controls.stageName.value.trim() || 'Esta fase';
     return d.direction === 'INCOMING'
       ? describeLinkNaturalLanguage(otherName, thisName, d.linkType)
       : describeLinkNaturalLanguage(thisName, otherName, d.linkType);
   }
 
+  private validateStep2(): boolean {
+    const fmt = this.basicForm.controls.format.value;
+    if (fmt === 'ROUND_ROBIN' || fmt === 'SWISS') {
+      const { groupCount, roundsPerPair, advanceCount, bestRunnersUpCount, pointsWin, pointsLoss, pointsWalkoverWin, pointsWalkoverLoss } = this.rulesForm.controls;
+      if (fmt === 'ROUND_ROBIN' && (groupCount.invalid || roundsPerPair.invalid || advanceCount.invalid || bestRunnersUpCount.invalid)) {
+        this.errorMessage.set('Revisa los parámetros numéricos de grupos (enteros válidos; vueltas 1 o 2).');
+        return false;
+      }
+      if (pointsWin.invalid || pointsLoss.invalid || pointsWalkoverWin.invalid || pointsWalkoverLoss.invalid) {
+        this.errorMessage.set('Los puntos deben ser números válidos mayores o iguales a 0.');
+        return false;
+      }
+    }
+    return true;
+  }
+
   goToStep(target: 1 | 2 | 3 | 4): void {
     if (target > 1 && !this.validateStep1()) return;
+    if (target > 2 && !this.validateStep2()) return;
     this.errorMessage.set(null);
     this.step.set(target);
   }
@@ -349,6 +373,7 @@ export class StageWizardModal {
   nextStep(): void {
     const current = this.step();
     if (current === 1 && !this.validateStep1()) return;
+    if (current === 2 && !this.validateStep2()) return;
     this.errorMessage.set(null);
     if (current < 4) this.step.set((current + 1) as 2 | 3 | 4);
   }
@@ -411,6 +436,10 @@ export class StageWizardModal {
   async submit(): Promise<void> {
     if (!this.validateStep1()) {
       this.step.set(1);
+      return;
+    }
+    if (!this.validateStep2()) {
+      this.step.set(2);
       return;
     }
 

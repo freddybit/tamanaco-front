@@ -105,19 +105,23 @@
                   <td>{{ p.partKey }}</td>
                   <td><strong>{{ p.label }}</strong></td>
                   <td>
-                    @for (pl of p.players; track pl.profileKey) {
-                      <span class="ui-badge" [class.ui-badge-danger]="pl.delinquencyStatus === 'Moroso'" [class.ui-badge-success]="pl.delinquencyStatus !== 'Moroso'">
-                        {{ pl.fullName }}: {{ pl.delinquencyStatus }}
-                      </span>
-                    }
+                    <div class="cell-badges">
+                      @for (pl of p.players; track pl.profileKey) {
+                        <span class="ui-badge" [class.ui-badge-danger]="pl.delinquencyStatus === 'Moroso'" [class.ui-badge-success]="pl.delinquencyStatus !== 'Moroso'">
+                          {{ pl.fullName }}: {{ pl.delinquencyStatus }}
+                        </span>
+                      }
+                    </div>
                   </td>
                   <td class="ui-money">{{ p.tournamentAmount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
                   <td>
-                    @for (ch of p.charges; track ch.chargeKey) {
-                      <span class="ui-badge ui-badge-neutral">
-                        {{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }} ({{ ch.chargeStatus }})
-                      </span>
-                    } @empty { <span class="ui-muted">Sin cargo</span> }
+                    <div class="cell-badges">
+                      @for (ch of p.charges; track ch.chargeKey) {
+                        <span class="ui-badge ui-badge-neutral">
+                          {{ ch.chargeAmount | currency: 'USD' : 'symbol' : '1.2-2' }} ({{ ch.chargeStatus }})
+                        </span>
+                      } @empty { <span class="ui-muted">Sin cargo</span> }
+                    </div>
                   </td>
                   <td>
                     @if (authService.hasPermission('tournaments:delete')) {

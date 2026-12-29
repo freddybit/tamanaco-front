@@ -24,7 +24,7 @@
       <div class="wiz-body" [formGroup]="basicForm">
         <label class="ui-field">
           <span class="ui-label">Nombre de la fase *</span>
-          <input class="ui-input" type="text" maxlength="100" formControlName="stageName" placeholder="Ej. Liga Inicial, Qualy o Cuadro Final" />
+          <input class="ui-input" type="text" maxlength="100" formControlName="stageName" (input)="onStageNameInput()" placeholder="Ej. Liga Inicial, Qualy o Cuadro Final" />
         </label>
 
         <div class="wiz-sec">
@@ -32,8 +32,10 @@
           <div class="card-grid cols-3">
             @for (item of formatMeta; track item.format) {
               <button type="button" class="opt-card" [class.active]="selectedFormat() === item.format" (click)="selectFormat(item.format)">
-                <app-icon [name]="item.icon" [size]="18" />
-                <strong>{{ item.label }}</strong>
+                <div class="opt-head">
+                  <app-icon [name]="item.icon" [size]="16" />
+                  <strong>{{ item.label }}</strong>
+                </div>
                 <small>{{ item.shortDescription }}</small>
               </button>
             }
@@ -45,8 +47,10 @@
           <div class="card-grid cols-3">
             @for (item of controlMeta; track item.mode) {
               <button type="button" class="opt-card" [class.active]="basicForm.controls.controlMode.value === item.mode" (click)="selectControlMode(item.mode)">
-                <app-icon [name]="item.icon" [size]="16" />
-                <strong>{{ item.label }}</strong>
+                <div class="opt-head">
+                  <app-icon [name]="item.icon" [size]="16" />
+                  <strong>{{ item.label }}</strong>
+                </div>
                 <small>{{ item.description }}</small>
               </button>
             }
@@ -57,13 +61,15 @@
       <div class="wiz-body" [formGroup]="rulesForm">
         @if (selectedFormat() === 'ROUND_ROBIN' || selectedFormat() === 'SWISS') {
           @if (selectedFormat() === 'ROUND_ROBIN') {
+            <h4 class="wiz-subhead">Estructura de grupos</h4>
             <div class="grid-4">
-              <label class="ui-field"><span class="ui-label">Grupos</span><input class="ui-input" type="number" min="1" formControlName="groupCount" /></label>
-              <label class="ui-field"><span class="ui-label">Vueltas</span><input class="ui-input" type="number" min="1" max="2" formControlName="roundsPerPair" /></label>
-              <label class="ui-field"><span class="ui-label">Clasif./grupo</span><input class="ui-input" type="number" min="1" formControlName="advanceCount" /></label>
-              <label class="ui-field"><span class="ui-label">Mejores 2°/3°</span><input class="ui-input" type="number" min="0" formControlName="bestRunnersUpCount" /></label>
+              <label class="ui-field"><span class="ui-label">Grupos</span><input class="ui-input" type="number" min="1" step="1" formControlName="groupCount" /></label>
+              <label class="ui-field"><span class="ui-label">Vueltas</span><input class="ui-input" type="number" min="1" max="2" step="1" formControlName="roundsPerPair" /></label>
+              <label class="ui-field"><span class="ui-label">Clasif./grupo</span><input class="ui-input" type="number" min="1" step="1" formControlName="advanceCount" /></label>
+              <label class="ui-field"><span class="ui-label">Mejores 2°/3°</span><input class="ui-input" type="number" min="0" step="1" formControlName="bestRunnersUpCount" /></label>
             </div>
           }
+          <h4 class="wiz-subhead">Sistema de puntuación</h4>
           <div class="grid-4">
             <label class="ui-field"><span class="ui-label">Pts Victoria</span><input class="ui-input" type="number" min="0" formControlName="pointsWin" /></label>
             <label class="ui-field"><span class="ui-label">Pts Derrota</span><input class="ui-input" type="number" min="0" formControlName="pointsLoss" /></label>
@@ -117,9 +123,9 @@
     } @else if (step() === 3) {
       <div class="wiz-body">
         <div class="par-bar">
-          <div class="search-wrap">
+          <div class="ui-search-box">
             <app-icon name="search" [size]="15" />
-            <input class="ui-input" type="text" placeholder="Buscar por nombre o cédula..." [ngModel]="participantSearch()" (ngModelChange)="participantSearch.set($event)" />
+            <input type="text" placeholder="Buscar por nombre o cédula..." [ngModel]="participantSearch()" (ngModelChange)="participantSearch.set($event)" />
           </div>
           <div class="tb-btns">
             <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="selectAllParticipants()">Todos ({{ participations().length }})</button>

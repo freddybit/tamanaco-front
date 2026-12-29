@@ -23,10 +23,11 @@
   background: var(--bg-surface); box-shadow: var(--shadow-sm);
 }
 .node-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.node-head .ui-badge { flex-shrink: 0; }
 .node-title { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.node-title h3 { font-size: 0.9rem; color: var(--primary-hover); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.node-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-secondary); }
-.node-select { padding: 3px 6px; font-size: 0.74rem; width: auto; }
+.node-title h3 { font-size: 0.92rem; color: var(--primary-hover); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--text-secondary); }
+.node-select { padding: 3px 6px; font-size: 0.75rem; width: auto; min-height: 30px; }
 .btn-xs { padding: 4px 8px; font-size: 0.74rem; }
 .links-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--text-secondary); }
 .link-chip {

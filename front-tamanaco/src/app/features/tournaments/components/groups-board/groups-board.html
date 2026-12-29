@@ -80,35 +80,50 @@
       } @else if (standings(); as st) {
         <div class="groups-grid">
           @for (g of st.groups; track g.groupStageKey) {
-            <article class="ui-table-card group-card">
+            <article class="ui-card group-card">
               <header class="group-head">
                 <h3>{{ g.groupName }}</h3>
                 <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm btn-xs" (click)="openManualTiebreak(g)">Desempate manual</button>
               </header>
-              <div class="ui-table-scroll">
-                <table class="ui-table gb-table">
-                  <thead><tr><th>#</th><th>Participante</th><th>PJ</th><th>G-P</th><th>Sets</th><th>Gms</th><th>Pts</th><th></th></tr></thead>
-                  <tbody>
-                    @for (r of g.rows; track r.participationKey) {
-                      <tr [class.qualified]="r.qualified" [class.tied]="r.isTied">
-                        <td>{{ r.position }}</td>
-                        <td class="name-cell">
-                          {{ r.label }}
-                          @if (r.qualifiedVia === 'BEST_RUNNER_UP') { <span class="ui-badge ui-badge-info">M2°</span> }
-                          @if (r.isTied) { <span class="ui-badge ui-badge-warning">Emp</span> }
-                        </td>
-                        <td>{{ r.played }}</td>
-                        <td>{{ r.won }}-{{ r.lost }}</td>
-                        <td>{{ r.setsDiff >= 0 ? '+' : '' }}{{ r.setsDiff }}</td>
-                        <td>{{ r.gamesDiff >= 0 ? '+' : '' }}{{ r.gamesDiff }}</td>
-                        <td class="pts">{{ r.points }}</td>
-                        <td>
-                          <button type="button" class="ui-btn ui-btn-sm btn-xs" [class.ui-btn-primary]="swapPick()?.parKey === r.participationKey" [class.ui-btn-secondary]="swapPick()?.parKey !== r.participationKey" (click)="onSwapClick(g.groupStageKey, r.participationKey, r.label)">Swap</button>
-                        </td>
+              <div class="gb-table-box">
+                <div class="ui-table-scroll">
+                  <table class="ui-table ui-table-compact gb-table">
+                    <thead>
+                      <tr>
+                        <th class="ui-num">#</th>
+                        <th>Participante</th>
+                        <th class="ui-num">PJ</th>
+                        <th class="ui-num">G-P</th>
+                        <th class="ui-num">Sets</th>
+                        <th class="ui-num">Gms</th>
+                        <th class="ui-num">Pts</th>
+                        <th></th>
                       </tr>
-                    }
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      @for (r of g.rows; track r.participationKey) {
+                        <tr [class.qualified]="r.qualified" [class.tied]="r.isTied">
+                          <td class="ui-num">{{ r.position }}</td>
+                          <td>
+                            <div class="name-cell">
+                              <span>{{ r.label }}</span>
+                              @if (r.qualifiedVia === 'BEST_RUNNER_UP') { <span class="ui-badge ui-badge-info">M2°</span> }
+                              @if (r.isTied) { <span class="ui-badge ui-badge-warning">Emp</span> }
+                            </div>
+                          </td>
+                          <td class="ui-num">{{ r.played }}</td>
+                          <td class="ui-num">{{ r.won }}-{{ r.lost }}</td>
+                          <td class="ui-num">{{ r.setsDiff >= 0 ? '+' : '' }}{{ r.setsDiff }}</td>
+                          <td class="ui-num">{{ r.gamesDiff >= 0 ? '+' : '' }}{{ r.gamesDiff }}</td>
+                          <td class="ui-num pts">{{ r.points }}</td>
+                          <td class="gb-act">
+                            <button type="button" class="ui-btn ui-btn-sm btn-xs" [class.ui-btn-primary]="swapPick()?.parKey === r.participationKey" [class.ui-btn-secondary]="swapPick()?.parKey !== r.participationKey" (click)="onSwapClick(g.groupStageKey, r.participationKey, r.label)">Swap</button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               @if (currentStage()?.format === 'ROUND_ROBIN' && g.rows.length >= 2) {
