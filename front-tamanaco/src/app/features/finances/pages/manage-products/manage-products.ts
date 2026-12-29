@@ -8,14 +8,13 @@ import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
-import { FinancesNav } from '../../components/finances-nav/finances-nav';
 import { FinanceModal } from '../../components/finance-modal/finance-modal';
 import { ProductCreateForm } from '../../components/product-create-form/product-create-form';
 import type { CreateProductPayload, ProductItem } from '../../../../shared/models/finance.model';
 
 @Component({
   selector: 'app-manage-products',
-  imports: [CurrencyPipe, DatePipe, FinancesNav, FinanceModal, ProductCreateForm, AppIcon, AppSkeleton, EmptyState, ErrorState],
+  imports: [CurrencyPipe, DatePipe, FinanceModal, ProductCreateForm, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './manage-products.html',
   styleUrl: './manage-products.css',
 })

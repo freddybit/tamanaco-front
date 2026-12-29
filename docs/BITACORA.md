@@ -21,6 +21,25 @@
 
 ---
 
+## 2026-12-29 — [UI/UX] Auditoría Móvil, Jerarquía Semántica HTML y Retiro de `finances-nav`
+- **Equipo / Fase**: Implementación Frontend (`front-tamanaco/`) — sin cambios en BD ni Backend
+- **Rama**: `feature/ui-mobile-typography-hierarchy` (desde `dev`; sin push ni merge aún)
+- **Cambios realizados (`front-tamanaco/`)**:
+  - **Tokens, utilidades tipográficas y responsive global (`src/styles.css`)**: ajuste fluido de pisos `clamp()` en `--text-lg`, `--text-xl` y `--text-kpi`, y escala ampliada de `<h1>` en móvil y desktop (`--text-page-title: clamp(1.5rem, 1.25rem + 1.2vw, 2.15rem)`, `--text-hero-title: clamp(1.55rem, 1.3rem + 1.35vw, 2.25rem)`, `letter-spacing: -0.025em`, `line-height: 1.15`); nuevas utilidades `.ui-section-title`, `.ui-subhead` y `.ui-eyebrow`; `.ui-sticky-bar` a `top: 58px` en `≤ 768px`; targets táctiles elevados en `@media (pointer: coarse)` (`.ui-btn` `42px`, `.ui-btn-sm`/`.ui-btn-icon` `40px`, `.ui-btn-xs` `34px`); pista visual de scroll horizontal en `.ui-table-scroll` (`max-height: none` en `≤ 768px`); **`.ui-kpi-grid` en 2 columnas (`≤ 640px`)** con última impar a ancho completo (`:nth-child(odd):last-child { grid-column: 1 / -1 }`); **`.ui-tabs` en grid uniforme de 2 columnas (`≤ 768px`)** (`min-height: 44px`, wrap centrado y última impar a ancho completo); encabezados/botones/tablas/modales compactados en `≤ 480px`; y overrides móviles scoped para componentes al borde de `4.00 kB` (`app-groups-board`, `app-bracket-tree-svg`, `app-stage-pipeline-map`, `app-player-self-profile`, `app-details-player`, `app-match-result-modal`).
+  - **Semántica HTML y micro-fixes**: `auth-header` (`<h1>` → `<p class="auth-brand-name">`), `login` (`<h2>Iniciar sesión</h2>` → `<h1>`), `legal-page` a tokens `--text-page-title`/`--text-lg`, `empty-state` (`<h3>` → `<p>`), `backoffice-sidebar` **visual y estructuralmente intacto** con solo 2 micro-fixes (`<h3>` → `<strong>` en nombre de usuario y `var(--text-primary)` → `var(--text-main)` en `.mob-menu-btn`).
+  - **Módulo de Torneos**: etiqueta `"Árbol de Llaves (SVG)"` → `"Árbol de Llaves"` en `tournament-workspace`, hero compacto en `≤ 480px`, filtros y acciones de tarjeta en 2 columnas en `manage-tournaments`, jerarquía `<h2>` grupo / `<h3>` subsecciones en `groups-board`, `headingLevel` input en `bracket-tree-svg` (`h2` en workspace, `h3` en `player-self-profile`), controles móviles en `global-standings-table` y headings a tokens en `stage-pipeline-map`.
+  - **Finanzas y Mi Perfil**: **eliminado `app-finances-nav` (`FinancesNav`) en desktop y móvil** de `manage-finances`, `manage-charges`, `manage-payments` y `manage-products` + carpeta `components/finances-nav/` borrada; limpiado CSS muerto de `manage-finances.css`; grillas de filtros móviles en `manage-charges`/`manage-payments`; `.metrics`/`.actions-bar`/`.period-form` en 2 columnas en `account-details`; eliminado padding duplicado en `create-product`; jerarquía `<h2>` torneo → `<h3>` fase → `<h4>` grupo en `player-self-profile`.
+  - **Jugadores, Cuentas y Modales *Bottom-Sheet***: unificados `create-players` (incluido el botón **Volver a jugadores** migrado de `.back-link` a `.ui-btn.ui-btn-secondary.ui-btn-sm` en `.page-topbar` y limpieza de CSS muerto) y `manage-accounts` al encabezado plano `.ui-page-header`; `<h3>` semántico en matriz de roles de `manage-accounts`; `details-player` con tokens `--text-hero-title`/`--text-lg`; chips/paginación móvil en `players-table`; **formato *bottom-sheet* (`≤ 640px`, `max-height: 92dvh`, `safe-area-inset-bottom`)** en `finance-modal` y `account-action-modal`; y corregidos los saltos `<h2> → <h4>` a `<h3>` en `stage-wizard-modal`, `match-result-modal` y `participant-stats-modal`.
+- **Decisiones tomadas**: mantener intacto `.mob-header`/`.mob-bottom-nav`, eliminar `FinancesNav` en desktop y móvil, KPIs en 2 columnas + impar full-width, `.ui-tabs` en grid uniforme de 2 columnas + wrap, modales *bottom-sheet* en móvil y encabezados de página planos unificados.
+- **Verificación**:
+  - Búsqueda residual `finances-nav`/`FinancesNav`: `NO_FINANCES_NAV_REFS`.
+  - `tsc -p tsconfig.app.json --noEmit`: exit `0`.
+  - `ng build --configuration production`: exit `0`, **`0` warnings `anyComponentStyle` (`> 4.00 kB`)**, **`6` rutas SSR prerenderizadas**, total inicial `777.19 kB` (`styles.css`: `25.43 kB` raw / `4.70 kB` transfer).
+  - `ng test --watch=false`: **`62/64` suites, `171/173` tests PASSED** (solo los 2 fallos preexistentes `app.spec.ts` y `players-table.spec.ts`; **`0` regresiones**).
+- **Pendientes / Bloqueos**: revisión visual del usuario en teléfono y confirmación antes de hacer push / PR hacia `dev`.
+
+---
+
 ## 2026-12-29 — [UI/UX] Header Móvil con Menú Hamburguesa + Barra Inferior de 4 Iconos (y Ajustes Post-Auditoría)
 - **Equipo / Fase**: Implementación Frontend (`front-tamanaco/`) — sin cambios en BD ni Backend
 - **Rama / Commits**: `feature/ui-ux-polish-responsive` (`f22695a`, `f3899a8`, `05d9674`, y este commit)

@@ -8,7 +8,7 @@
 .wiz-step.active,.opt-card.active{box-shadow:var(--focus-ring)}
 .wiz-step.active span{background:var(--primary);color:#fff}
 .wiz-step.done{border-color:var(--success-border);color:var(--success)}
-.wiz-sec h4,.wiz-subhead{margin:0;font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text-secondary)}
+.wiz-sec h3,.wiz-subhead{margin:0;font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text-secondary)}
 .card-grid,.grid-4,.grid-3,.grid-2{display:grid;gap:10px}
 .cols-3{grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
 .grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -35,4 +35,4 @@
 .par-list{max-height:240px;overflow-y:auto;padding-right:2px}
 .seed-in{width:80px;padding:5px 8px;text-align:center}
 .wiz-footer{display:flex;align-items:center;gap:8px;padding-top:var(--space-3);border-top:1px solid var(--border-color)}
-@media(max-width:720px){.wiz-steps,.grid-4,.grid-3,.grid-2{grid-template-columns:1fr}}
+@media(max-width:720px){.wiz-steps,.grid-4,.grid-3,.grid-2{grid-template-columns:1fr}.wiz-footer{flex-wrap:wrap}}

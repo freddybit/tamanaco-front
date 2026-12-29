@@ -13,6 +13,7 @@ import { formatSetSummary, MATCH_STATUS_LABELS } from '../../utils/tournament-la
 export class BracketTreeSvg {
   readonly matches = input<MatchNode[]>([]);
   readonly title = input<string>('Árbol de Llaves');
+  readonly headingLevel = input<'h2' | 'h3'>('h2');
   readonly readOnly = input<boolean>(false);
   readonly showExport = input<boolean>(false);
   readonly exporting = input<boolean>(false);

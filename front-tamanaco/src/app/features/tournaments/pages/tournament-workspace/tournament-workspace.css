@@ -21,7 +21,7 @@
 .hero.has-banner .hero-pill{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.34);color:#fff}
 .hero-status{text-transform:uppercase;letter-spacing:.03em;font-size:.72rem}
 .card-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--space-3);padding:var(--space-4);border-bottom:1px solid var(--border-color)}
-.card-head h2{font-size:1.02rem;color:var(--primary-hover)}
+.card-head h2{font-size:var(--text-lg);color:var(--primary-hover)}
 .inscriptions-card{border-top:3px solid var(--t-p-line)}
 .inscriptions-card .card-head{background:linear-gradient(135deg,var(--t-p-soft) 0%,var(--bg-surface) 100%);border-bottom-color:var(--t-s-bd)}
 .inscriptions-card .card-head h2{color:var(--t-p-ink)}
@@ -30,3 +30,4 @@
 .sponsor-footer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);margin-top:var(--space-2);padding:var(--space-5) var(--space-4);background:var(--bg-subtle);border-top:1px solid var(--border-color);border-radius:var(--radius-md)}
 .sponsor-label{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted)}
 .sponsor-footer img{max-height:46px;max-width:240px;object-fit:contain}
+@media(max-width:480px){.hero{padding:var(--space-4);gap:var(--space-3)}.hero-left{gap:var(--space-3);align-items:flex-start}.hero-logo{width:48px;height:48px}.hero-sub{font-size:.8rem}.hero-pill{padding:3px 9px;font-size:.72rem}.card-head{padding:var(--space-3)}.stage-picker{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}

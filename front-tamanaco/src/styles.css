@@ -72,11 +72,11 @@
   --text-xs: 0.75rem;
   --text-sm: 0.84rem;
   --text-base: 0.875rem;
-  --text-lg: clamp(1rem, 0.96rem + 0.25vw, 1.125rem);
-  --text-xl: clamp(1.15rem, 1.05rem + 0.5vw, 1.35rem);
-  --text-page-title: clamp(1.25rem, 1.1rem + 0.75vw, 1.55rem);
-  --text-hero-title: clamp(1.25rem, 1.05rem + 1vw, 1.65rem);
-  --text-kpi: clamp(1.15rem, 1.05rem + 0.5vw, 1.4rem);
+  --text-lg: clamp(0.96rem, 0.92rem + 0.22vw, 1.08rem);
+  --text-xl: clamp(1.06rem, 0.98rem + 0.4vw, 1.24rem);
+  --text-page-title: clamp(1.5rem, 1.25rem + 1.2vw, 2.15rem);
+  --text-hero-title: clamp(1.55rem, 1.3rem + 1.35vw, 2.25rem);
+  --text-kpi: clamp(1.02rem, 0.94rem + 0.45vw, 1.35rem);
 
   /* Elevation (4 levels) & motion */
   --shadow-none: none;
@@ -172,15 +172,43 @@ textarea {
 .ui-page-title {
   font-size: var(--text-page-title);
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: var(--primary-hover);
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .ui-page-subtitle {
   margin-top: var(--space-1);
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.ui-section-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--primary-hover);
+}
+
+.ui-subhead {
+  margin: 0 0 6px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+
+.ui-eyebrow {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
 }
 
 .ui-header-actions {
@@ -325,15 +353,23 @@ textarea {
 }
 
 @media (pointer: coarse) {
+  .ui-btn {
+    min-height: 42px;
+  }
+
   .ui-btn-icon {
-    min-width: 36px;
-    width: 36px;
-    min-height: 36px;
-    height: 36px;
+    min-width: 40px;
+    width: 40px;
+    min-height: 40px;
+    height: 40px;
   }
 
   .ui-btn-sm {
-    min-height: 36px;
+    min-height: 40px;
+  }
+
+  .ui-btn-xs {
+    min-height: 34px;
   }
 }
 
@@ -588,6 +624,12 @@ textarea {
   overflow-x: auto;
   overflow-y: auto;
   max-height: 68vh;
+  -webkit-overflow-scrolling: touch;
+  background:
+    linear-gradient(to right, var(--bg-surface) 30%, rgba(255, 255, 255, 0)) left center / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--bg-surface) 30%, rgba(255, 255, 255, 0)) right center / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(15, 23, 42, 0.14), rgba(15, 23, 42, 0)) left center / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, 0.14), rgba(15, 23, 42, 0)) right center / 10px 100% no-repeat scroll;
 }
 
 .ui-table {
@@ -820,22 +862,326 @@ textarea {
 }
 
 /* ==========================================================================
-   Scoped Groups Mobile (<= 480px) & Match Flyer outer layout
+   Responsive Design System & Scoped Overrides (<= 768px / 640px / 480px)
    Centralized globally to keep component stylesheets under the 4 kB budget.
    ========================================================================== */
 
-@media (max-width: 480px) {
-  app-groups-board .groups-toolbar .view-toggle,
-  app-groups-board .groups-toolbar .promote-sel {
-    width: 100%;
+@media (max-width: 768px) {
+  .ui-page {
+    gap: var(--space-3);
+  }
+
+  .ui-page-header {
+    gap: var(--space-2);
+  }
+
+  .ui-sticky-bar {
+    top: 58px;
+  }
+
+  .ui-card {
+    padding: var(--space-4);
+  }
+
+  .ui-toolbar {
+    padding: var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .ui-search-box {
+    flex: 1 1 100%;
     min-width: 0;
   }
 
-  app-groups-board .view-toggle .vt-btn {
+  .ui-table-scroll {
+    max-height: none;
+  }
+
+  /* Uniform wrapped tabs grid (odd last tab spans full width) */
+  .ui-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    width: 100%;
+  }
+
+  .ui-tab {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.2;
+    font-size: 0.8rem;
+  }
+
+  .ui-tabs > .ui-tab:nth-child(odd):last-child {
+    grid-column: 1 / -1;
+  }
+
+  .ui-tabs-underline {
+    gap: 0;
+  }
+
+  .ui-tabs-underline .ui-tab {
+    min-height: 44px;
+  }
+
+  /* Groups Board toolbar on mobile */
+  app-groups-board .groups-toolbar {
+    gap: var(--space-2);
+  }
+
+  app-groups-board .gb-left,
+  app-groups-board .tool-actions,
+  app-groups-board .stage-picker {
+    width: 100%;
+  }
+
+  app-groups-board .view-toggle {
+    width: 100%;
+    height: auto;
+    min-height: 40px;
+  }
+
+  app-groups-board .vt-btn {
     flex: 1;
     justify-content: center;
-    padding: 0 6px;
+    min-height: 40px;
+    padding: 6px;
+    font-size: 0.76rem;
+  }
+
+  app-groups-board .tool-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  app-groups-board .groups-toolbar .ui-btn-sm {
+    height: auto;
+    min-height: 40px;
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+    padding: 6px 8px;
+  }
+
+  app-groups-board .promote-sel {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    height: auto;
+  }
+
+  app-groups-board .group-card {
+    padding: var(--space-3);
+  }
+
+  app-groups-board .match-pill {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Compact 2-column KPI grid (odd last KPI spans full width) */
+  .ui-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .ui-kpi-grid > .ui-kpi-card:nth-child(odd):last-child {
+    grid-column: 1 / -1;
+  }
+
+  .ui-kpi-card {
+    padding: 10px 12px;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .ui-kpi-card > div {
+    min-width: 0;
+  }
+
+  .ui-kpi-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ui-kpi-label {
+    font-size: 0.72rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  /* Player Self Profile filters & tour hero */
+  app-player-self-profile .tour-hero-inner {
+    flex-wrap: wrap;
+  }
+
+  app-player-self-profile .preset-group,
+  app-player-self-profile .date-filter-form,
+  app-player-self-profile .subfilter-bar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  app-player-self-profile .preset-group .ui-btn,
+  app-player-self-profile .date-filter-form .ui-input,
+  app-player-self-profile .date-filter-form .ui-btn,
+  app-player-self-profile .subfilter-bar .ui-btn,
+  app-player-self-profile .toolbar-wrap > .ui-btn-primary {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .ui-page-subtitle {
+    font-size: 0.81rem;
+  }
+
+  .ui-card {
+    padding: var(--space-3);
+  }
+
+  .ui-header-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+    gap: var(--space-2);
+  }
+
+  .ui-header-actions > .ui-btn,
+  .ui-header-actions > a.ui-btn,
+  .ui-page-header > .ui-btn,
+  .ui-page-header > a.ui-btn {
+    width: 100%;
+  }
+
+  .ui-table thead th,
+  .ui-table tbody td {
+    padding: 8px 10px;
+    font-size: 0.8rem;
+  }
+
+  .ui-table.ui-table-compact thead th,
+  .ui-table.ui-table-compact tbody td {
+    padding: 6px 7px;
+    font-size: 0.75rem;
+  }
+
+  .ui-table thead th {
+    font-size: 0.68rem;
+  }
+
+  :is(.modal-actions, .form-actions) {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :is(.modal-actions, .form-actions) > .ui-btn {
+    width: 100%;
+  }
+
+  :is(.modal-actions, .form-actions) > .ui-btn:nth-child(odd):last-child {
+    grid-column: 1 / -1;
+  }
+
+  app-groups-board .view-toggle .vt-btn {
+    padding: 6px 4px;
     font-size: 0.74rem;
+  }
+
+  app-bracket-tree-svg .bracket-toolbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  app-bracket-tree-svg .zoom-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  app-bracket-tree-svg .zoom-controls button {
+    min-height: 36px;
+    min-width: 36px;
+  }
+
+  app-bracket-tree-svg .btn-flyer {
+    width: 32px;
+    height: 32px;
+  }
+
+  app-stage-pipeline-map .bar-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  app-stage-pipeline-map .bar-actions > .ui-btn {
+    width: 100%;
+  }
+
+  app-stage-pipeline-map .bar-actions > .ui-btn:nth-child(odd):last-child {
+    grid-column: 1 / -1;
+  }
+
+  app-player-self-profile .tour-hero-inner > .ui-btn {
+    width: 100%;
+  }
+
+  app-player-self-profile .header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  app-player-self-profile .tour-card h4 {
+    font-size: 0.82rem;
+  }
+
+  app-details-player .profile-hero {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  app-details-player .hero-avatar {
+    width: 64px;
+    height: 64px;
+  }
+
+  app-details-player .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  app-details-player .topbar-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  app-details-player .topbar-actions > .ui-btn,
+  app-details-player .topbar-actions > a.ui-btn {
+    width: 100%;
+  }
+
+  app-match-result-modal .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  app-match-result-modal .btn-flyer-act {
+    margin-right: 0;
+    grid-column: 1 / -1;
+  }
+
+  app-match-result-modal .actions > .ui-btn {
+    width: 100%;
   }
 }
 

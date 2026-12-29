@@ -19,7 +19,7 @@
 .promote-sel{width:auto;min-width:155px;padding:0 10px}
 .groups-grid{display:grid;grid-template-columns:1fr;gap:var(--space-4)}
 .group-card{padding:var(--space-4);min-width:0;border-top:3px solid var(--t-p-line)}
-.group-head h3{font-size:1rem;color:var(--primary-hover);margin:0}
+.group-head h2{font-size:var(--text-lg);color:var(--primary-hover);margin:0}
 .gb-table-box{border-radius:var(--radius-sm);overflow:hidden}
 .gb-table tr.qualified td:first-child{box-shadow:inset 3px 0 0 var(--t-t-line)}
 .gb-table tr.tied{background:var(--warning-bg)}
@@ -31,7 +31,7 @@
 .name-link:hover{color:var(--t-p-ink);text-decoration:underline}
 .pts{font-weight:800;color:var(--primary-hover)}
 .btn-xs{padding:3px 8px;font-size:.74rem;min-height:28px}
-.matrix-wrap h4,.group-matches h4,.tb-list h4{font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);margin:0 0 6px}
+.matrix-wrap h3,.group-matches h3,.tb-list h3{font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);margin:0 0 6px}
 .mx-table{width:100%;border-collapse:collapse;font-size:.76rem;text-align:center}
 .mx-table th,.mx-table td{border:1px solid var(--border-color);padding:5px}
 .mx-table td.diag{background:var(--bg-subtle);color:var(--text-muted)}

@@ -3,7 +3,6 @@ import { CurrencyPipe } from '@angular/common';
 import { forkJoin } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
 import { FinancesPlayerTable } from '../../components/finances-player-table/finances-player-table';
-import { FinancesNav } from '../../components/finances-nav/finances-nav';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
@@ -16,7 +15,7 @@ type StatusFilter = 'ALL' | 'Moroso' | 'Al día';
 
 @Component({
   selector: 'app-manage-finances',
-  imports: [CurrencyPipe, FinancesPlayerTable, FinancesNav, AppIcon, AppSkeleton, ErrorState],
+  imports: [CurrencyPipe, FinancesPlayerTable, AppIcon, AppSkeleton, ErrorState],
   templateUrl: './manage-finances.html',
   styleUrl: './manage-finances.css',
 })

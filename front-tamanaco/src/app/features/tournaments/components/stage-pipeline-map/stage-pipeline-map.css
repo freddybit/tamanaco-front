@@ -6,7 +6,7 @@
 .node-head .ui-badge,.empty-stage-actions,.empty-stage-icon{flex-shrink:0}
 .node-meta{gap:8px;font-size:.78rem;color:var(--text-secondary)}
 .pipeline-bar{flex-wrap:wrap}
-.pipeline-bar h2{font-size:1.08rem;color:var(--primary-hover);margin:0}
+.pipeline-bar h2{font-size:var(--text-lg);color:var(--primary-hover);margin:0}
 .pipeline-bar p{font-size:.84rem;margin:2px 0 0}
 .bar-actions,.actions,.node-actions,.empty-stage-actions,.links-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .actions{justify-content:flex-end}
