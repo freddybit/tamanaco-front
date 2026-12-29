@@ -52,7 +52,7 @@ export class TournamentsSelfService {
 
     if (!row) {
       throw new ForbiddenException(
-        'No tienes permiso para consultar estadísticas de un torneo en el que no participas.',
+        'No tienes permiso para acceder a datos o reportes de un torneo en el que no participas.',
       );
     }
     return row.partKey;

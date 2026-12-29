@@ -81,7 +81,17 @@ export class TournamentsController {
         user,
         tourKey,
       );
-    return this.standingsService.getParticipantTournamentStats(tourKey, parKey);
+    const stats = await this.standingsService.getParticipantTournamentStats(
+      tourKey,
+      parKey,
+    );
+    return {
+      ...stats,
+      players: stats.players.map((pl) => ({
+        ...pl,
+        docNumber: pl.profileKey === user.playerKey ? pl.docNumber : null,
+      })),
+    };
   }
 
   @RequirePermissions('tournaments:read_self')

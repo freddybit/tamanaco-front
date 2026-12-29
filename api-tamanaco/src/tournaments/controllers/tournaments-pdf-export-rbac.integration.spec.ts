@@ -92,6 +92,10 @@ describe('SPEC-036 PDF Exports RBAC & Anti-IDOR (Esc. 5 & 7)', () => {
   const getParticipantTournamentStats = jest.fn(async (tourKey: number, parKey: number) => ({
     tourKey,
     participationKey: parKey,
+    players: [
+      { profileKey: 101, fullName: 'Carlos Mendoza', docNumber: '28100201', rankingPosition: 1 },
+      { profileKey: 202, fullName: 'Luis Paz', docNumber: '29999999', rankingPosition: 2 },
+    ],
     totals: { played: 2, won: 1, lost: 1, winPct: 50 },
   }));
 
@@ -224,7 +228,7 @@ describe('SPEC-036 PDF Exports RBAC & Anti-IDOR (Esc. 5 & 7)', () => {
       .expect(200);
     expect(getParticipantTournamentStats).toHaveBeenCalledWith(1, 55);
 
-    await request(app.getHttpServer())
+    const myStatsRes = await request(app.getHttpServer())
       .get('/tournaments/my-tournaments/1/my-stats')
       .set('x-test-user', 'player')
       .expect(200);
@@ -232,6 +236,10 @@ describe('SPEC-036 PDF Exports RBAC & Anti-IDOR (Esc. 5 & 7)', () => {
       expect.objectContaining({ playerKey: 101 }),
       1,
     );
+    expect(myStatsRes.body.players).toEqual([
+      { profileKey: 101, fullName: 'Carlos Mendoza', docNumber: '28100201', rankingPosition: 1 },
+      { profileKey: 202, fullName: 'Luis Paz', docNumber: null, rankingPosition: 2 },
+    ]);
 
     await request(app.getHttpServer())
       .get('/tournaments/my-tournaments/2/my-stats')
