@@ -50,6 +50,26 @@ export class StorageUploadService {
     );
   }
 
+  extractManagedObjectKey(urlOrKey: string | null | undefined): string | null {
+    if (!urlOrKey) return null;
+    const trimmed = urlOrKey.trim();
+    if (!trimmed || trimmed.startsWith('/') || trimmed.toLowerCase().startsWith('data:')) {
+      return null;
+    }
+    const clean = trimmed.split(/[?#]/)[0];
+    const match = clean.match(
+      /((?:players|clubs|tournaments\/(?:logos|banners|sponsors)|tournaments)\/[^?#]+)$/i,
+    );
+    return match ? match[1] : null;
+  }
+
+  getMediaBlob(objectKey: string): Observable<Blob> {
+    return this.http.get(`${this.apiBaseUrl}/storage/media`, {
+      params: { key: objectKey },
+      responseType: 'blob',
+    });
+  }
+
   uploadBlobToPresignedUrl(
     uploadUrl: string,
     blob: Blob,

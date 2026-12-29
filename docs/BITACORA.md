@@ -21,6 +21,28 @@
 
 ---
 
+## 2026-12-29 — [FIX] Proxy autenticado `/storage/media` para evitar CORS en Flyers con Neon Object Storage
+- **Equipo / Fase**: Fix urgente de producción (`fix/flyer-media-cors-proxy` → `dev` → `main`)
+- **Commits**: `e5fc00f` (backend), `6a1a508` (frontend)
+- **Causa raíz**: Neon Object Storage (`*.storage.*.aws.neon.tech`) no devuelve `Access-Control-Allow-Origin` en respuestas `GET`, bloqueando tanto `<img crossorigin="anonymous">` en la vista previa del flyer como `fetch(..., { mode: 'cors' })` en la exportación PNG Canvas.
+- **Cambios realizados**:
+  - **BD (`sql/`)**: **0 cambios DDL ni semillas**.
+  - **Backend (`api-tamanaco/` — `e5fc00f`)**:
+    - `ObjectStoragePort.getObject()` + `S3CompatibleStorageAdapter.getObject()` (`GetObjectCommand` → `Buffer`).
+    - `GetMediaQueryDto` + `StorageService.getConfirmedObject()` (anti-SSRF: valida `isManagedObjectKey`, exige registro `MediaObject` con `status = 'CONFIRMED'`).
+    - `GET /storage/media?key=...` autenticado por `JwtAuthGuard` en `StorageController` (`Cache-Control: private, max-age=3600`, CORS gestionado por Cloud Run).
+    - Tests unitarios en `storage.service.spec.ts` (`CONFIRMED`, `PENDING`/missing `404`, URL externa `400`).
+  - **Frontend (`front-tamanaco/`)**:
+    - `match-flyer-modal.html`: eliminado `crossorigin="anonymous"` de las etiquetas `<img>` de la vista previa HTML.
+    - `StorageUploadService`: nuevos `extractManagedObjectKey()` y `getMediaBlob()`.
+    - `match-flyer-renderer.util.ts` / `match-flyer-modal.ts`: descarga de fotos/sponsor gestionados vía `GET /storage/media?key=...` antes del fallback directo CORS.
+- **Verificación**:
+  - Backend: `nest build` exit `0` | `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 57/57 FKs, 0 errores) | Jest `src/storage/`: **`4/4` suites, `27/27` tests PASSED**.
+  - Frontend: `tsc --noEmit` exit `0` | `ng build --configuration production`: exit `0` (**`758.15 kB`**, **`0` warnings CSS `anyComponentStyle`**) | Vitest `tournaments/**/*.spec.ts`: **`16/16` suites, `49/49` tests PASSED**.
+- **Pendientes / Despliegue**: Vercel despliega frontend automáticamente tras el merge a `main`; redesplegar `api-tamanaco` en Cloud Run (`us-east5`) para habilitar `GET /storage/media`.
+
+---
+
 ## 2026-12-29 — [SPEC-036+] Flyers Automáticos de Partidos (9:16, 1080×1920 PNG) con Canvas Nativo
 - **Equipo / Fase**: Equipo 3 (Implementación + Pruebas Unitarias) — **Pendiente Gate 3 junto con `SPEC-036`**
 - **Rama / Commits**: `feature/SPEC-036-tournaments-standings-and-brackets-pdf-exports` (`d58f6b9` backend, `783fd3e` frontend)
