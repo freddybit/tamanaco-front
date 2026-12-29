@@ -106,7 +106,35 @@ export interface PdfTableConfig {
   emptyMessage: string;
   totalRow?: PdfTableRow;
   headerHeight?: number;
+  headerBgColor?: string;
   fontSize?: number;
+}
+
+const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+
+export function normalizePdfAccent(hex?: string | null): string {
+  const cleaned = hex?.trim();
+  if (cleaned && HEX_COLOR_RE.test(cleaned)) {
+    return cleaned.toUpperCase();
+  }
+  return PDF_COLORS.navy;
+}
+
+function srgbToLinear(channel: number): number {
+  const s = channel / 255;
+  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+}
+
+export function pickReadableTextColor(bgHex: string): '#FFFFFF' | '#0F172A' {
+  const normalized = normalizePdfAccent(bgHex);
+  const r = parseInt(normalized.slice(1, 3), 16);
+  const g = parseInt(normalized.slice(3, 5), 16);
+  const b = parseInt(normalized.slice(5, 7), 16);
+  const luminance =
+    0.2126 * srgbToLinear(r) +
+    0.7152 * srgbToLinear(g) +
+    0.0722 * srgbToLinear(b);
+  return luminance > 0.36 ? '#0F172A' : '#FFFFFF';
 }
 
 export function resolveLeagueLogoPath(): string | null {
@@ -204,9 +232,22 @@ export function drawLeagueHeader(
     periodText: string;
     issuedAt: string;
     margin: number;
+    accentColor?: string;
+    secondaryAccentColor?: string;
   },
 ): number {
-  const { title, periodText, issuedAt, margin } = options;
+  const {
+    title,
+    periodText,
+    issuedAt,
+    margin,
+    accentColor,
+    secondaryAccentColor,
+  } = options;
+  const primary = accentColor ? normalizePdfAccent(accentColor) : PDF_COLORS.navy;
+  const secondary = secondaryAccentColor
+    ? normalizePdfAccent(secondaryAccentColor)
+    : PDF_COLORS.tennis;
   const pageWidth = doc.page.width;
   const contentWidth = pageWidth - margin * 2;
   const topY = 14;
@@ -215,7 +256,7 @@ export function drawLeagueHeader(
   const leftBlockWidth = contentWidth - logoSize - 16;
 
   doc
-    .fillColor(PDF_COLORS.navy)
+    .fillColor(primary)
     .font('Helvetica-Bold')
     .fontSize(24)
     .text(title, margin, topY + 16, { width: leftBlockWidth, align: 'left' });
@@ -244,8 +285,8 @@ export function drawLeagueHeader(
   }
 
   const dividerY = topY + logoSize + 4;
-  doc.rect(margin, dividerY, contentWidth, 2.5).fill(PDF_COLORS.navy);
-  doc.rect(margin, dividerY + 3.5, contentWidth, 1.2).fill(PDF_COLORS.tennis);
+  doc.rect(margin, dividerY, contentWidth, 2.5).fill(primary);
+  doc.rect(margin, dividerY + 3.5, contentWidth, 1.2).fill(secondary);
 
   return dividerY + 12;
 }
@@ -323,10 +364,17 @@ export function drawSectionHeading(
   doc: PdfDoc,
   state: PdfLayoutState,
   title: string,
+  options?: { accentColor?: string; barColor?: string },
 ): void {
-  doc.rect(state.margin, state.y + 1, 3, 12).fill(PDF_COLORS.tennis);
+  const titleColor = options?.accentColor
+    ? normalizePdfAccent(options.accentColor)
+    : PDF_COLORS.navy;
+  const barColor = options?.barColor
+    ? normalizePdfAccent(options.barColor)
+    : PDF_COLORS.tennis;
+  doc.rect(state.margin, state.y + 1, 3, 12).fill(barColor);
   doc
-    .fillColor(PDF_COLORS.navy)
+    .fillColor(titleColor)
     .font('Helvetica-Bold')
     .fontSize(10.2)
     .text(title, state.margin + 8, state.y, { width: state.contentWidth - 8 });
@@ -352,15 +400,22 @@ export function drawPdfTable(
     emptyMessage,
     totalRow,
     headerHeight = 20,
+    headerBgColor,
     fontSize = 7.4,
   } = config;
   const padX = 5;
   const padY = 5;
+  const resolvedHeaderBg = headerBgColor
+    ? normalizePdfAccent(headerBgColor)
+    : PDF_COLORS.navy;
+  const resolvedHeaderText = headerBgColor
+    ? pickReadableTextColor(resolvedHeaderBg)
+    : PDF_COLORS.white;
 
   const drawHeader = () => {
-    doc.rect(state.margin, state.y, state.contentWidth, headerHeight).fill(PDF_COLORS.navy);
+    doc.rect(state.margin, state.y, state.contentWidth, headerHeight).fill(resolvedHeaderBg);
     let cx = state.margin;
-    doc.fillColor(PDF_COLORS.white).font('Helvetica-Bold').fontSize(7.1);
+    doc.fillColor(resolvedHeaderText).font('Helvetica-Bold').fontSize(7.1);
     for (const col of columns) {
       doc.text(col.header, cx + padX, state.y + (headerHeight - 8) / 2, {
         width: col.width - padX * 2,
@@ -375,7 +430,12 @@ export function drawPdfTable(
 
   // Ensure section heading + header + at least 1 row or empty state fit together
   ensurePdfSpace(doc, state, 17 + headerHeight + 28);
-  drawSectionHeading(doc, state, title);
+  drawSectionHeading(
+    doc,
+    state,
+    title,
+    headerBgColor ? { accentColor: resolvedHeaderBg, barColor: resolvedHeaderBg } : undefined,
+  );
   drawHeader();
 
   if (rows.length === 0) {

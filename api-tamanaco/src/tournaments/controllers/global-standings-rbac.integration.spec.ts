@@ -13,6 +13,7 @@ import { MatchesController } from './matches.controller';
 import { MatchesService } from '../services/matches.service';
 import { StandingsService } from '../services/standings.service';
 import { ProgressionService } from '../services/progression.service';
+import { TournamentsPdfExportService } from '../services/tournaments-pdf-export.service';
 import { PermissionsGuard } from '../../auth/guards/permissions.guard';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 
@@ -86,6 +87,7 @@ describe('GET /tournaments/:tourKey/global-standings RBAC & Query Validation (SP
         { provide: MatchesService, useValue: {} },
         { provide: StandingsService, useValue: { getGlobalStandings } },
         { provide: ProgressionService, useValue: {} },
+        { provide: TournamentsPdfExportService, useValue: {} },
         { provide: APP_GUARD, useClass: TestAuthGuard },
         { provide: APP_GUARD, useClass: PermissionsGuard },
       ],

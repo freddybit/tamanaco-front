@@ -13,6 +13,7 @@ import { TournamentsController } from './tournaments.controller';
 import { StagesController } from './stages.controller';
 import { TournamentsService } from '../services/tournaments.service';
 import { TournamentsSelfService } from '../services/tournaments-self.service';
+import { TournamentsPdfExportService } from '../services/tournaments-pdf-export.service';
 import { StagesService } from '../services/stages.service';
 import { StageEngineService } from '../services/stage-engine.service';
 import { TemplateGeneratorService } from '../services/template-generator.service';
@@ -125,6 +126,7 @@ describe('SPEC-037 RBAC & DTO validation (delete-impact, remove, deleteStage, re
       providers: [
         { provide: TournamentsService, useValue: { getDeleteImpact, remove } },
         { provide: TournamentsSelfService, useValue: {} },
+        { provide: TournamentsPdfExportService, useValue: {} },
         { provide: StagesService, useValue: { deleteStage } },
         {
           provide: StageEngineService,
