@@ -72,4 +72,17 @@ describe('BackofficeSidebar (SPEC-015 & SPEC-018)', () => {
     logoutBtn?.click();
     expect(logoutSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('renders Tamanaco brand logo header linking to /backoffice/tournaments', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const brandLink = el.querySelector('a.sidebar-brand') as HTMLAnchorElement | null;
+    const logoImg = brandLink?.querySelector('img.brand-logo') as HTMLImageElement | null;
+
+    expect(brandLink).toBeTruthy();
+    expect(brandLink?.getAttribute('href')).toBe('/backoffice/tournaments');
+    expect(brandLink?.getAttribute('title')).toBe('Tamanaco Asociación Deportiva');
+    expect(logoImg?.getAttribute('src')).toBe('/images/logos/tamanaco-logo.png');
+    expect(brandLink?.textContent).toContain('Tamanaco');
+    expect(brandLink?.textContent).toContain('Asociación Deportiva');
+  });
 });
