@@ -21,6 +21,23 @@
 
 ---
 
+## 2026-12-29 — [SPEC-036] Refinamiento visual PDF: paleta 3 colores, encabezados sin solapes, aire y Tabla General Consolidada
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
+- **Rama / Commit**: `feature/SPEC-036-tournaments-standings-and-brackets-pdf-exports` (`bd6505a`)
+- **Cambios realizados (`api-tamanaco/`)**:
+  - `src/payments/utils/pdf-layout.util.ts`: nuevos `mixHexWithWhite()`, `pickReadableInkOnLight()`, `circle()` en `PdfDoc`, `fallback` opcional en `normalizePdfAccent()`, `showTopBand`/`tertiaryAccentColor` en `drawLeagueHeader()` (mantiene logo `96 pt` y fuentes `24/10/8.8 pt`, midiendo `heightOfString` real para evitar solapes o cortes), y `padX`/`padY`/`minRowHeight`/`sectionAccentColor`/`sectionBarColor`/`rowAccentBarColor` en `drawPdfTable()`.
+  - `src/tournaments/utils/bracket-pdf-layout.util.ts`: mayor aire en tarjetas de partidos (`topY: 130`, `roundHeaderHeight: 22`, `idealH: 58`, `minH: 42`, `minGap: 8`) manteniendo `0` solapamientos en cuadros de `8/16/32+`.
+  - `src/tournaments/services/tournaments-pdf-export.service.ts`: paleta completa de 3 colores del torneo (`primary`/`secondary`/`tertiary` con fallbacks institucionales) aplicada a los 3 PDFs; **Tabla General Consolidada** agregada al PDF de Fase de Grupos (`tablas-...`) con filas de Clasificados destacadas mediante tinte suave + barra lateral; en **Llaves (`Mata-mata`)**, cabeceras diferenciadas (`FINAL` en primario + terciario), conectores activos más gruesos con punto de entrada, cajas con mayor padding, ganador destacado con mini pill `CAMPEÓN` y píldora de estado coloreada (`PEND.`, `EN VIVO`, `FIN`, `FINAL`, `WO`, `RET`, `BYE`).
+  - **Tests**: ampliados `pdf-layout.util.spec.ts` y `tournaments-pdf-export.service.spec.ts`.
+- **Verificación y SQA**:
+  - `nest build`: exit `0` | `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 57/57 FKs, 0 errores)
+  - Jest Backend: **`42/42` suites, `237/237` tests PASSED** (+2 tests).
+  - **Equipo 3 (`verify_implementation.py`)**: **`PASS`** (`db`, `backend`, `frontend` — `0` bloqueantes).
+  - **Equipo 4 (`run_sqa_pipeline.py`)**: **`PASS`** (`static`, `dynamic` — `0` defectos; E2E live-DB omitido porque `DATABASE_URL_TEST` no está definida y Docker/puerto `5433` está offline).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 3 (`SPEC-036`)** para `git push`, PR y merge hacia `dev`.
+
+---
+
 ## 2026-12-29 — [SPEC-036] Implementación, Verificación Paralela y SQA en Verde (Exportación PDF de Tablas, Tabla General y Llaves)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura Ronda 1) y Equipo 4 (SQA Estático y Dinámico Ronda 1) — **Pendiente Gate 3**
 - **Rama / PR**: `feature/SPEC-036-tournaments-standings-and-brackets-pdf-exports` (creada desde `dev` `35e58b9`; sin push ni PR aún)
