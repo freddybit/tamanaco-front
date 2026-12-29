@@ -1,0 +1,174 @@
+<app-finance-modal
+  [open]="open()"
+  [title]="stats()?.label || 'Estadísticas del participante'"
+  [subtitle]="stats() ? (stats()!.tourName + ' · ' + modalityLabels[stats()!.modality] + (stats()!.categoryName ? ' · ' + stats()!.categoryName : '')) : 'Desglose detallado en el torneo'"
+  size="lg"
+  (closed)="closed.emit()"
+>
+  <div class="ps-wrap">
+    @if (errorMessage(); as err) {
+      <app-error-state
+        [message]="err"
+        [compact]="true"
+        (retry)="loadStats(tourKey(), participationKey(), selfMode())"
+      />
+    } @else if (loading()) {
+      <app-skeleton variant="detail" />
+    } @else if (stats(); as s) {
+      <div class="ps-players">
+        @for (pl of s.players; track pl.profileKey) {
+          <span class="ui-badge ui-badge-info">
+            <app-icon name="user" [size]="12" />
+            {{ pl.fullName }}
+            @if (pl.rankingPosition != null) { · Ranking #{{ pl.rankingPosition }} }
+          </span>
+        }
+        @if (s.totals.byes > 0) {
+          <span class="ui-badge ui-badge-neutral">{{ s.totals.byes }} BYE</span>
+        }
+        @if (s.totals.pending > 0) {
+          <span class="ui-badge ui-badge-warning">{{ s.totals.pending }} pendiente(s)</span>
+        }
+      </div>
+
+      <section class="ps-kpis" aria-label="Efectividad global">
+        <article class="ps-kpi">
+          <div class="ps-kpi-top">
+            <span>Partidos</span>
+            <strong>{{ s.totals.winPct | number: '1.1-1' }}%</strong>
+          </div>
+          <div class="ps-bar"><div class="ps-fill is-p" [style.width.%]="s.totals.winPct"></div></div>
+          <div class="ps-kpi-nums">
+            <span>PJ <b>{{ s.totals.played }}</b></span>
+            <span>PG <b>{{ s.totals.won }}</b></span>
+            <span>PP <b>{{ s.totals.lost }}</b></span>
+          </div>
+        </article>
+
+        <article class="ps-kpi">
+          <div class="ps-kpi-top">
+            <span>Sets</span>
+            <strong>{{ s.totals.setsWinPct | number: '1.1-1' }}%</strong>
+          </div>
+          <div class="ps-bar"><div class="ps-fill is-s" [style.width.%]="s.totals.setsWinPct"></div></div>
+          <div class="ps-kpi-nums">
+            <span>SJ <b>{{ s.totals.setsPlayed }}</b></span>
+            <span>SG <b>{{ s.totals.setsWon }}</b></span>
+            <span>SP <b>{{ s.totals.setsLost }}</b></span>
+            <span>Dif <b>{{ s.totals.setsDiff >= 0 ? '+' : '' }}{{ s.totals.setsDiff }}</b></span>
+          </div>
+        </article>
+
+        <article class="ps-kpi">
+          <div class="ps-kpi-top">
+            <span>Games</span>
+            <strong>{{ s.totals.gamesWinPct | number: '1.1-1' }}%</strong>
+          </div>
+          <div class="ps-bar"><div class="ps-fill is-g" [style.width.%]="s.totals.gamesWinPct"></div></div>
+          <div class="ps-kpi-nums">
+            <span>GJ <b>{{ s.totals.gamesPlayed }}</b></span>
+            <span>GG <b>{{ s.totals.gamesWon }}</b></span>
+            <span>GP <b>{{ s.totals.gamesLost }}</b></span>
+            <span>Dif <b>{{ s.totals.gamesDiff >= 0 ? '+' : '' }}{{ s.totals.gamesDiff }}</b></span>
+          </div>
+        </article>
+      </section>
+
+      <div class="ps-chips">
+        <span class="ui-badge ui-badge-neutral">WO (G-P): {{ s.totals.walkoverWins }}-{{ s.totals.walkoverLosses }}</span>
+        <span class="ui-badge ui-badge-neutral">Retiros (G-P): {{ s.totals.retiredWins }}-{{ s.totals.retiredLosses }}</span>
+        <span class="ui-badge ui-badge-neutral">Tie-breaks (G-P): {{ s.totals.tiebreaksWon }}-{{ s.totals.tiebreaksLost }}</span>
+        @if (s.totals.superTiebreaksWon > 0 || s.totals.superTiebreaksLost > 0) {
+          <span class="ui-badge ui-badge-neutral">Super TB (G-P): {{ s.totals.superTiebreaksWon }}-{{ s.totals.superTiebreaksLost }}</span>
+        }
+        <span class="ui-badge ui-badge-info">Prom. Games/PJ: {{ s.totals.avgGamesWonPerMatch | number: '1.1-2' }} a favor · {{ s.totals.avgGamesLostPerMatch | number: '1.1-2' }} en contra</span>
+      </div>
+
+      @if (s.stages.length > 0) {
+        <section class="ps-sec">
+          <h4>Desglose por fase</h4>
+          <div class="ui-table-scroll">
+            <table class="ui-table ui-table-compact">
+              <thead>
+                <tr>
+                  <th>Fase</th>
+                  <th class="ui-num">PJ</th>
+                  <th class="ui-num">PG-PP</th>
+                  <th class="ui-num">% P</th>
+                  <th class="ui-num">SJ (SG-SP)</th>
+                  <th class="ui-num">% S</th>
+                  <th class="ui-num">GJ (GG-GP)</th>
+                  <th class="ui-num">% G</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (st of s.stages; track st.stageKey) {
+                  <tr>
+                    <td>
+                      <strong>{{ st.stageName }}</strong>
+                      <small class="ui-muted ps-sub">{{ formatLabels[st.format] || st.format }}</small>
+                    </td>
+                    <td class="ui-num">{{ st.played }}</td>
+                    <td class="ui-num">{{ st.won }}-{{ st.lost }}</td>
+                    <td class="ui-num"><b>{{ st.winPct | number: '1.1-1' }}%</b></td>
+                    <td class="ui-num">{{ st.setsPlayed }} ({{ st.setsWon }}-{{ st.setsLost }})</td>
+                    <td class="ui-num"><b>{{ st.setsWinPct | number: '1.1-1' }}%</b></td>
+                    <td class="ui-num">{{ st.gamesPlayed }} ({{ st.gamesWon }}-{{ st.gamesLost }})</td>
+                    <td class="ui-num"><b>{{ st.gamesWinPct | number: '1.1-1' }}%</b></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      <section class="ps-sec">
+        <h4>Historial de partidos ({{ s.matches.length }})</h4>
+        <div class="ui-table-scroll">
+          <table class="ui-table ui-table-compact">
+            <thead>
+              <tr>
+                <th>Fase / Ronda</th>
+                <th>Rival</th>
+                <th>Resultado</th>
+                <th class="ui-num">Sets</th>
+                <th class="ui-num">Games</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of s.matches; track m.matchKey) {
+                <tr>
+                  <td>
+                    <strong>{{ m.parentStageName ? m.parentStageName + ' · ' : '' }}{{ m.stageName }}</strong>
+                    <small class="ui-muted ps-sub">Ronda {{ m.roundNumber }}</small>
+                  </td>
+                  <td>{{ m.opponentLabel }}</td>
+                  <td class="ps-score">{{ m.scoreFormatted }}</td>
+                  <td class="ui-num">{{ m.isBye ? '—' : (m.setsFor + '-' + m.setsAgainst) }}</td>
+                  <td class="ui-num">{{ m.isBye ? '—' : (m.gamesFor + '-' + m.gamesAgainst) }}</td>
+                  <td>
+                    <span
+                      class="ui-badge"
+                      [class.ui-badge-success]="m.outcome === 'WIN'"
+                      [class.ui-badge-danger]="m.outcome === 'LOSS'"
+                      [class.ui-badge-warning]="m.outcome === 'PENDING'"
+                      [class.ui-badge-neutral]="m.outcome === 'BYE'"
+                    >
+                      {{ outcomeLabel(m.outcome) }}
+                    </span>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="ui-muted">Sin partidos registrados todavía en este torneo.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  </div>
+</app-finance-modal>

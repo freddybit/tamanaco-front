@@ -19,6 +19,7 @@ import {
   DEFAULT_STAGE_CONFIG,
   TERMINAL_MATCH_STATUSES,
   type DeleteStageResponseDto,
+  type StageConfig,
 } from '../interfaces/tournament.interfaces';
 import {
   formatParticipationLabel,
@@ -33,6 +34,36 @@ import type {
   UpdateManualMatchDto,
   UpdateStageDto,
 } from '../dto/stage.dto';
+
+const ALLOWED_STAGE_CONFIG_KEYS = new Set<keyof StageConfig>([
+  'groupCount',
+  'roundsPerPair',
+  'advanceCount',
+  'bestRunnersUpCount',
+  'hasThirdPlaceMatch',
+  'includeConsolation',
+  'doublesSeedingMode',
+  'pointsWin',
+  'pointsLoss',
+  'pointsWalkoverWin',
+  'pointsWalkoverLoss',
+  'pointsDraw',
+  'tiebreakers',
+]);
+
+export function sanitizeStageConfig(
+  raw?: Record<string, any> | null,
+): Required<StageConfig> {
+  const clean: Record<string, any> = { ...DEFAULT_STAGE_CONFIG };
+  if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw)) {
+      if (ALLOWED_STAGE_CONFIG_KEYS.has(k as keyof StageConfig) && v !== undefined) {
+        clean[k] = v;
+      }
+    }
+  }
+  return clean as Required<StageConfig>;
+}
 
 @Injectable()
 export class StagesService {
@@ -63,6 +94,7 @@ export class StagesService {
             double: { playerDoubles: { player: true } },
           },
           recordStatusMatches: { matchStatus: true },
+          pitchMatches: { pitch: true },
         },
       },
       order: { stageOrder: 'ASC', tournamentStageKey: 'ASC' },
@@ -149,6 +181,17 @@ export class StagesService {
           });
 
           const sets = [...(m.sets ?? [])].sort((a, b) => a.setNumber - b.setNumber);
+          const latestPitchMatch = [...(m.pitchMatches ?? [])].sort(
+            (a, b) =>
+              new Date(b.datePitchMatch).getTime() - new Date(a.datePitchMatch).getTime(),
+          )[0];
+          const scheduledAt = latestPitchMatch?.datePitchMatch
+            ? new Date(latestPitchMatch.datePitchMatch).toISOString()
+            : null;
+          const pitch = latestPitchMatch?.pitch;
+          const pitchName = pitch
+            ? (pitch.description?.trim() || `Cancha ${pitch.pitchNumber}`)
+            : null;
           return {
             matchKey: m.matchKey,
             stageKey: m.tournamentStage_tournamentStageKey,
@@ -158,6 +201,8 @@ export class StagesService {
             isWalkover: m.isWalkover,
             isRetired: m.isRetired,
             status: latestMatchStatusName(m.recordStatusMatches),
+            scheduledAt,
+            pitchName,
             nextWinnerMatchKey: m.nextWinnerMatchKey,
             nextWinnerSlot: m.nextWinnerSlot,
             nextLoserMatchKey: m.nextLoserMatchKey,
@@ -185,7 +230,7 @@ export class StagesService {
         format: s.format,
         controlMode: s.controlMode,
         status: s.status,
-        stageConfig: { ...DEFAULT_STAGE_CONFIG, ...(s.stageConfig ?? {}) },
+        stageConfig: sanitizeStageConfig(s.stageConfig),
         tournament_tourKey: s.tournament_tourKey,
         parentStageKey: s.tournamentStage_tournamentStageKey,
         topologicalLevel: topoLevels.get(s.tournamentStageKey) ?? 0,
@@ -231,7 +276,7 @@ export class StagesService {
           format: dto.format,
           controlMode: dto.controlMode ?? 'AUTO',
           status: 'DRAFT',
-          stageConfig: { ...DEFAULT_STAGE_CONFIG, ...(dto.stageConfig ?? {}) },
+          stageConfig: sanitizeStageConfig(dto.stageConfig),
           tournament_tourKey: tourKey,
           tournamentStage_tournamentStageKey: dto.parentStageKey ?? null,
         }),
@@ -244,31 +289,52 @@ export class StagesService {
   }
 
   async updateStage(tourKey: number, stageKey: number, dto: UpdateStageDto) {
-    const stage = await this.dataSource.manager.findOne(TournamentStage, {
-      where: { tournamentStageKey: stageKey, tournament_tourKey: tourKey },
-    });
-    if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
-
-    if (dto.stageName !== undefined) stage.stageName = dto.stageName.trim();
-    if (dto.tournamentStageType !== undefined) {
-      stage.tournamentStageType = dto.tournamentStageType.trim();
-    }
-    if (dto.stageOrder !== undefined) stage.stageOrder = dto.stageOrder;
-    if (dto.format !== undefined) stage.format = dto.format;
-    if (dto.controlMode !== undefined) stage.controlMode = dto.controlMode;
-    if (dto.status !== undefined) stage.status = dto.status;
-    if (dto.stageConfig !== undefined) {
-      stage.stageConfig = {
-        ...DEFAULT_STAGE_CONFIG,
-        ...(stage.stageConfig ?? {}),
-        ...dto.stageConfig,
-      };
-    }
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      return await this.dataSource.manager.save(TournamentStage, stage);
+      const stage = await queryRunner.manager.findOne(TournamentStage, {
+        where: { tournamentStageKey: stageKey, tournament_tourKey: tourKey },
+      });
+      if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
+
+      if (dto.stageName !== undefined) stage.stageName = dto.stageName.trim();
+      if (dto.tournamentStageType !== undefined) {
+        stage.tournamentStageType = dto.tournamentStageType.trim();
+      }
+      if (dto.stageOrder !== undefined) stage.stageOrder = dto.stageOrder;
+      if (dto.format !== undefined) stage.format = dto.format;
+      if (dto.controlMode !== undefined) stage.controlMode = dto.controlMode;
+      if (dto.status !== undefined) stage.status = dto.status;
+      if (dto.stageConfig !== undefined) {
+        const baseClean = sanitizeStageConfig(stage.stageConfig);
+        const incomingClean = sanitizeStageConfig({
+          ...baseClean,
+          ...dto.stageConfig,
+        });
+        stage.stageConfig = incomingClean;
+      }
+
+      const saved = await queryRunner.manager.save(TournamentStage, stage);
+      if (dto.stageConfig !== undefined) {
+        await queryRunner.manager.update(
+          TournamentStage,
+          { tournamentStage_tournamentStageKey: stageKey, tournament_tourKey: tourKey },
+          { stageConfig: stage.stageConfig },
+        );
+      }
+
+      await queryRunner.commitTransaction();
+      return saved;
     } catch (error) {
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
+      if (error instanceof NotFoundException) throw error;
       mapPgError(error, 'Error al actualizar la fase');
+    } finally {
+      await queryRunner.release();
     }
   }
 

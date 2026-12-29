@@ -214,6 +214,15 @@ export const ICON_REGISTRY = {
     { tag: 'polyline', points: '17 8 12 3 7 8' },
     { tag: 'line', x1: 12, y1: 3, x2: 12, y2: 15 },
   ],
+  'bar-chart': [
+    { tag: 'line', x1: 12, y1: 20, x2: 12, y2: 10 },
+    { tag: 'line', x1: 18, y1: 20, x2: 18, y2: 4 },
+    { tag: 'line', x1: 6, y1: 20, x2: 6, y2: 16 },
+  ],
+  camera: [
+    { tag: 'path', d: 'M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z' },
+    { tag: 'circle', cx: 12, cy: 13, r: 3 },
+  ],
 } as const satisfies Record<string, readonly IconPrimitive[]>;
 
 export type IconName = keyof typeof ICON_REGISTRY;

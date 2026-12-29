@@ -1,5 +1,5 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { FinancesService } from '../../services/finances.service';
@@ -11,6 +11,7 @@ import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-st
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { TournamentsService } from '../../../tournaments/services/tournaments.service';
 import { BracketTreeSvg } from '../../../tournaments/components/bracket-tree-svg/bracket-tree-svg';
+import { ParticipantStatsModal } from '../../../tournaments/components/participant-stats-modal/participant-stats-modal';
 import {
   buildTournamentThemeVars,
   resolveTournamentLogoUrl,
@@ -46,7 +47,7 @@ import type {
 
 @Component({
   selector: 'app-player-self-profile',
-  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, BracketTreeSvg, AppIcon, AppSkeleton, EmptyState, ErrorState],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, BracketTreeSvg, ParticipantStatsModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './player-self-profile.html',
   styleUrl: './player-self-profile.css',
 })
@@ -67,6 +68,8 @@ export class PlayerSelfProfile implements OnInit {
   readonly myTournaments = signal<PlayerTournamentView[]>([]);
   readonly tournamentsLoaded = signal<boolean>(false);
   readonly tournamentsLoading = signal<boolean>(false);
+  readonly exportingTourKey = signal<string | null>(null);
+  readonly statsTourKey = signal<number | null>(null);
 
   readonly chargeStatusLabel = chargeStatusLabel;
   readonly chargeOriginLabel = chargeOriginLabel;
@@ -198,6 +201,52 @@ export class PlayerSelfProfile implements OnInit {
           s.format === 'DOUBLE_ELIMINATION' ||
           s.format === 'CUSTOM'),
     );
+  }
+
+  downloadMyStandingsPdf(tourKey: number, stageKey: number): void {
+    const token = `st-${tourKey}-${stageKey}`;
+    if (this.exportingTourKey() === token) return;
+    this.exportingTourKey.set(token);
+    this.tournamentsService
+      .exportMyStageStandingsPdf(tourKey, stageKey)
+      .pipe(finalize(() => this.exportingTourKey.set(null)))
+      .subscribe({
+        next: (response) => {
+          triggerBlobDownload(response, `tablas-${tourKey}-${stageKey}.pdf`);
+          this.toastService.success('Tablas PDF descargadas.');
+        },
+        error: async (err) => {
+          const msg = await extractBlobErrorMessage(
+            err,
+            'No se pudo descargar el PDF de tablas.',
+          );
+          this.errorMessage.set(msg);
+          this.toastService.error(msg);
+        },
+      });
+  }
+
+  downloadMyBracketPdf(tourKey: number, stageKey: number): void {
+    const token = `br-${tourKey}-${stageKey}`;
+    if (this.exportingTourKey() === token) return;
+    this.exportingTourKey.set(token);
+    this.tournamentsService
+      .exportMyBracketPdf(tourKey, stageKey)
+      .pipe(finalize(() => this.exportingTourKey.set(null)))
+      .subscribe({
+        next: (response) => {
+          triggerBlobDownload(response, `llave-${tourKey}-${stageKey}.pdf`);
+          this.toastService.success('Llave PDF descargada.');
+        },
+        error: async (err) => {
+          const msg = await extractBlobErrorMessage(
+            err,
+            'No se pudo descargar el PDF de la llave.',
+          );
+          this.errorMessage.set(msg);
+          this.toastService.error(msg);
+        },
+      });
   }
 
   onLogout(): void {

@@ -25,6 +25,7 @@ export class MatchResultModal {
   readonly allowManualSlots = input<boolean>(false);
   readonly closed = output<void>();
   readonly saved = output<void>();
+  readonly flyerRequested = output<MatchNode>();
 
   readonly resultStatus = signal<'COMPLETED' | 'WALKOVER' | 'RETIRED'>('COMPLETED');
   readonly winnerSlot = signal<1 | 2>(1);

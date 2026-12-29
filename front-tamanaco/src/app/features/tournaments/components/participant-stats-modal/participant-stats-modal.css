@@ -1,0 +1,16 @@
+.ps-wrap,.ps-sec{display:flex;flex-direction:column;gap:var(--space-3)}
+.ps-sec{gap:6px}
+.ps-sec h4{margin:0;font-size:.76rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted)}
+.ps-players,.ps-chips,.ps-kpi-nums{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ps-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ps-kpi{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--border-color);border-radius:var(--radius-md);background:var(--bg-subtle)}
+.ps-kpi-top{display:flex;justify-content:space-between;align-items:baseline;font-size:.82rem;color:var(--text-secondary);font-weight:600}
+.ps-kpi-top strong{font-size:1.25rem;color:var(--primary-hover);font-variant-numeric:tabular-nums}
+.ps-bar{height:6px;border-radius:var(--radius-pill);background:var(--border-color);overflow:hidden}
+.ps-fill{height:100%;border-radius:var(--radius-pill);background:var(--primary)}
+.ps-fill.is-s{background:var(--t-s,var(--primary))}
+.ps-fill.is-g{background:var(--success)}
+.ps-kpi-nums{font-size:.76rem;color:var(--text-secondary);gap:8px;font-variant-numeric:tabular-nums}
+.ps-sub{display:block;font-size:.72rem}
+.ps-score{font-weight:700;color:var(--primary-hover);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:680px){.ps-kpis{grid-template-columns:1fr}}

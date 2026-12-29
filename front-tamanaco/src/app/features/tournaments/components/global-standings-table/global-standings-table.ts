@@ -1,6 +1,12 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
+import { ToastService } from '../../../../shared/services/toast.service';
+import {
+  extractBlobErrorMessage,
+  triggerBlobDownload,
+} from '../../../../shared/utils/download-blob.util';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
@@ -9,15 +15,17 @@ import type { GlobalStandingsResponse, TournamentDetail } from '../../models/tou
 import { TournamentsService } from '../../services/tournaments.service';
 import { TIEBREAKER_LABELS } from '../../utils/tournament-labels.util';
 import { buildTournamentThemeVars } from '../../utils/tournament-theme.util';
+import { ParticipantStatsModal } from '../participant-stats-modal/participant-stats-modal';
 
 @Component({
   selector: 'app-global-standings-table',
-  imports: [DecimalPipe, FormsModule, AppIcon, AppSkeleton, EmptyState, ErrorState],
+  imports: [DecimalPipe, FormsModule, ParticipantStatsModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './global-standings-table.html',
   styleUrl: './global-standings-table.css',
 })
 export class GlobalStandingsTable {
   private readonly tournamentsService = inject(TournamentsService);
+  private readonly toastService = inject(ToastService);
 
   readonly tourKey = input.required<number>();
   readonly tournament = input<TournamentDetail | null>(null);
@@ -32,7 +40,9 @@ export class GlobalStandingsTable {
   readonly normalizeByPlayed = signal<boolean>(false);
   readonly data = signal<GlobalStandingsResponse | null>(null);
   readonly loading = signal<boolean>(false);
+  readonly exporting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly statsParKey = signal<number | null>(null);
 
   readonly tiebreakerLabels = TIEBREAKER_LABELS;
   readonly themeVars = computed(() => {
@@ -96,5 +106,31 @@ export class GlobalStandingsTable {
   groupSummaryTitle(groups?: Array<{ stageName: string; groupName: string; groupPosition: number }>): string {
     if (!groups || groups.length <= 1) return '';
     return groups.map((g) => `${g.stageName} · ${g.groupName} (#${g.groupPosition})`).join(' | ');
+  }
+
+  exportPdf(): void {
+    const tour = this.tourKey();
+    if (!Number.isInteger(tour) || tour <= 0 || this.exporting()) return;
+    this.exporting.set(true);
+    this.tournamentsService
+      .exportGlobalStandingsPdf(tour, {
+        stageKey: this.effectiveStageKey(),
+        normalizeByPlayed: this.normalizeByPlayed(),
+      })
+      .pipe(finalize(() => this.exporting.set(false)))
+      .subscribe({
+        next: (response) => {
+          triggerBlobDownload(response, `tabla-general-${tour}.pdf`);
+          this.toastService.success('Tabla General PDF descargada.');
+        },
+        error: async (err) => {
+          const msg = await extractBlobErrorMessage(
+            err,
+            'No se pudo exportar la Tabla General a PDF.',
+          );
+          this.errorMessage.set(msg);
+          this.toastService.error(msg);
+        },
+      });
   }
 }

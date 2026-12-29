@@ -5,15 +5,12 @@ import { BackofficeLayout } from '../shared/ui/layouts/backoffice-layout/backoff
 import { ManagePlayers } from '../features/players/pages/manage-players/manage-players';
 import { CreatePlayers } from '../features/players/pages/create-players/create-players';
 import { DetailsPlayer } from '../features/players/pages/details-player/details-player';
-import { ManageTournaments } from '../features/tournaments/pages/manage-tournaments/manage-tournaments';
-import { TournamentWorkspace } from '../features/tournaments/pages/tournament-workspace/tournament-workspace';
 import { ManageFinances } from '../features/finances/pages/manage-finances/manage-finances';
 import { AccountDetails } from '../features/finances/pages/account-details/account-details';
 import { ManageProducts } from '../features/finances/pages/manage-products/manage-products';
 import { CreateProduct } from '../features/finances/pages/create-product/create-product';
 import { ManagePayments } from '../features/finances/pages/manage-payments/manage-payments';
 import { ManageCharges } from '../features/finances/pages/manage-charges/manage-charges';
-import { PlayerSelfProfile } from '../features/finances/pages/player-self-profile/player-self-profile';
 import { ManageAccounts } from '../features/accounts/pages/manage-accounts/manage-accounts';
 import { authChildGuard, authGuard } from './guards/auth.guard';
 import { guestGuard } from './guards/guest.guard';
@@ -29,7 +26,10 @@ export const routes: Routes = [
   },
   {
     path: 'my-profile',
-    component: PlayerSelfProfile,
+    loadComponent: () =>
+      import('../features/finances/pages/player-self-profile/player-self-profile').then(
+        (m) => m.PlayerSelfProfile,
+      ),
     canActivate: [playerSelfGuard],
   },
   {
@@ -67,13 +67,19 @@ export const routes: Routes = [
       // Tournaments routes
       {
         path: 'tournaments',
-        component: ManageTournaments,
+        loadComponent: () =>
+          import('../features/tournaments/pages/manage-tournaments/manage-tournaments').then(
+            (m) => m.ManageTournaments,
+          ),
         canActivate: [permissionGuard],
         data: { permissions: ['tournaments:read'] },
       },
       {
         path: 'tournaments/:id',
-        component: TournamentWorkspace,
+        loadComponent: () =>
+          import('../features/tournaments/pages/tournament-workspace/tournament-workspace').then(
+            (m) => m.TournamentWorkspace,
+          ),
         canActivate: [permissionGuard],
         data: { permissions: ['tournaments:read'] },
       },

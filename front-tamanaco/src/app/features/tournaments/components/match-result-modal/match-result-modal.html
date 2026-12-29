@@ -202,6 +202,16 @@
     }
 
     <footer class="actions">
+      @if (match() && !match()!.isBye) {
+        <button
+          type="button"
+          class="ui-btn ui-btn-secondary ui-btn-sm btn-flyer-act"
+          (click)="flyerRequested.emit(match()!)"
+        >
+          <app-icon name="camera" [size]="14" />
+          <span>Compartir Flyer</span>
+        </button>
+      }
       <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancelar</button>
       <button type="button" class="ui-btn tour-btn-primary" [disabled]="isSubmitting()" (click)="saveResult()">
         {{ isSubmitting() ? 'Guardando...' : 'Guardar resultado' }}

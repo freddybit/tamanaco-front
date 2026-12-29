@@ -472,7 +472,7 @@ export class StageWizardModal {
             stageName: basic.stageName.trim(),
             format: basic.format,
             controlMode: basic.controlMode,
-            stageConfig: { ...(editing.stageConfig ?? {}), ...stageConfig },
+            stageConfig,
           }),
         );
         this.pendingLinks.set([...this.draftLinks()]);

@@ -148,6 +148,7 @@ export class TournamentsService {
           docNumber: pl.identityDocument?.docNumber ?? null,
           delinquencyStatus: latestDelinquencyStatus(pl),
           rankingPosition: getPlayerRankingInCategory(pl, t.tennisCategory_catKey),
+          photoUrl: this.resolveMediaUrl(pl.photoOne),
         })),
         charges: (p.charges ?? []).map((ch) => ({
           chargeKey: ch.chargeKey,

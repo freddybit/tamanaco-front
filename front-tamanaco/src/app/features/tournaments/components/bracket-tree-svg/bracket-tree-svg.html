@@ -2,6 +2,17 @@
   <header class="bracket-toolbar">
     <h3>{{ title() }}</h3>
     <div class="zoom-controls" aria-label="Controles de zoom">
+      @if (showExport() && layout().nodes.length > 0) {
+        <button
+          type="button"
+          class="ui-btn ui-btn-secondary ui-btn-sm"
+          [disabled]="exporting()"
+          (click)="exportPdf.emit()"
+        >
+          <app-icon name="download" [size]="14" />
+          <span>{{ exporting() ? 'Generando PDF...' : 'Exportar Llave PDF' }}</span>
+        </button>
+      }
       <button type="button" (click)="zoomOut()" title="Alejar">−</button>
       <span>{{ (zoom() * 100).toFixed(0) }}%</span>
       <button type="button" (click)="zoomIn()" title="Acercar">+</button>
@@ -79,9 +90,22 @@
               <span class="status-chip" [class.is-live]="node.match.status === 'IN_PROGRESS'">
                 {{ statusLabels[node.match.status] || node.match.status }}
               </span>
-              @if (node.match.sets.length > 0) {
-                <span class="score-text">{{ formatSetSummary(node.match.sets) }}</span>
-              }
+              <span class="meta-right">
+                @if (node.match.sets.length > 0) {
+                  <span class="score-text">{{ formatSetSummary(node.match.sets) }}</span>
+                }
+                @if (!node.match.isBye) {
+                  <button
+                    type="button"
+                    class="btn-flyer"
+                    title="Compartir Flyer"
+                    aria-label="Compartir Flyer"
+                    (click)="onFlyerClick($event, node.match)"
+                  >
+                    <app-icon name="camera" [size]="12" />
+                  </button>
+                }
+              </span>
             </footer>
           </div>
         }

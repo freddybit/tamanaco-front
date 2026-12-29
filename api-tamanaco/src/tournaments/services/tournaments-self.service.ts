@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { StorageService } from '../../storage/services/storage.service';
 import { Participation } from '../entities/participation.entity';
@@ -27,6 +27,42 @@ export class TournamentsSelfService {
       return this.storageService.resolvePublicUrl(value);
     }
     return value;
+  }
+
+  async findMyParticipationKeyInTournament(
+    user: AuthUserDto,
+    tourKey: number,
+  ): Promise<number> {
+    if (user.playerKey == null) {
+      throw new ForbiddenException(
+        'Tu cuenta no está vinculada a un jugador inscrito.',
+      );
+    }
+
+    const row = await this.dataSource
+      .getRepository(Participation)
+      .createQueryBuilder('part')
+      .select(['part.partKey'])
+      .where('part.tournament_tourKey = :tourKey', { tourKey })
+      .andWhere(
+        `(part.player_profileKey = :playerKey OR EXISTS (SELECT 1 FROM playerdouble pd_filter WHERE pd_filter.double_doublekey = part.double_doublekey AND pd_filter.player_profilekey = :playerKey))`,
+        { playerKey: user.playerKey },
+      )
+      .getOne();
+
+    if (!row) {
+      throw new ForbiddenException(
+        'No tienes permiso para acceder a datos o reportes de un torneo en el que no participas.',
+      );
+    }
+    return row.partKey;
+  }
+
+  async assertPlayerEnrolledInTournament(
+    user: AuthUserDto,
+    tourKey: number,
+  ): Promise<void> {
+    await this.findMyParticipationKeyInTournament(user, tourKey);
   }
 
   async getMyTournaments(user: AuthUserDto) {

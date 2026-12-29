@@ -16,6 +16,7 @@ import { StandingsService } from './services/standings.service';
 import { ProgressionService } from './services/progression.service';
 import { MatchesService } from './services/matches.service';
 import { TournamentsSelfService } from './services/tournaments-self.service';
+import { TournamentsPdfExportService } from './services/tournaments-pdf-export.service';
 import { Participation } from './entities/participation.entity';
 import { Tournament } from './entities/tournament.entity';
 import { TournamentRepository } from './repositories/tournament.repository';
@@ -80,6 +81,7 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
     StandingsService,
     ProgressionService,
     MatchesService,
+    TournamentsPdfExportService,
     TournamentRepository,
   ],
 })

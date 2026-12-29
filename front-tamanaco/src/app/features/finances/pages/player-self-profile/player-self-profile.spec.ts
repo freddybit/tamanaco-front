@@ -15,6 +15,12 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
     getMyStatement: ReturnType<typeof vi.fn>;
     exportMyStatement: ReturnType<typeof vi.fn>;
   };
+  let mockTournamentsService: {
+    getMyTournaments: ReturnType<typeof vi.fn>;
+    getMyTournamentStats: ReturnType<typeof vi.fn>;
+    exportMyStageStandingsPdf: ReturnType<typeof vi.fn>;
+    exportMyBracketPdf: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     logoutSpy = vi.fn();
@@ -149,7 +155,7 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
       logout: logoutSpy,
     };
 
-    const mockTournamentsService = {
+    mockTournamentsService = {
       getMyTournaments: vi.fn().mockReturnValue(
         of([
           {
@@ -165,9 +171,73 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
             myLabel: 'Carlos Mendoza',
             stages: [],
             links: [],
-            standings: [],
+            standings: [
+              {
+                stageKey: 30,
+                stageName: 'Fase de Grupos',
+                appliedTiebreakers: ['POINTS'],
+                advanceCount: 1,
+                bestRunnersUpCount: 0,
+                bestRunnersUp: [],
+                groups: [
+                  {
+                    groupStageKey: 31,
+                    groupName: 'Grupo A',
+                    rows: [
+                      {
+                        participationKey: 5,
+                        label: 'Carlos Mendoza',
+                        seedNumber: 1,
+                        position: 1,
+                        played: 2,
+                        won: 2,
+                        lost: 0,
+                        winPct: 100,
+                        walkoverWins: 0,
+                        walkoverLosses: 0,
+                        setsPlayed: 4,
+                        setsWon: 4,
+                        setsLost: 0,
+                        setsDiff: 4,
+                        setsWinPct: 100,
+                        gamesPlayed: 30,
+                        gamesWon: 24,
+                        gamesLost: 6,
+                        gamesDiff: 18,
+                        gamesWinPct: 80,
+                        points: 6,
+                        rankingPosition: 1,
+                        manualTiebreakRank: null,
+                        qualified: true,
+                        qualifiedVia: 'GROUP',
+                        isTied: false,
+                        groupStageKey: 31,
+                        groupName: 'Grupo A',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
           },
         ]),
+      ),
+      getMyTournamentStats: vi.fn().mockReturnValue(of(null)),
+      exportMyStageStandingsPdf: vi.fn().mockReturnValue(
+        of(
+          new HttpResponse({
+            body: new Blob(['%PDF-'], { type: 'application/pdf' }),
+            headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="tablas.pdf"' }),
+          }),
+        ),
+      ),
+      exportMyBracketPdf: vi.fn().mockReturnValue(
+        of(
+          new HttpResponse({
+            body: new Blob(['%PDF-'], { type: 'application/pdf' }),
+            headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="llave.pdf"' }),
+          }),
+        ),
       ),
     };
 
@@ -276,11 +346,41 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
     expect(logoutSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('loads and displays Mis Torneos in read-only tab without regressions', () => {
+  it('loads and displays Mis Torneos in read-only tab with self-service PDF download (SPEC-036 Esc. 5)', () => {
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
     component.openTournamentsTab();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Copa Tamanaco');
+    expect(el.textContent).toContain('PDF Tablas');
     expect(el.textContent).not.toContain('Guardar resultado');
+
+    const pdfBtn = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('PDF Tablas'),
+    );
+    pdfBtn?.click();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    expect(el.textContent).toContain('Partidos');
+    expect(el.textContent).toContain('Sets');
+    expect(el.textContent).toContain('Games');
+    expect(el.textContent).toContain('100.0%');
+    expect(el.textContent).toContain('80.0%');
+
+    const statsBtn = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Mis estadísticas'),
+    );
+    expect(statsBtn).toBeTruthy();
+    statsBtn?.click();
+    fixture.detectChanges();
+    expect(component.statsTourKey()).toBe(10);
+    expect(mockTournamentsService.getMyTournamentStats).toHaveBeenCalledWith(10);
+
+    createSpy.mockRestore();
+    revokeSpy.mockRestore();
+    clickSpy.mockRestore();
   });
 });

@@ -17,14 +17,19 @@ describe('StandingsService (SPEC-021 & SPEC-035)', () => {
     played: 2,
     won: 1,
     lost: 1,
+    winPct: 50,
     walkoverWins: 0,
     walkoverLosses: 0,
+    setsPlayed: 4,
     setsWon: 2,
     setsLost: 2,
     setsDiff: 0,
+    setsWinPct: 50,
+    gamesPlayed: 24,
     gamesWon: 12,
     gamesLost: 12,
     gamesDiff: 0,
+    gamesWinPct: 50,
     points: 4,
     rankingPosition: 10,
     manualTiebreakRank: null,
@@ -343,6 +348,109 @@ describe('StandingsService (SPEC-021 & SPEC-035)', () => {
       await expect(missingStageService.getGlobalStandings(9, { stageKey: 888 })).rejects.toThrow(
         NotFoundException,
       );
+    });
+
+    it('computes effectiveness percentages and detailed participant stats (tie-breaks, oriented score, per-stage)', async () => {
+      const ds = {
+        manager: {
+          findOne: jest.fn(async (entity: any) => {
+            if (entity === Tournament) {
+              return {
+                tourKey: 7,
+                tourName: 'Copa Stats',
+                modality: 'SINGLES',
+                tennisCategory_catKey: 1,
+                tennisCategory: { categoryName: '7ma' },
+              };
+            }
+            return null;
+          }),
+          find: jest.fn(async (entity: any) => {
+            if (entity === Participation) {
+              return [
+                {
+                  partKey: 1,
+                  tournament_tourKey: 7,
+                  player_profileKey: 10,
+                  double_doubleKey: null,
+                  player: { profileKey: 10, firstName: 'Carlos', firstLastname: 'Mendoza', playerTennisCategories: [] },
+                },
+                {
+                  partKey: 2,
+                  tournament_tourKey: 7,
+                  player_profileKey: 20,
+                  double_doubleKey: null,
+                  player: { profileKey: 20, firstName: 'Luis', firstLastname: 'Paz', playerTennisCategories: [] },
+                },
+              ];
+            }
+            if (entity === TournamentStage) {
+              return [
+                {
+                  tournamentStageKey: 10,
+                  stageName: 'Fase de Grupos',
+                  format: 'ROUND_ROBIN',
+                  stageOrder: 1,
+                  tournamentStage_tournamentStageKey: null,
+                  matches: [],
+                },
+                {
+                  tournamentStageKey: 11,
+                  stageName: 'Grupo A',
+                  format: 'ROUND_ROBIN',
+                  stageOrder: 1,
+                  tournamentStage_tournamentStageKey: 10,
+                  matches: [
+                    {
+                      matchKey: 100,
+                      roundNumber: 1,
+                      matchOrder: 1,
+                      isBye: false,
+                      isWalkover: false,
+                      isRetired: false,
+                      winnerParticipationKey: 1,
+                      playerMatches: [
+                        { slotNumber: 1, player_profileKey: 20, double_doubleKey: null },
+                        { slotNumber: 2, player_profileKey: 10, double_doubleKey: null },
+                      ],
+                      recordStatusMatches: [
+                        { dateRecordStatusMatch: new Date(), matchStatus: { statusName: 'COMPLETED' } },
+                      ],
+                      sets: [
+                        { setNumber: 1, gamesPlayerOne: 6, gamesPlayerTwo: 7, tieBreak: true, tiePlayerOne: 5, tiePlayerTwo: 7 },
+                        { setNumber: 2, gamesPlayerOne: 2, gamesPlayerTwo: 6 },
+                      ],
+                    },
+                  ],
+                },
+              ];
+            }
+            return [];
+          }),
+        },
+      } as unknown as DataSource;
+
+      const statsService = new StandingsService(ds);
+      const stats = await statsService.getParticipantTournamentStats(7, 1);
+
+      expect(stats.totals.played).toBe(1);
+      expect(stats.totals.won).toBe(1);
+      expect(stats.totals.lost).toBe(0);
+      expect(stats.totals.winPct).toBe(100);
+      expect(stats.totals.setsPlayed).toBe(2);
+      expect(stats.totals.setsWon).toBe(2);
+      expect(stats.totals.setsWinPct).toBe(100);
+      expect(stats.totals.tiebreaksWon).toBe(1);
+      expect(stats.totals.gamesPlayed).toBe(21);
+      expect(stats.totals.gamesWon).toBe(13);
+      expect(stats.totals.gamesLost).toBe(8);
+      expect(stats.totals.gamesDiff).toBe(5);
+      expect(stats.totals.gamesWinPct).toBe(61.9);
+      expect(stats.stages).toHaveLength(1);
+      expect(stats.stages[0].stageName).toBe('Fase de Grupos');
+      expect(stats.matches[0].opponentLabel).toBe('Luis Paz');
+      expect(stats.matches[0].outcome).toBe('WIN');
+      expect(stats.matches[0].scoreFormatted).toBe('7-6(5) 6-2');
     });
   });
 });

@@ -73,5 +73,6 @@
   font-size: 0.84rem;
 }
 .winner-preview.is-tie { border-color: var(--warning-border); background: var(--warning-bg); color: var(--warning); }
-.actions { display: flex; justify-content: flex-end; gap: var(--space-2); padding-top: var(--space-1); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding-top: var(--space-1); }
+.btn-flyer-act { margin-right: auto; }
 @media (max-width: 560px) { .matchup-banner, .row-2 { grid-template-columns: 1fr; } .vs-tag { text-align: center; } }
