@@ -74,8 +74,8 @@
   --text-base: 0.875rem;
   --text-lg: clamp(0.96rem, 0.92rem + 0.22vw, 1.08rem);
   --text-xl: clamp(1.06rem, 0.98rem + 0.4vw, 1.24rem);
-  --text-page-title: clamp(1.15rem, 1rem + 0.72vw, 1.5rem);
-  --text-hero-title: clamp(1.18rem, 1.02rem + 0.85vw, 1.55rem);
+  --text-page-title: clamp(1.5rem, 1.25rem + 1.2vw, 2.15rem);
+  --text-hero-title: clamp(1.55rem, 1.3rem + 1.35vw, 2.25rem);
   --text-kpi: clamp(1.02rem, 0.94rem + 0.45vw, 1.35rem);
 
   /* Elevation (4 levels) & motion */
@@ -172,9 +172,9 @@ textarea {
 .ui-page-title {
   font-size: var(--text-page-title);
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: var(--primary-hover);
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .ui-page-subtitle {
