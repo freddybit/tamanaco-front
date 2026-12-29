@@ -138,7 +138,7 @@
       }
 
       @case ('edit-roles') {
-        <form (ngSubmit)="submit()" class="modal-form">
+        <form (submit)="$event.preventDefault(); submit()" class="modal-form">
           @if (isLastAdminTarget()) {
             <div class="alert alert-info">
               Esta cuenta es el <strong>último administrador</strong> de Tamanaco Asociación Deportiva. No se puede remover el rol <code>ADMIN</code>.
@@ -239,7 +239,7 @@
       }
 
       @case ('delete-account') {
-        <form (ngSubmit)="submit()" class="modal-form">
+        <form (submit)="$event.preventDefault(); submit()" class="modal-form">
           @if (isLastAdminTarget()) {
             <div class="alert alert-error">
               No se puede eliminar la cuenta del <strong>último administrador</strong> del sistema. Crea o promueve otro <code>ADMIN</code> primero.

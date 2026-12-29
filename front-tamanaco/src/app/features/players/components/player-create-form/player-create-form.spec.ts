@@ -1,9 +1,10 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { Player } from '../../../../shared/models/player.model';
 import { ClubService } from '../../../../shared/services/club.service';
 import { PlacesService } from '../../../../shared/services/place.service';
+import { StorageUploadService } from '../../../../shared/services/storage-upload.service';
 import { TennisCategoriesService } from '../../../../shared/services/tennis-category.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { PlayerCreateForm } from './player-create-form';
@@ -45,6 +46,10 @@ describe('PlayerCreateForm (SPEC-031)', () => {
     createCategory: vi.fn(),
   };
 
+  const storageUploadMock = {
+    compressAndUpload: vi.fn(),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
     permissions = signal<string[]>(['accounts:manage', 'categories:create']);
@@ -55,6 +60,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
         { provide: ClubService, useValue: clubServiceMock },
         { provide: PlacesService, useValue: placesServiceMock },
         { provide: TennisCategoriesService, useValue: tennisCategoriesMock },
+        { provide: StorageUploadService, useValue: storageUploadMock },
         {
           provide: AuthService,
           useValue: {
@@ -337,5 +343,53 @@ describe('PlayerCreateForm (SPEC-031)', () => {
     expect(comp.getCategoryValueControl(0).value).toBe(77);
     expect(comp.categoriesByRanking()[7].some((opt) => opt.value === 77)).toBe(true);
     expect(comp.form.controls.firstName.value).toBe('Carlos');
+  });
+
+  it('SPEC-033: disables submit while uploading, stores objectKey (not Base64), and preserves previous photo on error', () => {
+    const comp = fixture.componentInstance;
+    const uploadSubject = new Subject<{
+      stage: 'compressing' | 'uploading' | 'done';
+      progress: number;
+      objectKey?: string;
+      publicUrl?: string;
+    }>();
+    storageUploadMock.compressAndUpload.mockReturnValueOnce(uploadSubject.asObservable());
+
+    comp.form.controls.photoOne.setValue('players/existing.webp');
+    comp.photoOnePreview.set('https://cdn.tamanaco.test/players/existing.webp');
+
+    const file = new File(['raw'], 'avatar.png', { type: 'image/png' });
+    comp.onPhotoSelected('photoOne', file);
+    fixture.detectChanges();
+
+    expect(comp.isUploadingPhotos()).toBe(true);
+    const submitBtn: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('button[type="submit"]');
+    expect(submitBtn?.disabled).toBe(true);
+
+    uploadSubject.next({ stage: 'uploading', progress: 45 });
+    expect(comp.photoOneState().progress).toBe(45);
+
+    uploadSubject.next({
+      stage: 'done',
+      progress: 100,
+      objectKey: 'players/new-uuid.webp',
+      publicUrl: 'https://cdn.tamanaco.test/players/new-uuid.webp',
+    });
+    uploadSubject.complete();
+    fixture.detectChanges();
+
+    expect(comp.isUploadingPhotos()).toBe(false);
+    expect(comp.form.controls.photoOne.value).toBe('players/new-uuid.webp');
+    expect(comp.photoOnePreview()).toBe('https://cdn.tamanaco.test/players/new-uuid.webp');
+
+    storageUploadMock.compressAndUpload.mockReturnValueOnce(
+      throwError(() => new Error('Tu navegador no soporta codificación WebP.')),
+    );
+    comp.onPhotoSelected('photoOne', file);
+    fixture.detectChanges();
+
+    expect(comp.form.controls.photoOne.value).toBe('players/new-uuid.webp');
+    expect(comp.photoOneState().error).toContain('WebP');
   });
 });

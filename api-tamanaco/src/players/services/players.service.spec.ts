@@ -351,4 +351,163 @@ describe('PlayersService (SPEC-001 to SPEC-006)', () => {
     const dtoAbc = plainToInstance(CreatePlayerDto, { ...base, place_placeKey: 'abc' });
     expect((await validate(dtoAbc)).some((e) => e.property === 'place_placeKey')).toBe(true);
   });
+
+  describe('SPEC-033: MediaObject lifecycle integration', () => {
+    let storageMock: {
+      isManagedObjectKey: jest.Mock;
+      resolvePublicUrl: jest.Mock;
+      confirmObjectWithRunner: jest.Mock;
+      markPendingDeleteWithRunner: jest.Mock;
+      deleteObjectsBestEffort: jest.Mock;
+    };
+    let serviceWithStorage: PlayersService;
+
+    beforeEach(() => {
+      storageMock = {
+        isManagedObjectKey: jest.fn(
+          (val: string | null | undefined) =>
+            typeof val === 'string' &&
+            Boolean(val.trim()) &&
+            !val.startsWith('http') &&
+            !val.startsWith('data:image/'),
+        ),
+        resolvePublicUrl: jest.fn((val: string | null | undefined) => {
+          if (!val) return null;
+          if (val.startsWith('http') || val.startsWith('data:image/')) return val;
+          return `https://cdn.tamanaco.test/${val}`;
+        }),
+        confirmObjectWithRunner: jest.fn().mockResolvedValue(undefined),
+        markPendingDeleteWithRunner: jest.fn().mockResolvedValue(undefined),
+        deleteObjectsBestEffort: jest.fn().mockResolvedValue(undefined),
+      };
+
+      serviceWithStorage = new PlayersService(
+        playerRepository,
+        identityDocumentService,
+        emailService,
+        phoneService,
+        statsService,
+        dataSource,
+        storageMock as unknown as import('../../storage/services/storage.service').StorageService,
+      );
+    });
+
+    it('confirms deduplicated managed objectKeys inside create transaction and attaches photo URLs', async () => {
+      const actor = {
+        profileKey: 7,
+        email: 'staff@tamanaco.com',
+        playerKey: null,
+        displayName: 'Staff',
+        roles: ['STAFF'],
+        permissions: ['storage:upload', 'players:create'],
+        player: null,
+      };
+
+      const res = await serviceWithStorage.create(
+        {
+          firstName: 'Lucía',
+          firstLastname: 'Díaz',
+          sex: 'F',
+          photoOne: 'players/p1.webp',
+          photoTwo: 'players/p1.webp',
+        },
+        actor,
+      );
+
+      expect(storageMock.confirmObjectWithRunner).toHaveBeenCalledTimes(1);
+      expect(storageMock.confirmObjectWithRunner).toHaveBeenCalledWith(
+        queryRunner,
+        expect.objectContaining({
+          objectKey: 'players/p1.webp',
+          purpose: 'player-photo',
+          entityType: 'player',
+          entityKey: 42,
+          actor,
+        }),
+      );
+      expect(res.photoOneUrl).toBe('https://cdn.tamanaco.test/players/p1.webp');
+      expect(res.photoTwoUrl).toBe('https://cdn.tamanaco.test/players/p1.webp');
+    });
+
+    it('rolls back without marking old photo PENDING_DELETE when confirmation fails in update', async () => {
+      const existing = {
+        profileKey: 42,
+        firstName: 'Carlos',
+        photoOne: 'players/old.webp',
+        photoTwo: null,
+      } as Player;
+      playerRepository.findById.mockResolvedValueOnce(existing);
+      storageMock.confirmObjectWithRunner.mockRejectedValueOnce(
+        new BadRequestException('Invalid key'),
+      );
+
+      await expect(
+        serviceWithStorage.update(42, { photoOne: 'players/bad.webp' }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(queryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
+      expect(storageMock.markPendingDeleteWithRunner).not.toHaveBeenCalled();
+      expect(storageMock.deleteObjectsBestEffort).not.toHaveBeenCalled();
+    });
+
+    it('replaces photoOne in update: confirms new, marks old PENDING_DELETE, deletes post-commit', async () => {
+      const existing = {
+        profileKey: 42,
+        firstName: 'Carlos',
+        photoOne: 'players/old.webp',
+        photoTwo: 'players/keep.webp',
+      } as Player;
+      const updated = {
+        profileKey: 42,
+        firstName: 'Carlos',
+        photoOne: 'players/new.webp',
+        photoTwo: 'players/keep.webp',
+      } as Player;
+      playerRepository.findById
+        .mockResolvedValueOnce(existing)
+        .mockResolvedValueOnce(updated);
+
+      const res = await serviceWithStorage.update(42, {
+        photoOne: 'players/new.webp',
+      });
+
+      expect(storageMock.confirmObjectWithRunner).toHaveBeenCalledWith(
+        queryRunner,
+        expect.objectContaining({ objectKey: 'players/new.webp' }),
+      );
+      expect(storageMock.markPendingDeleteWithRunner).toHaveBeenCalledWith(
+        queryRunner,
+        'players/old.webp',
+      );
+      expect(queryRunner.commitTransaction.mock.invocationCallOrder[0]).toBeLessThan(
+        storageMock.deleteObjectsBestEffort.mock.invocationCallOrder[0],
+      );
+      expect(storageMock.deleteObjectsBestEffort).toHaveBeenCalledWith([
+        'players/old.webp',
+      ]);
+      expect(res?.photoOneUrl).toBe('https://cdn.tamanaco.test/players/new.webp');
+    });
+
+    it('deletes player transactionally and triggers post-commit best-effort storage deletion', async () => {
+      queryRunner.manager.findOne.mockResolvedValueOnce({
+        profileKey: 42,
+        photoOne: 'players/a.webp',
+        photoTwo: 'https://legacy.example/b.png',
+      });
+      queryRunner.manager.delete.mockResolvedValueOnce({ affected: 1 });
+
+      const res = await serviceWithStorage.deleteById(42);
+
+      expect(storageMock.markPendingDeleteWithRunner).toHaveBeenCalledTimes(1);
+      expect(storageMock.markPendingDeleteWithRunner).toHaveBeenCalledWith(
+        queryRunner,
+        'players/a.webp',
+      );
+      expect(queryRunner.commitTransaction).toHaveBeenCalledTimes(1);
+      expect(storageMock.deleteObjectsBestEffort).toHaveBeenCalledWith([
+        'players/a.webp',
+      ]);
+      expect(res).toEqual({ deleted: true, profileKey: 42 });
+    });
+  });
 });

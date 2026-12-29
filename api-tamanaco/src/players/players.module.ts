@@ -19,6 +19,7 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
 import { Account } from '../payments/entities/account.entity';
 import { Status } from '../shared/entities/status.entity';
 import { PlayerStatus } from '../shared/entities/player-status.entity';
+import { StorageModule } from '../storage/storage.module';
 
 @Module({
 imports: [
@@ -40,6 +41,7 @@ imports: [
       PlayerStatus,
     ]),
     SharedModule,
+    StorageModule,
   ],
   controllers: [PlayersController],
   providers: [

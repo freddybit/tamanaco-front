@@ -73,6 +73,8 @@ export interface Player {
   sex: string;
   photoOne?: string | null;
   photoTwo?: string | null;
+  photoOneUrl?: string | null;
+  photoTwoUrl?: string | null;
   place_placeKey?: number | null;
   place?: PlaceHierarchy | null;
   identityDocument?: IdentityDocument | null;
@@ -94,6 +96,7 @@ export interface PlayerTable {
   birthday?: string | null;
   sex: string;
   photoOne?: string | null;
+  photoOneUrl?: string | null;
   docNumber?: number[] | null;
   clubName?: string[] | null;
   categories?: string[] | null;

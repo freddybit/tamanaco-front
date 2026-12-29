@@ -208,6 +208,11 @@ export const ICON_REGISTRY = {
     { tag: 'path', d: 'm21 2-9.6 9.6' },
     { tag: 'circle', cx: 7.5, cy: 15.5, r: 5.5 },
   ],
+  upload: [
+    { tag: 'path', d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' },
+    { tag: 'polyline', points: '17 8 12 3 7 8' },
+    { tag: 'line', x1: 12, y1: 3, x2: 12, y2: 15 },
+  ],
 } as const satisfies Record<string, readonly IconPrimitive[]>;
 
 export type IconName = keyof typeof ICON_REGISTRY;
