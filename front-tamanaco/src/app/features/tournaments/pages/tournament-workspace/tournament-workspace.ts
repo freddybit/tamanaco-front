@@ -1,9 +1,13 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { finalize, forkJoin } from 'rxjs';
 import { AuthService } from '../../../auth/services/auth.service';
 import { ToastService } from '../../../../shared/services/toast.service';
+import {
+  extractBlobErrorMessage,
+  triggerBlobDownload,
+} from '../../../../shared/utils/download-blob.util';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
@@ -79,6 +83,7 @@ export class TournamentWorkspace implements OnInit {
 
   readonly inscriptionModalOpen = signal<boolean>(false);
   readonly deleteModalOpen = signal<boolean>(false);
+  readonly exportingBracket = signal<boolean>(false);
   readonly activeMatch = signal<MatchNode | null>(null);
 
   readonly statusLabels = TOURNAMENT_STATUS_LABELS;
@@ -212,5 +217,28 @@ export class TournamentWorkspace implements OnInit {
     this.deleteModalOpen.set(false);
     this.toastService.success(res.message || 'Torneo eliminado correctamente.');
     void this.router.navigate(['/backoffice/tournaments']);
+  }
+
+  downloadActiveBracketPdf(): void {
+    const stage = this.activeBracketStage();
+    if (!stage || this.exportingBracket()) return;
+    this.exportingBracket.set(true);
+    this.tournamentsService
+      .exportBracketPdf(this.tourKey(), stage.tournamentStageKey)
+      .pipe(finalize(() => this.exportingBracket.set(false)))
+      .subscribe({
+        next: (response) => {
+          triggerBlobDownload(response, `llave-${this.tourKey()}-${stage.tournamentStageKey}.pdf`);
+          this.toastService.success('Llave PDF descargada.');
+        },
+        error: async (err) => {
+          const msg = await extractBlobErrorMessage(
+            err,
+            'No se pudo exportar la llave a PDF.',
+          );
+          this.errorMessage.set(msg);
+          this.toastService.error(msg);
+        },
+      });
   }
 }

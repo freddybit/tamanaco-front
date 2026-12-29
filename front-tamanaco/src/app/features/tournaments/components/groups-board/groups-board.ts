@@ -1,7 +1,12 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
 import { ToastService } from '../../../../shared/services/toast.service';
+import {
+  extractBlobErrorMessage,
+  triggerBlobDownload,
+} from '../../../../shared/utils/download-blob.util';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
@@ -62,6 +67,7 @@ export class GroupsBoard {
   readonly standingsViewMode = signal<'groups' | 'global' | 'both'>('groups');
   readonly standings = signal<StageStandings | null>(null);
   readonly loading = signal<boolean>(false);
+  readonly exportingStandings = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly localReload = signal<number>(0);
 
@@ -358,5 +364,28 @@ export class GroupsBoard {
       next: () => this.changed.emit(),
       error: (err) => this.errorMessage.set(err?.error?.message || 'No se pudo generar la ronda Suiza.'),
     });
+  }
+
+  exportStandingsPdf(): void {
+    const stage = this.currentStage();
+    if (!stage || this.exportingStandings()) return;
+    this.exportingStandings.set(true);
+    this.tournamentsService
+      .exportStageStandingsPdf(this.tourKey(), stage.tournamentStageKey)
+      .pipe(finalize(() => this.exportingStandings.set(false)))
+      .subscribe({
+        next: (response) => {
+          triggerBlobDownload(response, `tablas-${this.tourKey()}-${stage.tournamentStageKey}.pdf`);
+          this.toastService.success('Tablas de posiciones PDF descargadas.');
+        },
+        error: async (err) => {
+          const msg = await extractBlobErrorMessage(
+            err,
+            'No se pudo exportar las tablas de posiciones a PDF.',
+          );
+          this.errorMessage.set(msg);
+          this.toastService.error(msg);
+        },
+      });
   }
 }

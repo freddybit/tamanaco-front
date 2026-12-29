@@ -33,6 +33,15 @@
       </div>
 
       <div class="tool-actions">
+        <button
+          type="button"
+          class="ui-btn ui-btn-secondary ui-btn-sm"
+          [disabled]="exportingStandings() || !currentStage()"
+          (click)="exportStandingsPdf()"
+        >
+          <app-icon name="download" [size]="14" />
+          <span>{{ exportingStandings() ? 'Generando...' : 'Exportar Tablas PDF' }}</span>
+        </button>
         <button type="button" class="ui-btn tour-btn-secondary ui-btn-sm" (click)="openConfig()">
           <app-icon name="sliders" [size]="14" />
           <span>Reglas y desempates</span>

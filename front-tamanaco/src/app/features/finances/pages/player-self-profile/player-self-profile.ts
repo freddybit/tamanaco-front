@@ -67,6 +67,7 @@ export class PlayerSelfProfile implements OnInit {
   readonly myTournaments = signal<PlayerTournamentView[]>([]);
   readonly tournamentsLoaded = signal<boolean>(false);
   readonly tournamentsLoading = signal<boolean>(false);
+  readonly exportingTourKey = signal<string | null>(null);
 
   readonly chargeStatusLabel = chargeStatusLabel;
   readonly chargeOriginLabel = chargeOriginLabel;
@@ -198,6 +199,52 @@ export class PlayerSelfProfile implements OnInit {
           s.format === 'DOUBLE_ELIMINATION' ||
           s.format === 'CUSTOM'),
     );
+  }
+
+  downloadMyStandingsPdf(tourKey: number, stageKey: number): void {
+    const token = `st-${tourKey}-${stageKey}`;
+    if (this.exportingTourKey() === token) return;
+    this.exportingTourKey.set(token);
+    this.tournamentsService
+      .exportMyStageStandingsPdf(tourKey, stageKey)
+      .pipe(finalize(() => this.exportingTourKey.set(null)))
+      .subscribe({
+        next: (response) => {
+          triggerBlobDownload(response, `tablas-${tourKey}-${stageKey}.pdf`);
+          this.toastService.success('Tablas PDF descargadas.');
+        },
+        error: async (err) => {
+          const msg = await extractBlobErrorMessage(
+            err,
+            'No se pudo descargar el PDF de tablas.',
+          );
+          this.errorMessage.set(msg);
+          this.toastService.error(msg);
+        },
+      });
+  }
+
+  downloadMyBracketPdf(tourKey: number, stageKey: number): void {
+    const token = `br-${tourKey}-${stageKey}`;
+    if (this.exportingTourKey() === token) return;
+    this.exportingTourKey.set(token);
+    this.tournamentsService
+      .exportMyBracketPdf(tourKey, stageKey)
+      .pipe(finalize(() => this.exportingTourKey.set(null)))
+      .subscribe({
+        next: (response) => {
+          triggerBlobDownload(response, `llave-${tourKey}-${stageKey}.pdf`);
+          this.toastService.success('Llave PDF descargada.');
+        },
+        error: async (err) => {
+          const msg = await extractBlobErrorMessage(
+            err,
+            'No se pudo descargar el PDF de la llave.',
+          );
+          this.errorMessage.set(msg);
+          this.toastService.error(msg);
+        },
+      });
   }
 
   onLogout(): void {

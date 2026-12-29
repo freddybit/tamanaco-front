@@ -34,6 +34,18 @@
         <span>Normalizar por partido jugado</span>
       </label>
 
+      @if (data()?.rows?.length) {
+        <button
+          type="button"
+          class="ui-btn ui-btn-secondary ui-btn-sm"
+          [disabled]="exporting()"
+          (click)="exportPdf()"
+        >
+          <app-icon name="download" [size]="14" />
+          <span>{{ exporting() ? 'Generando...' : 'Exportar PDF' }}</span>
+        </button>
+      }
+
       @if (data()?.referenceStageKey) {
         <button type="button" class="ui-btn tour-btn-secondary ui-btn-sm" (click)="onEditRules()">
           <app-icon name="sliders" [size]="14" />

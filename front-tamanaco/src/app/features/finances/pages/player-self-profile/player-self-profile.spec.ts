@@ -165,9 +165,35 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
             myLabel: 'Carlos Mendoza',
             stages: [],
             links: [],
-            standings: [],
+            standings: [
+              {
+                stageKey: 30,
+                stageName: 'Fase de Grupos',
+                appliedTiebreakers: ['POINTS'],
+                advanceCount: 1,
+                bestRunnersUpCount: 0,
+                bestRunnersUp: [],
+                groups: [{ groupStageKey: 31, groupName: 'Grupo A', rows: [] }],
+              },
+            ],
           },
         ]),
+      ),
+      exportMyStageStandingsPdf: vi.fn().mockReturnValue(
+        of(
+          new HttpResponse({
+            body: new Blob(['%PDF-'], { type: 'application/pdf' }),
+            headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="tablas.pdf"' }),
+          }),
+        ),
+      ),
+      exportMyBracketPdf: vi.fn().mockReturnValue(
+        of(
+          new HttpResponse({
+            body: new Blob(['%PDF-'], { type: 'application/pdf' }),
+            headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="llave.pdf"' }),
+          }),
+        ),
       ),
     };
 
@@ -276,11 +302,26 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
     expect(logoutSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('loads and displays Mis Torneos in read-only tab without regressions', () => {
+  it('loads and displays Mis Torneos in read-only tab with self-service PDF download (SPEC-036 Esc. 5)', () => {
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
     component.openTournamentsTab();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Copa Tamanaco');
+    expect(el.textContent).toContain('PDF Tablas');
     expect(el.textContent).not.toContain('Guardar resultado');
+
+    const pdfBtn = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('PDF Tablas'),
+    );
+    pdfBtn?.click();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    createSpy.mockRestore();
+    revokeSpy.mockRestore();
+    clickSpy.mockRestore();
   });
 });

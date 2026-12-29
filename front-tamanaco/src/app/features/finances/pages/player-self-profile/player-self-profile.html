@@ -293,9 +293,21 @@
                 </div>
               }
               @for (st of tour.standings; track st.stageKey) {
+                <div class="header-actions toolbar-wrap">
+                  <h3>{{ st.stageName }}</h3>
+                  <button
+                    type="button"
+                    class="ui-btn ui-btn-secondary ui-btn-sm"
+                    [disabled]="exportingTourKey() === 'st-' + tour.tourKey + '-' + st.stageKey"
+                    (click)="downloadMyStandingsPdf(tour.tourKey, st.stageKey)"
+                  >
+                    <app-icon name="download" [size]="14" />
+                    <span>{{ exportingTourKey() === 'st-' + tour.tourKey + '-' + st.stageKey ? 'Generando...' : 'PDF Tablas' }}</span>
+                  </button>
+                </div>
                 @for (g of st.groups; track g.groupStageKey) {
                   <div>
-                    <h3>{{ st.stageName }} — {{ g.groupName }}</h3>
+                    <h3>{{ g.groupName }}</h3>
                     <div class="ui-table-scroll">
                       <table class="ui-table">
                         <thead><tr><th>#</th><th>Participante</th><th>PJ</th><th>G-P</th><th>Pts</th></tr></thead>
@@ -314,7 +326,10 @@
                   [title]="bs.stageName"
                   [matches]="bs.matches"
                   [readOnly]="true"
+                  [showExport]="bs.matches.length > 0"
+                  [exporting]="exportingTourKey() === 'br-' + tour.tourKey + '-' + bs.tournamentStageKey"
                   [highlightParticipationKey]="tour.myParticipationKey"
+                  (exportPdf)="downloadMyBracketPdf(tour.tourKey, bs.tournamentStageKey)"
                 />
               }
             </article>

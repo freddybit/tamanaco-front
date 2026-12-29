@@ -1,3 +1,4 @@
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { GroupsBoard } from './groups-board';
@@ -144,6 +145,14 @@ describe('GroupsBoard (SPEC-035)', () => {
               }),
             ),
             updateStage: vi.fn().mockReturnValue(of({})),
+            exportStageStandingsPdf: vi.fn().mockReturnValue(
+              of(
+                new HttpResponse({
+                  body: new Blob(['%PDF-'], { type: 'application/pdf' }),
+                  headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="tablas.pdf"' }),
+                }),
+              ),
+            ),
           },
         },
         { provide: ToastService, useValue: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } },
@@ -186,5 +195,22 @@ describe('GroupsBoard (SPEC-035)', () => {
     btn?.click();
     fixture.detectChanges();
     expect(component.replacingCtx()?.outgoing.participationKey).toBe(1);
+  });
+
+  it('triggers stage standings PDF download from Exportar Tablas PDF button (SPEC-036 Esc. 1)', () => {
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const btn = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+      (b) => b.textContent?.includes('Exportar Tablas PDF'),
+    );
+    expect(btn).toBeTruthy();
+    btn?.click();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    createSpy.mockRestore();
+    revokeSpy.mockRestore();
+    clickSpy.mockRestore();
   });
 });

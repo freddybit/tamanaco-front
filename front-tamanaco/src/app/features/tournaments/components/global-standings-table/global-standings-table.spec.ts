@@ -1,13 +1,16 @@
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { GlobalStandingsTable } from './global-standings-table';
 import { TournamentsService } from '../../services/tournaments.service';
+import { ToastService } from '../../../../shared/services/toast.service';
 import type { GlobalStandingsResponse } from '../../models/tournament.model';
 
 describe('GlobalStandingsTable (SPEC-035)', () => {
   let fixture: ComponentFixture<GlobalStandingsTable>;
   let component: GlobalStandingsTable;
   let getGlobalStandings: ReturnType<typeof vi.fn>;
+  let exportGlobalStandingsPdf: ReturnType<typeof vi.fn>;
 
   const sampleResponse: GlobalStandingsResponse = {
     tourKey: 7,
@@ -89,9 +92,20 @@ describe('GlobalStandingsTable (SPEC-035)', () => {
 
   beforeEach(async () => {
     getGlobalStandings = vi.fn().mockReturnValue(of(sampleResponse));
+    exportGlobalStandingsPdf = vi.fn().mockReturnValue(
+      of(
+        new HttpResponse({
+          body: new Blob(['%PDF-'], { type: 'application/pdf' }),
+          headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="tabla-general.pdf"' }),
+        }),
+      ),
+    );
     await TestBed.configureTestingModule({
       imports: [GlobalStandingsTable],
-      providers: [{ provide: TournamentsService, useValue: { getGlobalStandings } }],
+      providers: [
+        { provide: TournamentsService, useValue: { getGlobalStandings, exportGlobalStandingsPdf } },
+        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(GlobalStandingsTable);
@@ -131,5 +145,25 @@ describe('GlobalStandingsTable (SPEC-035)', () => {
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Sin fases de grupos o sistema suizo');
+  });
+
+  it('exports global standings PDF with current scope and normalizeByPlayed (SPEC-036 Esc. 2)', () => {
+    const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    component.normalizeByPlayed.set(true);
+    fixture.detectChanges();
+    component.exportPdf();
+
+    expect(exportGlobalStandingsPdf).toHaveBeenCalledWith(7, {
+      stageKey: null,
+      normalizeByPlayed: true,
+    });
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    createSpy.mockRestore();
+    revokeSpy.mockRestore();
+    clickSpy.mockRestore();
   });
 });

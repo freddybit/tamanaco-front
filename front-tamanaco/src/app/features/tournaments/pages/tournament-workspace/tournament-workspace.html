@@ -195,6 +195,9 @@
       <app-bracket-tree-svg
         [title]="activeBracketStage()?.stageName || 'Árbol de Llaves'"
         [matches]="activeBracketStage()?.matches || []"
+        [showExport]="activeBracketStage() !== null"
+        [exporting]="exportingBracket()"
+        (exportPdf)="downloadActiveBracketPdf()"
         (matchSelected)="activeMatch.set($event)"
       />
     }

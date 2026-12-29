@@ -50,4 +50,17 @@ describe('BracketTreeSvg (SPEC-022)', () => {
     card.click();
     expect(emitSpy).not.toHaveBeenCalled();
   });
+
+  it('emits exportPdf when showExport is enabled and button is clicked (SPEC-036 Esc. 3)', () => {
+    const exportSpy = vi.spyOn(component.exportPdf, 'emit');
+    fixture.componentRef.setInput('showExport', true);
+    fixture.detectChanges();
+
+    const btn = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find((b) => b.textContent?.includes('Exportar Llave PDF'));
+    expect(btn).toBeTruthy();
+    btn?.click();
+    expect(exportSpy).toHaveBeenCalledTimes(1);
+  });
 });
