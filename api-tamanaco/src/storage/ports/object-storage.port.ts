@@ -19,12 +19,18 @@ export interface DeleteObjectsBatchResult {
   failed: string[];
 }
 
+export interface StoredObjectPayload {
+  buffer: Buffer;
+  contentType: string;
+}
+
 export interface ObjectStoragePort {
   readonly bucket: string;
   isConfigured(): boolean;
   createPresignedUploadUrl(
     request: PresignedUploadRequest,
   ): Promise<PresignedUploadResult>;
+  getObject(objectKey: string): Promise<StoredObjectPayload | null>;
   deleteObject(objectKey: string): Promise<void>;
   deleteObjects(objectKeys: string[]): Promise<DeleteObjectsBatchResult>;
   buildPublicUrl(objectKey: string): string;

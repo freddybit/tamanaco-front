@@ -281,7 +281,10 @@ function loadImgFromSrc(src: string, crossOrigin?: 'anonymous'): Promise<HTMLIma
   });
 }
 
-export async function loadImageSafeForCanvas(url: string): Promise<HTMLImageElement | null> {
+export async function loadImageSafeForCanvas(
+  url: string,
+  blobLoader?: (url: string) => Promise<Blob | null>,
+): Promise<HTMLImageElement | null> {
   if (!url || typeof window === 'undefined' || typeof Image === 'undefined') {
     return null;
   }
@@ -290,7 +293,23 @@ export async function loadImageSafeForCanvas(url: string): Promise<HTMLImageElem
 
   // Same-origin or relative paths load safely without CORS fetch overhead.
   if (trimmed.startsWith('/') || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
-    return loadImgFromSrc(trimmed, 'anonymous');
+    return loadImgFromSrc(trimmed);
+  }
+
+  if (blobLoader) {
+    try {
+      const proxiedBlob = await blobLoader(trimmed);
+      if (proxiedBlob) {
+        const objUrl = URL.createObjectURL(proxiedBlob);
+        try {
+          return await loadImgFromSrc(objUrl);
+        } finally {
+          URL.revokeObjectURL(objUrl);
+        }
+      }
+    } catch {
+      // Fall through to direct CORS fetch fallback
+    }
   }
 
   try {
@@ -613,6 +632,7 @@ function drawCourtTexture(ctx: CanvasRenderingContext2D): void {
 
 export async function renderMatchFlyerToPngBlob(
   data: MatchFlyerData,
+  blobLoader?: (url: string) => Promise<Blob | null>,
 ): Promise<{ blob: Blob; hadImageFallback: boolean }> {
   if (typeof document === 'undefined') {
     throw new Error('La exportación a PNG solo está disponible en el navegador.');
@@ -633,7 +653,7 @@ export async function renderMatchFlyerToPngBlob(
 
   await Promise.all(
     [...urlsToLoad].map(async (u) => {
-      const img = await loadImageSafeForCanvas(u);
+      const img = await loadImageSafeForCanvas(u, blobLoader);
       if (img) {
         imgMap.set(u, img);
       } else if (playerPhotoUrls.has(u)) {

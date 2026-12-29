@@ -7,6 +7,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -331,6 +332,34 @@ export class StorageService {
         `Error eliminando objetos post-commit (permanecen en PENDING_DELETE): ${(error as Error).message}`,
       );
     }
+  }
+
+  async getConfirmedObject(
+    objectKey: string,
+  ): Promise<{ buffer: Buffer; contentType: string }> {
+    const cleanKey = (objectKey ?? '').trim();
+    if (!this.isManagedObjectKey(cleanKey)) {
+      throw new BadRequestException(
+        'La clave de imagen solicitada no es válida.',
+      );
+    }
+
+    const mediaObject =
+      await this.mediaObjectRepository.findByObjectKey(cleanKey);
+    if (!mediaObject || mediaObject.status !== 'CONFIRMED') {
+      throw new NotFoundException('Imagen no encontrada o no disponible.');
+    }
+
+    const payload = await this.storagePort.getObject(mediaObject.objectKey);
+    if (!payload) {
+      throw new NotFoundException('El archivo de imagen no existe en storage.');
+    }
+
+    return {
+      buffer: payload.buffer,
+      contentType:
+        payload.contentType || mediaObject.contentType || 'image/webp',
+    };
   }
 
   async cleanupOrphans(
