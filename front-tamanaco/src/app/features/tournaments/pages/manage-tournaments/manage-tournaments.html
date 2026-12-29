@@ -75,13 +75,13 @@
         <article class="ui-card ui-card-interactive tour-card" [style]="buildThemeVars(tour)">
           <div class="card-banner" [class.is-fallback]="!tour.bannerUrl">
             @if (tour.bannerUrl) {
-              <img [src]="tour.bannerUrl" [alt]="'Banner de ' + tour.tourName" />
+              <img [src]="tour.bannerUrl" [alt]="'Banner de ' + tour.tourName" loading="lazy" decoding="async" appImgFallback="hide" />
             }
           </div>
 
           <header class="tour-head">
             <div class="tour-logo">
-              <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" />
+              <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" width="46" height="46" loading="lazy" decoding="async" appImgFallback />
             </div>
             <div class="head-text">
               <h2>{{ tour.tourName }}</h2>

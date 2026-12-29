@@ -13,7 +13,7 @@
 
           <header class="hd">
             <div class="lg">
-              <img [src]="f.tournamentLogoUrl" [alt]="f.tournamentName" />
+              <img [src]="f.tournamentLogoUrl" [alt]="f.tournamentName" loading="lazy" decoding="async" appImgFallback />
             </div>
             <h3>{{ f.tournamentName }}</h3>
             <div class="ph"><span>{{ f.phaseSubtitle }}</span></div>
@@ -25,7 +25,7 @@
                 @for (pl of f.slot1.players; track pl.fullName) {
                   <div class="av" [class.w]="f.slot1.isWinner">
                     @if (canShowImage(pl.photoUrl)) {
-                      <img [src]="pl.photoUrl" [alt]="pl.fullName" (error)="markImageFailed(pl.photoUrl)" />
+                      <img [src]="pl.photoUrl" [alt]="pl.fullName" loading="lazy" decoding="async" (error)="markImageFailed(pl.photoUrl)" />
                     } @else {
                       <span>{{ pl.initials }}</span>
                     }
@@ -47,7 +47,7 @@
                 @for (pl of f.slot2.players; track pl.fullName) {
                   <div class="av" [class.w]="f.slot2.isWinner">
                     @if (canShowImage(pl.photoUrl)) {
-                      <img [src]="pl.photoUrl" [alt]="pl.fullName" (error)="markImageFailed(pl.photoUrl)" />
+                      <img [src]="pl.photoUrl" [alt]="pl.fullName" loading="lazy" decoding="async" (error)="markImageFailed(pl.photoUrl)" />
                     } @else {
                       <span>{{ pl.initials }}</span>
                     }
@@ -81,7 +81,7 @@
 
           <footer class="ft" [class.hs]="canShowImage(f.sponsorImageUrl)">
             <div class="br">
-              <div class="tl"><img [src]="f.tamanacoLogoUrl" alt="Tamanaco Asociación Deportiva" /></div>
+              <div class="tl"><img [src]="f.tamanacoLogoUrl" alt="Tamanaco Asociación Deportiva" loading="lazy" decoding="async" /></div>
               <div>
                 <strong>TAMANACO</strong>
                 <small>ASOCIACIÓN DEPORTIVA</small>
@@ -91,7 +91,7 @@
               <div class="sp">
                 <small>Presentado por</small>
                 <div class="sb">
-                  <img [src]="f.sponsorImageUrl" alt="Patrocinante" (error)="markImageFailed(f.sponsorImageUrl)" />
+                  <img [src]="f.sponsorImageUrl" alt="Patrocinante" loading="lazy" decoding="async" (error)="markImageFailed(f.sponsorImageUrl)" />
                 </div>
               </div>
             }

@@ -10,6 +10,7 @@ import {
 } from '../../../../shared/services/storage-upload.service';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { ImgFallbackDirective } from '../../../../shared/ui/directives/img-fallback.directive';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
@@ -65,6 +66,7 @@ const SLOT_PURPOSE_MAP: Record<TournamentImageSlot, MediaUploadPurpose> = {
     FinanceModal,
     DeleteTournamentModal,
     ImageUploadField,
+    ImgFallbackDirective,
     AppIcon,
     AppSkeleton,
     EmptyState,

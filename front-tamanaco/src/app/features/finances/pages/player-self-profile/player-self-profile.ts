@@ -7,6 +7,7 @@ import { FinancesService } from '../../services/finances.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { ImgFallbackDirective } from '../../../../shared/ui/directives/img-fallback.directive';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
@@ -48,7 +49,7 @@ import type {
 
 @Component({
   selector: 'app-player-self-profile',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, RouterLink, BracketTreeSvg, ParticipantStatsModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, RouterLink, BracketTreeSvg, ParticipantStatsModal, ImgFallbackDirective, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './player-self-profile.html',
   styleUrl: './player-self-profile.css',
 })

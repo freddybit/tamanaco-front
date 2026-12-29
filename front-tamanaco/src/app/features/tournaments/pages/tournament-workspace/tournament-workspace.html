@@ -35,12 +35,12 @@
     <div class="tour-theme-scope" [style]="buildThemeVars(tour)">
       <header class="hero" [class.has-banner]="!!tour.bannerUrl">
         @if (tour.bannerUrl) {
-          <img class="hero-banner-img" [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" />
+          <img class="hero-banner-img" [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" decoding="async" fetchpriority="high" appImgFallback="hide" />
           <div class="hero-banner-scrim" aria-hidden="true"></div>
         }
         <div class="hero-left">
           <div class="hero-logo">
-            <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" />
+            <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" width="58" height="58" decoding="async" fetchpriority="high" appImgFallback />
           </div>
           <div class="hero-copy">
             <p class="eyebrow">{{ modalityLabels[tour.modality] }} · {{ tour.tennisCategory?.categoryName || 'Categoría' }}</p>
@@ -213,7 +213,7 @@
       @if (tour.sponsorImageUrl) {
         <footer class="sponsor-footer" aria-label="Patrocinante del torneo">
           <span class="sponsor-label">Patrocinado por</span>
-          <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" />
+          <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" loading="lazy" decoding="async" appImgFallback="hide" />
         </footer>
       }
     </div>

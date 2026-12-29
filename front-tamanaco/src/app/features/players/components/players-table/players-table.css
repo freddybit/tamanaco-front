@@ -14,7 +14,7 @@
 .clickable-row { cursor: pointer; }
 
 .player-cell { display: flex; align-items: center; gap: var(--space-3); }
-.mini-photo, .mini-avatar { width: 34px; height: 34px; border-radius: var(--radius-sm); flex-shrink: 0; object-fit: cover; }
+.mini-photo, .mini-avatar { width: 34px; height: 34px; border-radius: var(--radius-sm); flex-shrink: 0; object-fit: cover; object-position: top; }
 .mini-avatar {
   background: linear-gradient(135deg, var(--primary-hover), var(--primary));
   color: #ffffff;

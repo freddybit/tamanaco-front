@@ -5,6 +5,7 @@ import { FinanceModal } from '../../../finances/components/finance-modal/finance
 import { StorageUploadService } from '../../../../shared/services/storage-upload.service';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
+import { ImgFallbackDirective } from '../../../../shared/ui/directives/img-fallback.directive';
 import type {
   MatchNode,
   TournamentDetail,
@@ -22,7 +23,7 @@ import { getContrastTextColor } from '../../utils/tournament-theme.util';
 
 @Component({
   selector: 'app-match-flyer-modal',
-  imports: [FormsModule, FinanceModal, AppIcon],
+  imports: [FormsModule, FinanceModal, ImgFallbackDirective, AppIcon],
   templateUrl: './match-flyer-modal.html',
   styleUrl: './match-flyer-modal.css',
 })

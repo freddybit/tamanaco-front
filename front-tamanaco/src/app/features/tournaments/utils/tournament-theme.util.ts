@@ -1,5 +1,5 @@
 export const DEFAULT_TOURNAMENT_PRIMARY_COLOR = '#041162';
-export const DEFAULT_TOURNAMENT_LOGO_URL = '/images/logos/tamanaco-logo.png';
+export const DEFAULT_TOURNAMENT_LOGO_URL = '/images/logos/tamanaco-logo.webp';
 
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 

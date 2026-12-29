@@ -46,8 +46,17 @@
               <td>
                 @if (cell.column.id === 'firstName') {
                   <div class="player-cell">
-                    @if (row.original.photoOneUrl || row.original.photoOne) {
-                      <img [src]="row.original.photoOneUrl || row.original.photoOne" [alt]="fullName(row.original)" class="mini-photo" />
+                    @if (hasValidPhoto(row.original)) {
+                      <img
+                        [src]="row.original.photoOneUrl || row.original.photoOne"
+                        [alt]="fullName(row.original)"
+                        class="mini-photo"
+                        width="34"
+                        height="34"
+                        loading="lazy"
+                        decoding="async"
+                        (error)="markPhotoFailed(row.original.profileKey)"
+                      />
                     } @else {
                       <span class="mini-avatar">{{ initials(row.original) }}</span>
                     }

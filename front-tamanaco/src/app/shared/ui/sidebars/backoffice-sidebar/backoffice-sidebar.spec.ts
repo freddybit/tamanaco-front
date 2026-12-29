@@ -81,7 +81,7 @@ describe('BackofficeSidebar (SPEC-015 & SPEC-018)', () => {
     expect(brandLink).toBeTruthy();
     expect(brandLink?.getAttribute('href')).toBe('/backoffice/tournaments');
     expect(brandLink?.getAttribute('title')).toBe('Tamanaco Asociación Deportiva');
-    expect(logoImg?.getAttribute('src')).toBe('/images/logos/tamanaco-logo.png');
+    expect(logoImg?.getAttribute('src')).toBe('/images/logos/tamanaco-logo.webp');
     expect(brandLink?.textContent).toContain('Tamanaco');
     expect(brandLink?.textContent).toContain('Asociación Deportiva');
   });

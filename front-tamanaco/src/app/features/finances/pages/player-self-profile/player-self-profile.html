@@ -273,12 +273,12 @@
             <article class="ui-card tour-card" [style]="buildThemeVars(tour)">
               <header class="tour-hero" [class.has-banner]="!!tour.bannerUrl">
                 @if (tour.bannerUrl) {
-                  <img class="tour-banner-bg" [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" />
+                  <img class="tour-banner-bg" [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" loading="lazy" decoding="async" appImgFallback="hide" />
                   <div class="tour-banner-scrim" aria-hidden="true"></div>
                 }
                 <div class="tour-hero-inner">
                   <div class="tour-logo-sm">
-                    <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" />
+                    <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" width="40" height="40" loading="lazy" decoding="async" appImgFallback />
                   </div>
                   <div>
                     <h2>{{ tour.tourName }}</h2>
@@ -297,7 +297,7 @@
               @if (tour.sponsorImageUrl) {
                 <div class="tour-sponsor">
                   <span>Patrocinado por</span>
-                  <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" />
+                  <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" loading="lazy" decoding="async" appImgFallback="hide" />
                 </div>
               }
               @for (st of tour.standings; track st.stageKey) {

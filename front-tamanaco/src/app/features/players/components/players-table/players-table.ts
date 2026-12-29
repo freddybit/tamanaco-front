@@ -27,6 +27,17 @@ export class PlayersTable {
 
   readonly players = input.required<Player[]>();
   readonly deletePlayer = output<PlayerTable>();
+  readonly failedPhotoKeys = signal<Set<number>>(new Set());
+
+  hasValidPhoto(row: PlayerTable): boolean {
+    return Boolean(row.photoOneUrl || row.photoOne) && !this.failedPhotoKeys().has(row.profileKey);
+  }
+
+  markPhotoFailed(profileKey: number): void {
+    const next = new Set(this.failedPhotoKeys());
+    next.add(profileKey);
+    this.failedPhotoKeys.set(next);
+  }
 
   readonly dataPlayers = computed<PlayerTable[]>(() => {
     return this.players().map((player) => {
