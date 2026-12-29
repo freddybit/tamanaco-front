@@ -935,3 +935,52 @@ textarea {
     font-size: 0.74rem;
   }
 }
+
+/* Match Flyer Modal outer layout (keeps match-flyer-modal.css < 4 kB) */
+app-match-flyer-modal .ly {
+  display: grid;
+  grid-template-columns: minmax(0, min(330px, 46%)) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  min-width: 0;
+}
+
+app-match-flyer-modal .pv,
+app-match-flyer-modal .ctl,
+app-match-flyer-modal .mc {
+  min-width: 0;
+  max-width: 100%;
+}
+
+app-match-flyer-modal .ctl,
+app-match-flyer-modal .ov,
+app-match-flyer-modal .act,
+app-match-flyer-modal .mc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+app-match-flyer-modal .mc {
+  padding: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  gap: 6px;
+}
+
+app-match-flyer-modal .mc p {
+  margin: 0;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  app-match-flyer-modal .ly {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  app-match-flyer-modal .mf {
+    max-width: min(280px, 100%);
+  }
+}
