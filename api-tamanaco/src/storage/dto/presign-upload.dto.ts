@@ -1,4 +1,4 @@
-import { Equals, IsIn, IsInt, Min } from 'class-validator';
+import { Equals, IsIn, IsInt, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import type { MediaPurpose } from '../entities/media-object.entity';
 
@@ -25,5 +25,8 @@ export class PresignUploadDto {
   @Type(() => Number)
   @IsInt({ message: 'fileSize debe ser un entero en bytes' })
   @Min(1, { message: 'fileSize debe ser mayor que 0' })
+  @Max(DEFAULT_MAX_FILE_SIZE_BYTES, {
+    message: `fileSize no puede exceder ${DEFAULT_MAX_FILE_SIZE_BYTES} bytes`,
+  })
   fileSize!: number;
 }

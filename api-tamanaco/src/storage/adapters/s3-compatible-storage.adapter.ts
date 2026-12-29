@@ -137,6 +137,8 @@ export class S3CompatibleStorageAdapter implements ObjectStoragePort {
       return { deleted: [], failed: [] };
     }
 
+    this.getClientOrThrow();
+
     const deleted: string[] = [];
     const failed: string[] = [];
 

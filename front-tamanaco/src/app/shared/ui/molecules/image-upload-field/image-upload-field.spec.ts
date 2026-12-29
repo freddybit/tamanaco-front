@@ -40,4 +40,45 @@ describe('ImageUploadField (SPEC-031 / SPEC-033)', () => {
     const alert = fixture.nativeElement.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('Navegador no soporta WebP');
   });
+
+  it('reverts preview to initialPreview when status transitions to error (never shows failed local blob)', () => {
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    fixture.componentRef.setInput(
+      'initialPreview',
+      'https://cdn.tamanaco.test/players/confirmed.webp',
+    );
+    fixture.componentInstance.localPreviewUrl.set('blob:failed-upload');
+    fixture.componentRef.setInput('status', 'uploading');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.preview-box img')?.getAttribute('src')).toBe(
+      'blob:failed-upload',
+    );
+
+    fixture.componentRef.setInput('status', 'error');
+    fixture.componentRef.setInput('externalError', 'Falló compresión WebP');
+    fixture.detectChanges();
+
+    expect(revokeSpy).toHaveBeenCalledWith('blob:failed-upload');
+    expect(fixture.componentInstance.localPreviewUrl()).toBeNull();
+    expect(fixture.nativeElement.querySelector('.preview-box img')?.getAttribute('src')).toBe(
+      'https://cdn.tamanaco.test/players/confirmed.webp',
+    );
+    revokeSpy.mockRestore();
+  });
+
+  it('rejects empty files and disallowed mime types', () => {
+    fixture.detectChanges();
+    const emptyFile = new File([], 'empty.png', { type: 'image/png' });
+    const emitSpy = vi.fn();
+    fixture.componentInstance.fileSelected.subscribe(emitSpy);
+
+    const inputEl = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(inputEl, 'files', { value: [emptyFile], configurable: true });
+    inputEl.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(emitSpy).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('vacío');
+  });
 });

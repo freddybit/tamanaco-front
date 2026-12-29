@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   HttpException,
   HttpStatus,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { QueryRunner } from 'typeorm';
@@ -62,6 +63,10 @@ describe('StorageService (SPEC-033)', () => {
         ...data,
       })),
       findByObjectKey: jest.fn().mockResolvedValue(null),
+      findByObjectKeyWithRunner: jest.fn().mockResolvedValue(null),
+      saveWithRunner: jest
+        .fn()
+        .mockImplementation(async (_runner, entity) => entity),
       countActivePendingByProfile: jest.fn().mockResolvedValue(0),
       findOrphansForCleanup: jest.fn().mockResolvedValue([]),
       deleteByObjectKeys: jest.fn().mockResolvedValue(0),
@@ -180,7 +185,7 @@ describe('StorageService (SPEC-033)', () => {
         uploadedByProfileKey: staffUser.profileKey,
         expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       });
-      queryRunner.manager.findOne.mockResolvedValue(pending);
+      mediaRepo.findByObjectKeyWithRunner.mockResolvedValue(pending);
 
       const saved = await service.confirmObjectWithRunner(
         queryRunner as unknown as QueryRunner,
@@ -193,13 +198,18 @@ describe('StorageService (SPEC-033)', () => {
         },
       );
 
+      expect(mediaRepo.findByObjectKeyWithRunner).toHaveBeenCalledWith(
+        queryRunner,
+        'players/p1.webp',
+        true,
+      );
       expect(saved.status).toBe('CONFIRMED');
       expect(saved.entityType).toBe('player');
       expect(saved.entityKey).toBe(42);
     });
 
     it('rejects missing, already CONFIRMED, PENDING_DELETE, wrong purpose, and foreign owner', async () => {
-      queryRunner.manager.findOne.mockResolvedValueOnce(null);
+      mediaRepo.findByObjectKeyWithRunner.mockResolvedValueOnce(null);
       await expect(
         service.confirmObjectWithRunner(queryRunner as unknown as QueryRunner, {
           objectKey: 'players/missing.webp',
@@ -210,7 +220,7 @@ describe('StorageService (SPEC-033)', () => {
         }),
       ).rejects.toThrow(BadRequestException);
 
-      queryRunner.manager.findOne.mockResolvedValueOnce(
+      mediaRepo.findByObjectKeyWithRunner.mockResolvedValueOnce(
         new MediaObject({
           objectKey: 'players/c.webp',
           purpose: 'player-photo',
@@ -227,7 +237,7 @@ describe('StorageService (SPEC-033)', () => {
         }),
       ).rejects.toThrow(ConflictException);
 
-      queryRunner.manager.findOne.mockResolvedValueOnce(
+      mediaRepo.findByObjectKeyWithRunner.mockResolvedValueOnce(
         new MediaObject({
           objectKey: 'players/d.webp',
           purpose: 'player-photo',
@@ -244,7 +254,7 @@ describe('StorageService (SPEC-033)', () => {
         }),
       ).rejects.toThrow(ConflictException);
 
-      queryRunner.manager.findOne.mockResolvedValueOnce(
+      mediaRepo.findByObjectKeyWithRunner.mockResolvedValueOnce(
         new MediaObject({
           objectKey: 'players/other.webp',
           purpose: 'player-photo',
@@ -266,6 +276,14 @@ describe('StorageService (SPEC-033)', () => {
   });
 
   describe('cleanupOrphans & deleteObjectsBestEffort', () => {
+    it('throws 503 ServiceUnavailableException when storage is not configured and dryRun is false', async () => {
+      storagePort.isConfigured.mockReturnValue(false);
+      await expect(
+        service.cleanupOrphans({ dryRun: false }),
+      ).rejects.toThrow(ServiceUnavailableException);
+      expect(mediaRepo.findOrphansForCleanup).not.toHaveBeenCalled();
+    });
+
     it('supports dryRun without calling deleteObjects or DB delete', async () => {
       mediaRepo.findOrphansForCleanup.mockResolvedValue([
         new MediaObject({ objectKey: 'players/old.webp', status: 'PENDING' }),

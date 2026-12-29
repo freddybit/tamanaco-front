@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, MoreThan, Repository } from 'typeorm';
+import { In, MoreThan, QueryRunner, Repository } from 'typeorm';
 import { MediaObject } from '../entities/media-object.entity';
 
 @Injectable()
@@ -17,6 +17,24 @@ export class MediaObjectRepository {
 
   async findByObjectKey(objectKey: string): Promise<MediaObject | null> {
     return this.repo.findOne({ where: { objectKey } });
+  }
+
+  async findByObjectKeyWithRunner(
+    queryRunner: QueryRunner,
+    objectKey: string,
+    forUpdate = false,
+  ): Promise<MediaObject | null> {
+    return queryRunner.manager.findOne(MediaObject, {
+      where: { objectKey },
+      ...(forUpdate ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+    });
+  }
+
+  async saveWithRunner(
+    queryRunner: QueryRunner,
+    mediaObject: MediaObject,
+  ): Promise<MediaObject> {
+    return queryRunner.manager.save(MediaObject, mediaObject);
   }
 
   async countActivePendingByProfile(
@@ -39,14 +57,14 @@ export class MediaObjectRepository {
     return this.repo
       .createQueryBuilder('m')
       .where(
-        `(m.status = :pendingStatus AND m.expiresat < :now) OR m.status = :deleteStatus`,
+        `(m.status = :pendingStatus AND m.expiresAt < :now) OR m.status = :deleteStatus`,
         {
           pendingStatus: 'PENDING',
           deleteStatus: 'PENDING_DELETE',
           now,
         },
       )
-      .orderBy('m.createdat', 'ASC')
+      .orderBy('m.createdAt', 'ASC')
       .take(limit)
       .getMany();
   }

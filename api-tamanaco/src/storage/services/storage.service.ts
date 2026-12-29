@@ -7,6 +7,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
@@ -217,9 +218,12 @@ export class StorageService {
     options: ConfirmMediaObjectOptions,
   ): Promise<MediaObject> {
     const cleanKey = options.objectKey.trim();
-    const mediaObject = await queryRunner.manager.findOne(MediaObject, {
-      where: { objectKey: cleanKey },
-    });
+    const mediaObject =
+      await this.mediaObjectRepository.findByObjectKeyWithRunner(
+        queryRunner,
+        cleanKey,
+        true,
+      );
 
     if (!mediaObject) {
       throw new BadRequestException(
@@ -269,7 +273,7 @@ export class StorageService {
     mediaObject.entityKey = options.entityKey;
     mediaObject.updatedAt = now;
 
-    return queryRunner.manager.save(MediaObject, mediaObject);
+    return this.mediaObjectRepository.saveWithRunner(queryRunner, mediaObject);
   }
 
   async markPendingDeleteWithRunner(
@@ -279,15 +283,18 @@ export class StorageService {
     const cleanKey = objectKey.trim();
     if (!this.isManagedObjectKey(cleanKey)) return;
 
-    const mediaObject = await queryRunner.manager.findOne(MediaObject, {
-      where: { objectKey: cleanKey },
-    });
+    const mediaObject =
+      await this.mediaObjectRepository.findByObjectKeyWithRunner(
+        queryRunner,
+        cleanKey,
+        true,
+      );
     if (!mediaObject) return;
 
     if (mediaObject.status !== 'PENDING_DELETE') {
       mediaObject.status = 'PENDING_DELETE';
       mediaObject.updatedAt = new Date();
-      await queryRunner.manager.save(MediaObject, mediaObject);
+      await this.mediaObjectRepository.saveWithRunner(queryRunner, mediaObject);
     }
   }
 
@@ -323,6 +330,11 @@ export class StorageService {
   ): Promise<CleanupOrphansResponse> {
     const limit = dto.limit ?? 100;
     const dryRun = dto.dryRun ?? false;
+    if (!dryRun && !this.storagePort.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'El servicio de almacenamiento de objetos no está configurado en el servidor.',
+      );
+    }
     const now = new Date();
 
     const candidates = await this.mediaObjectRepository.findOrphansForCleanup(

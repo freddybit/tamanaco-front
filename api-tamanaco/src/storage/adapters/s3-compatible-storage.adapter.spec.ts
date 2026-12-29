@@ -53,6 +53,10 @@ describe('S3CompatibleStorageAdapter (SPEC-033)', () => {
         expiresInSeconds: 300,
       }),
     ).rejects.toThrow(ServiceUnavailableException);
+
+    await expect(
+      adapter.deleteObjects(['players/a.webp']),
+    ).rejects.toThrow(ServiceUnavailableException);
   });
 
   it('signs PUT URL with ContentType and ContentLength headers', async () => {

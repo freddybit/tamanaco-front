@@ -1,4 +1,13 @@
-import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { AppIcon } from '../../atoms/app-icon/app-icon';
 
 export type ImageUploadStatus = 'idle' | 'compressing' | 'uploading' | 'done' | 'error';
@@ -29,13 +38,14 @@ export class ImageUploadField {
   readonly isDragging = signal<boolean>(false);
   readonly localError = signal<string | null>(null);
 
-  private readonly allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+  private readonly allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+  private lastInitialPreview: string | null | undefined;
 
-  constructor() {
-    this.destroyRef.onDestroy(() => this.revokeLocalPreview());
-  }
-
-  readonly displayedPreview = computed(() => this.localPreviewUrl() || this.initialPreview());
+  readonly displayedPreview = computed(() =>
+    this.status() === 'error'
+      ? this.initialPreview()
+      : this.localPreviewUrl() || this.initialPreview(),
+  );
   readonly displayedError = computed(() => this.externalError() || this.localError());
   readonly isBusy = computed(
     () => this.status() === 'compressing' || this.status() === 'uploading',
@@ -52,6 +62,25 @@ export class ImageUploadField {
         return '';
     }
   });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.revokeLocalPreview());
+
+    effect(() => {
+      const currentStatus = this.status();
+      if (currentStatus === 'error') {
+        this.revokeLocalPreview();
+      }
+    });
+
+    effect(() => {
+      const preview = this.initialPreview();
+      if (this.lastInitialPreview !== undefined && preview !== this.lastInitialPreview) {
+        this.revokeLocalPreview();
+      }
+      this.lastInitialPreview = preview;
+    });
+  }
 
   onDragOver(event: DragEvent): void {
     event.preventDefault();
@@ -90,6 +119,11 @@ export class ImageUploadField {
     fileInput.click();
   }
 
+  onDropzoneKeydown(event: Event, fileInput: HTMLInputElement): void {
+    event.preventDefault();
+    this.openPicker(fileInput);
+  }
+
   removeImage(event: Event): void {
     event.stopPropagation();
     if (this.disabled() || this.isBusy()) return;
@@ -104,6 +138,11 @@ export class ImageUploadField {
       this.localError.set(
         'Formato no permitido. Usa únicamente imágenes .JPG, .PNG o .WebP.',
       );
+      return;
+    }
+
+    if (file.size <= 0) {
+      this.localError.set('El archivo seleccionado está vacío.');
       return;
     }
 

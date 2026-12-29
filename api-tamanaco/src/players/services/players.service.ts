@@ -109,8 +109,14 @@ async create(
         birthday: createPlayerDto.birthday ?? null,
         sex: createPlayerDto.sex,
         place_placeKey: createPlayerDto.place_placeKey ?? null,
-        photoOne: createPlayerDto.photoOne ?? null,
-        photoTwo: createPlayerDto.photoTwo ?? null,
+        photoOne:
+          typeof createPlayerDto.photoOne === 'string'
+            ? createPlayerDto.photoOne.trim() || null
+            : null,
+        photoTwo:
+          typeof createPlayerDto.photoTwo === 'string'
+            ? createPlayerDto.photoTwo.trim() || null
+            : null,
         participations: [],
       });
 
@@ -347,8 +353,18 @@ async create(
       if (updatePlayerDto.place_placeKey !== undefined) {
         scalarPatch.place_placeKey = updatePlayerDto.place_placeKey ?? null;
       }
-      if (updatePlayerDto.photoOne !== undefined) scalarPatch.photoOne = updatePlayerDto.photoOne ?? null;
-      if (updatePlayerDto.photoTwo !== undefined) scalarPatch.photoTwo = updatePlayerDto.photoTwo ?? null;
+      if (updatePlayerDto.photoOne !== undefined) {
+        scalarPatch.photoOne =
+          typeof updatePlayerDto.photoOne === 'string'
+            ? updatePlayerDto.photoOne.trim() || null
+            : null;
+      }
+      if (updatePlayerDto.photoTwo !== undefined) {
+        scalarPatch.photoTwo =
+          typeof updatePlayerDto.photoTwo === 'string'
+            ? updatePlayerDto.photoTwo.trim() || null
+            : null;
+      }
 
       if (Object.keys(scalarPatch).length > 0) {
         await queryRunner.manager.update(Player, { profileKey: id }, scalarPatch);
@@ -475,21 +491,23 @@ async create(
         const previousKeys = [
           existingPlayer.photoOne,
           existingPlayer.photoTwo,
-        ].filter((k): k is string => this.isManagedKey(k));
+        ]
+          .filter((k): k is string => this.isManagedKey(k))
+          .map((k) => k.trim());
         const previousKeySet = new Set(previousKeys);
 
         const nextPhotoOne =
           updatePlayerDto.photoOne !== undefined
-            ? (updatePlayerDto.photoOne ?? null)
+            ? (scalarPatch.photoOne ?? null)
             : (existingPlayer.photoOne ?? null);
         const nextPhotoTwo =
           updatePlayerDto.photoTwo !== undefined
-            ? (updatePlayerDto.photoTwo ?? null)
+            ? (scalarPatch.photoTwo ?? null)
             : (existingPlayer.photoTwo ?? null);
 
-        const nextKeys = [nextPhotoOne, nextPhotoTwo].filter((k): k is string =>
-          this.isManagedKey(k),
-        );
+        const nextKeys = [nextPhotoOne, nextPhotoTwo]
+          .filter((k): k is string => this.isManagedKey(k))
+          .map((k) => k.trim());
         const nextKeySet = new Set(nextKeys);
 
         const keysToConfirm = Array.from(nextKeySet).filter(
