@@ -1,0 +1,110 @@
+<app-finance-modal
+  [open]="open()"
+  [title]="'Reemplazar o cambiar ' + nounSingular()"
+  [subtitle]="outgoing() ? (groupName() + ' · Saliente: ' + outgoing()!.label) : ''"
+  size="md"
+  (closed)="closed.emit()"
+>
+  <div class="rp-wrap">
+    <div class="rp-mode-tabs" role="tablist" aria-label="Tipo de cambio">
+      <button
+        type="button"
+        class="rp-tab"
+        [class.active]="mode() === 'replace'"
+        (click)="switchMode('replace')"
+      >
+        Por otro inscrito disponible ({{ replaceCandidates().length }})
+      </button>
+      <button
+        type="button"
+        class="rp-tab"
+        [class.active]="mode() === 'swap'"
+        (click)="switchMode('swap')"
+      >
+        Intercambiar con otro grupo ({{ swapCandidates().length }})
+      </button>
+    </div>
+
+    @if (errorMessage(); as err) {
+      <div class="rp-alert is-err" role="alert">
+        <app-icon name="alert-circle" [size]="15" />
+        <span>{{ err }}</span>
+      </div>
+    }
+
+    @if (mode() === 'replace') {
+      <label class="ui-field">
+        <span class="ui-label">Nuevo {{ nounSingular() }} inscrito en el torneo</span>
+        @if (replaceCandidates().length === 0) {
+          <p class="ui-muted rp-note">
+            Todos los inscritos del torneo ya están asignados en este grupo. Inscribe uno nuevo o usa la pestaña <b>Intercambiar con otro grupo</b>.
+          </p>
+        } @else {
+          <select
+            class="ui-select"
+            [ngModel]="selectedReplaceKey()"
+            (ngModelChange)="selectedReplaceKey.set($event ? +$event : null); confirmReset.set(false)"
+          >
+            <option [ngValue]="null">Selecciona el {{ nounSingular() }} entrante...</option>
+            @for (cand of replaceCandidates(); track cand.partKey) {
+              <option [ngValue]="cand.partKey">{{ cand.label }}</option>
+            }
+          </select>
+        }
+      </label>
+    } @else {
+      <label class="ui-field">
+        <span class="ui-label">{{ nounSingular() === 'pareja' ? 'Pareja' : 'Jugador' }} de otro grupo para intercambiar</span>
+        @if (swapCandidates().length === 0) {
+          <p class="ui-muted rp-note">No hay otros grupos disponibles para intercambiar en esta fase.</p>
+        } @else {
+          <select
+            class="ui-select"
+            [ngModel]="selectedSwapKey()"
+            (ngModelChange)="selectedSwapKey.set($event); confirmReset.set(false)"
+          >
+            <option value="">Selecciona con quién intercambiar...</option>
+            @for (cand of swapCandidates(); track cand.groupStageKey + ':' + cand.participationKey) {
+              <option [value]="cand.groupStageKey + ':' + cand.participationKey">
+                {{ cand.groupName }} — {{ cand.label }}
+              </option>
+            }
+          </select>
+        }
+      </label>
+    }
+
+    @if (affectedPlayedMatches().length === 0) {
+      <div class="rp-alert is-ok" role="status">
+        <app-icon name="check-circle" [size]="16" />
+        <span>Sin partidos jugados para los involucrados: ningún resultado existente se verá afectado.</span>
+      </div>
+    } @else {
+      <div class="rp-alert is-warn" role="alert">
+        <app-icon name="alert-triangle" [size]="16" />
+        <div class="rp-warn-body">
+          <strong>Se borrarán {{ affectedPlayedMatches().length }} resultado(s) y quedarán pendientes por jugar:</strong>
+          <ul>
+            @for (m of affectedPlayedMatches(); track m.matchKey) {
+              <li><span class="ui-badge ui-badge-warning">{{ m.groupName }}</span> {{ m.summary }}</li>
+            }
+          </ul>
+          <label class="rp-confirm-chk">
+            <input type="checkbox" [ngModel]="confirmReset()" (ngModelChange)="confirmReset.set($event)" />
+            <span>Entiendo que se borrarán estos resultados y se recalcularán las tablas y la matriz cruzada.</span>
+          </label>
+        </div>
+      </div>
+    }
+
+    <footer class="rp-actions">
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="submitting()" (click)="closed.emit()">
+        Cancelar
+      </button>
+      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="!canSubmit()" (click)="submit()">
+        <app-icon name="refresh-cw" [size]="14" />
+        <span>{{ submitting() ? 'Aplicando...' : (mode() === 'replace' ? 'Confirmar reemplazo' : 'Confirmar intercambio') }}</span>
+      </button>
+    </footer>
+  </div>
+</app-finance-modal>

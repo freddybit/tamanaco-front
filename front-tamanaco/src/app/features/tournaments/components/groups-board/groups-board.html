@@ -55,12 +55,6 @@
       </div>
     </header>
 
-    @if (swapPick(); as pick) {
-      <div class="swap-banner" role="status">
-        <span>Intercambio: elige el segundo participante para cambiar con <b>{{ pick.label }}</b>.</span>
-        <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="swapPick.set(null)">Cancelar</button>
-      </div>
-    }
     @if (errorMessage(); as errMsg) {
       <app-error-state [message]="errMsg" [compact]="true" (retry)="currentStage() && loadStandings(currentStage()!.tournamentStageKey)" />
     }
@@ -119,7 +113,14 @@
                           <td class="ui-num">{{ r.gamesDiff >= 0 ? '+' : '' }}{{ r.gamesDiff }}</td>
                           <td class="ui-num pts">{{ r.points }}</td>
                           <td class="gb-act">
-                            <button type="button" class="ui-btn ui-btn-sm btn-xs" [class.ui-btn-primary]="swapPick()?.parKey === r.participationKey" [class.ui-btn-secondary]="swapPick()?.parKey !== r.participationKey" (click)="onSwapClick(g.groupStageKey, r.participationKey, r.label)">Swap</button>
+                            <button
+                              type="button"
+                              class="ui-btn ui-btn-secondary ui-btn-sm btn-xs"
+                              title="Reemplaza por otro inscrito o intercambia con otro grupo"
+                              (click)="openReplaceModal(g, r)"
+                            >
+                              Reemplazar / Cambiar
+                            </button>
                           </td>
                         </tr>
                       }
@@ -231,4 +232,19 @@
       </div>
     }
   </app-finance-modal>
+
+  <app-replace-participant-modal
+    [open]="replacingCtx() !== null"
+    [tourKey]="tourKey()"
+    [stageKey]="currentStage()?.tournamentStageKey ?? 0"
+    [groupStageKey]="replacingCtx()?.groupStageKey ?? 0"
+    [groupName]="replacingCtx()?.groupName ?? ''"
+    [modality]="tournament()?.modality ?? 'SINGLES'"
+    [outgoing]="replacingCtx()?.outgoing ?? null"
+    [participations]="participations().length > 0 ? participations() : (tournament()?.participations ?? [])"
+    [allGroups]="standings()?.groups ?? []"
+    [matchesByGroup]="matchesByGroup()"
+    (closed)="replacingCtx.set(null)"
+    (completed)="onReplaceCompleted($event)"
+  />
 </section>

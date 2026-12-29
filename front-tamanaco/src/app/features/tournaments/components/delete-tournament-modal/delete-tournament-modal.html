@@ -1,0 +1,102 @@
+<app-finance-modal
+  [open]="open()"
+  title="Eliminar torneo"
+  [subtitle]="tourName() || 'Confirmación de borrado permanente'"
+  size="md"
+  (closed)="closed.emit()"
+>
+  <div class="del-wrap">
+    <div class="del-danger-banner" role="alert">
+      <app-icon name="alert-triangle" [size]="18" />
+      <div>
+        <strong>Acción irreversible</strong>
+        <p>Esta operación eliminará permanentemente el torneo sin importar su estado, junto con todas sus fases, partidos, resultados, inscripciones y cargos asociados.</p>
+      </div>
+    </div>
+
+    @if (errorMessage(); as err) {
+      <div class="del-err" role="alert">
+        <app-icon name="alert-circle" [size]="15" />
+        <span>{{ err }}</span>
+      </div>
+    }
+
+    @if (loading()) {
+      <app-skeleton variant="form" />
+    } @else if (impact(); as imp) {
+      <div class="del-summary">
+        <div class="del-sum-head">
+          <strong>{{ imp.tourName }}</strong>
+          <span class="ui-badge ui-badge-neutral">{{ statusLabels[imp.status] || imp.status }}</span>
+        </div>
+        <div class="del-metrics">
+          <div class="del-metric"><b>{{ imp.stagesCount }}</b><span>{{ imp.stagesCount === 1 ? 'fase' : 'fases' }}</span></div>
+          <div class="del-metric"><b>{{ imp.matchesCount }}</b><span>{{ imp.matchesCount === 1 ? 'partido' : 'partidos' }}</span></div>
+          <div class="del-metric"><b>{{ imp.playedMatchesCount }}</b><span>{{ imp.playedMatchesCount === 1 ? 'finalizado' : 'finalizados' }}</span></div>
+          <div class="del-metric"><b>{{ imp.participationsCount }}</b><span>{{ imp.participationsCount === 1 ? 'inscripción' : 'inscripciones' }}</span></div>
+          <div class="del-metric"><b>{{ imp.chargesCount }}</b><span>{{ imp.chargesCount === 1 ? 'cargo' : 'cargos' }}</span></div>
+        </div>
+      </div>
+
+      @if (imp.appliedPaymentsCount > 0) {
+        <fieldset class="pay-choice">
+          <legend>
+            ¿Qué deseas hacer con los {{ imp.appliedPaymentsCount }} {{ imp.appliedPaymentsCount === 1 ? 'pago aplicado' : 'pagos aplicados' }}
+            ({{ imp.appliedPaymentsTotalUsd | currency: 'USD' : 'symbol' : '1.2-2' }})?
+          </legend>
+
+          <label class="pay-opt" [class.active]="paymentHandling() === 'KEEP_CREDIT'">
+            <input
+              type="radio"
+              name="paymentHandling"
+              value="KEEP_CREDIT"
+              [ngModel]="paymentHandling()"
+              (ngModelChange)="paymentHandling.set($event)"
+            />
+            <div>
+              <strong>Conservar pagos como saldo a favor <span class="ui-badge ui-badge-success">Recomendado</span></strong>
+              <small>El dinero pagado queda disponible en la cuenta del jugador para futuros cargos. Los cargos del torneo se eliminan y los saldos se recalculan.</small>
+            </div>
+          </label>
+
+          <label class="pay-opt is-destructive" [class.active]="paymentHandling() === 'REVERSE_APPLIED_PAYMENTS'">
+            <input
+              type="radio"
+              name="paymentHandling"
+              value="REVERSE_APPLIED_PAYMENTS"
+              [ngModel]="paymentHandling()"
+              (ngModelChange)="paymentHandling.set($event)"
+            />
+            <div>
+              <strong>Eliminar / descontar pagos aplicados a este torneo</strong>
+              <small>
+                @if (imp.exclusivePaymentsCount > 0) {
+                  Se eliminarán {{ imp.exclusivePaymentsCount }} pago(s) exclusivo(s) de este torneo.
+                }
+                @if (imp.sharedPaymentsCount > 0) {
+                  Se descontará la parte aplicada en {{ imp.sharedPaymentsCount }} pago(s) compartido(s) o con excedente.
+                }
+                Los saldos y estado de morosidad se recalcularán automáticamente.
+              </small>
+            </div>
+          </label>
+        </fieldset>
+      }
+    }
+
+    <footer class="del-actions">
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="submitting()" (click)="closed.emit()">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        class="ui-btn ui-btn-danger ui-btn-sm"
+        [disabled]="loading() || submitting() || !impact()"
+        (click)="confirmDelete()"
+      >
+        <app-icon name="trash-2" [size]="14" />
+        <span>{{ submitting() ? 'Eliminando...' : 'Sí, eliminar torneo' }}</span>
+      </button>
+    </footer>
+  </div>
+</app-finance-modal>

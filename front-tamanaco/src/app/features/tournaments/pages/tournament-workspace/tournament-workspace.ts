@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AuthService } from '../../../auth/services/auth.service';
 import { ToastService } from '../../../../shared/services/toast.service';
@@ -9,6 +9,7 @@ import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skelet
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import type {
+  DeleteTournamentResponse,
   MatchNode,
   PlayerOption,
   TournamentDetail,
@@ -31,6 +32,7 @@ import { GroupsBoard } from '../../components/groups-board/groups-board';
 import { GlobalStandingsTable } from '../../components/global-standings-table/global-standings-table';
 import { BracketTreeSvg } from '../../components/bracket-tree-svg/bracket-tree-svg';
 import { MatchResultModal } from '../../components/match-result-modal/match-result-modal';
+import { DeleteTournamentModal } from '../../components/delete-tournament-modal/delete-tournament-modal';
 
 @Component({
   selector: 'app-tournament-workspace',
@@ -44,6 +46,7 @@ import { MatchResultModal } from '../../components/match-result-modal/match-resu
     GlobalStandingsTable,
     BracketTreeSvg,
     MatchResultModal,
+    DeleteTournamentModal,
     AppIcon,
     AppSkeleton,
     EmptyState,
@@ -55,6 +58,7 @@ import { MatchResultModal } from '../../components/match-result-modal/match-resu
 export class TournamentWorkspace implements OnInit {
   private readonly tournamentsService = inject(TournamentsService);
   private readonly toastService = inject(ToastService);
+  private readonly router = inject(Router);
   readonly authService = inject(AuthService);
 
   readonly id = input.required<string>();
@@ -74,6 +78,7 @@ export class TournamentWorkspace implements OnInit {
   readonly warningsBanner = signal<TournamentWarning[]>([]);
 
   readonly inscriptionModalOpen = signal<boolean>(false);
+  readonly deleteModalOpen = signal<boolean>(false);
   readonly activeMatch = signal<MatchNode | null>(null);
 
   readonly statusLabels = TOURNAMENT_STATUS_LABELS;
@@ -201,5 +206,11 @@ export class TournamentWorkspace implements OnInit {
     this.selectedGroupStageKey.set(stageKey);
     this.activeTab.set('groups');
     this.openRulesRequest.set({ stageKey, seq: ++this.rulesSeq });
+  }
+
+  onTournamentDeleted(res: DeleteTournamentResponse): void {
+    this.deleteModalOpen.set(false);
+    this.toastService.success(res.message || 'Torneo eliminado correctamente.');
+    void this.router.navigate(['/backoffice/tournaments']);
   }
 }

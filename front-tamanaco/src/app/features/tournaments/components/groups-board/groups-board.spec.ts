@@ -172,4 +172,19 @@ describe('GroupsBoard (SPEC-035)', () => {
     expect(el.querySelector('app-global-standings-table')).not.toBeNull();
     expect(el.querySelector('.group-card')).not.toBeNull();
   });
+
+  it('replaces cryptic Swap button with "Reemplazar / Cambiar" opening ReplaceParticipantModal (SPEC-037 Esc. 7)', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const text = el.textContent ?? '';
+    expect(text).toContain('Reemplazar / Cambiar');
+    expect(text).not.toMatch(/\bSwap\b/);
+    expect(component.replacingCtx()).toBeNull();
+
+    const btn = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Reemplazar / Cambiar'),
+    );
+    btn?.click();
+    fixture.detectChanges();
+    expect(component.replacingCtx()?.outgoing.participationKey).toBe(1);
+  });
 });

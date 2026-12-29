@@ -4,21 +4,26 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type {
   CategoryOption,
+  DeleteStageResponse,
+  DeleteTournamentResponse,
   EntryType,
   GlobalStandingsResponse,
   MatchSetScore,
   ParticipationDetail,
   PlayerDetailsApiItem,
   PlayerTournamentView,
+  ReplaceParticipantResponse,
   StageConfig,
   StageControlMode,
   StageFormat,
   StageLinkType,
   StageStandings,
+  TournamentDeleteImpact,
   TournamentDetail,
   TournamentGraph,
   TournamentItem,
   TournamentModality,
+  TournamentPaymentHandling,
   TournamentStatus,
   TournamentTemplateType,
   TournamentWarning,
@@ -92,8 +97,19 @@ export class TournamentsService {
     return this.http.patch<TournamentDetail>(`${this.apiUrl}/${tourKey}`, payload);
   }
 
-  remove(tourKey: number): Observable<{ message: string }> {
-    return this.http.delete<{ message: string }>(`${this.apiUrl}/${tourKey}`);
+  getDeleteImpact(tourKey: number): Observable<TournamentDeleteImpact> {
+    return this.http.get<TournamentDeleteImpact>(`${this.apiUrl}/${tourKey}/delete-impact`);
+  }
+
+  remove(
+    tourKey: number,
+    paymentHandling?: TournamentPaymentHandling,
+  ): Observable<DeleteTournamentResponse> {
+    let params = new HttpParams();
+    if (paymentHandling) {
+      params = params.set('paymentHandling', paymentHandling);
+    }
+    return this.http.delete<DeleteTournamentResponse>(`${this.apiUrl}/${tourKey}`, { params });
   }
 
   getMyTournaments(): Observable<PlayerTournamentView[]> {
@@ -173,8 +189,8 @@ export class TournamentsService {
     return this.http.patch(`${this.apiUrl}/${tourKey}/stages/${stageKey}`, payload);
   }
 
-  deleteStage(tourKey: number, stageKey: number): Observable<any> {
-    return this.http.delete(`${this.apiUrl}/${tourKey}/stages/${stageKey}`);
+  deleteStage(tourKey: number, stageKey: number): Observable<DeleteStageResponse> {
+    return this.http.delete<DeleteStageResponse>(`${this.apiUrl}/${tourKey}/stages/${stageKey}`);
   }
 
   createLink(
@@ -213,6 +229,22 @@ export class TournamentsService {
     return this.http.post(`${this.apiUrl}/${tourKey}/stages/${stageKey}/confirm`, {});
   }
 
+  replaceParticipant(
+    tourKey: number,
+    stageKey: number,
+    payload: {
+      groupStageKey: number;
+      outgoingParticipationKey: number;
+      incomingParticipationKey: number;
+      confirmResetPlayedMatches?: boolean;
+    },
+  ): Observable<ReplaceParticipantResponse> {
+    return this.http.post<ReplaceParticipantResponse>(
+      `${this.apiUrl}/${tourKey}/stages/${stageKey}/replace-participant`,
+      payload,
+    );
+  }
+
   swapParticipants(
     tourKey: number,
     stageKey: number,
@@ -221,6 +253,7 @@ export class TournamentsService {
       sourceParticipationKey: number;
       targetStageKey: number;
       targetParticipationKey: number;
+      confirmResetPlayedMatches?: boolean;
     },
   ): Observable<any> {
     return this.http.post(`${this.apiUrl}/${tourKey}/stages/${stageKey}/swap`, payload);

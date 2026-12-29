@@ -323,3 +323,45 @@ export interface PlayerDetailsApiItem {
     status?: { statusName?: string } | null;
   }>;
 }
+
+export type TournamentPaymentHandling = 'KEEP_CREDIT' | 'REVERSE_APPLIED_PAYMENTS';
+
+export interface TournamentDeleteImpact {
+  tourKey: number;
+  tourName: string;
+  status: TournamentStatus;
+  stagesCount: number;
+  matchesCount: number;
+  playedMatchesCount: number;
+  participationsCount: number;
+  chargesCount: number;
+  appliedPaymentsCount: number;
+  appliedPaymentsTotalUsd: number;
+  exclusivePaymentsCount: number;
+  sharedPaymentsCount: number;
+}
+
+export interface DeleteTournamentResponse {
+  message: string;
+  deletedTourKey: number;
+  paymentHandling: TournamentPaymentHandling;
+  recalculatedAccountsCount: number;
+  deletedPaymentsCount: number;
+  adjustedPaymentsCount: number;
+}
+
+export interface DeleteStageResponse {
+  message: string;
+  deletedStageKey: number;
+  deletedSubStagesCount: number;
+  deletedMatchesCount: number;
+  deletedLinksCount: number;
+}
+
+export interface ReplaceParticipantResponse {
+  groupStageKey: number;
+  outgoingParticipationKey: number;
+  incomingParticipationKey: number;
+  updatedMatches: number;
+  resetMatchesCount: number;
+}

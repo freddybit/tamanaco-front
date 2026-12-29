@@ -9,7 +9,9 @@ import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-st
 import type {
   GroupStandings,
   MatchNode,
+  ParticipationDetail,
   StageStandings,
+  StandingRow,
   TiebreakerCriterion,
   TournamentDetail,
   TournamentGraph,
@@ -23,6 +25,7 @@ import {
   TIEBREAKER_LABELS,
 } from '../../utils/tournament-labels.util';
 import { GlobalStandingsTable } from '../global-standings-table/global-standings-table';
+import { ReplaceParticipantModal } from '../replace-participant-modal/replace-participant-modal';
 
 @Component({
   selector: 'app-groups-board',
@@ -31,6 +34,7 @@ import { GlobalStandingsTable } from '../global-standings-table/global-standings
     ReactiveFormsModule,
     FinanceModal,
     GlobalStandingsTable,
+    ReplaceParticipantModal,
     AppIcon,
     AppSkeleton,
     EmptyState,
@@ -46,6 +50,7 @@ export class GroupsBoard {
   readonly tourKey = input.required<number>();
   readonly graph = input.required<TournamentGraph>();
   readonly tournament = input<TournamentDetail | null>(null);
+  readonly participations = input<ParticipationDetail[]>([]);
   readonly initialStageKey = input<number | null>(null);
   readonly reloadToken = input<number>(0);
   readonly openRulesRequest = input<{ stageKey: number; seq: number } | null>(null);
@@ -64,8 +69,20 @@ export class GroupsBoard {
   readonly tiebreakModalGroup = signal<GroupStandings | null>(null);
   readonly manualRanks = signal<Record<number, number>>({});
   readonly promoteTargetKey = signal<number | null>(null);
-  readonly swapPick = signal<{ stageKey: number; parKey: number; label: string } | null>(null);
+  readonly replacingCtx = signal<{
+    groupStageKey: number;
+    groupName: string;
+    outgoing: StandingRow;
+  } | null>(null);
   readonly addTbChoice = signal<TiebreakerCriterion | ''>('');
+
+  readonly matchesByGroup = computed<Record<number, MatchNode[]>>(() => {
+    const map: Record<number, MatchNode[]> = {};
+    for (const st of this.graph().stages) {
+      map[st.tournamentStageKey] = st.matches ?? [];
+    }
+    return map;
+  });
 
   readonly cfgForm = new FormGroup({
     pointsWin: new FormControl<number>(3, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
@@ -296,37 +313,27 @@ export class GroupsBoard {
       });
   }
 
-  onSwapClick(groupStageKey: number, parKey: number, label: string): void {
-    const first = this.swapPick();
-    if (!first) {
-      this.swapPick.set({ stageKey: groupStageKey, parKey, label });
-      return;
-    }
-    if (first.stageKey === groupStageKey && first.parKey === parKey) {
-      this.swapPick.set(null);
-      return;
-    }
-    const stage = this.currentStage();
-    if (!stage) return;
+  openReplaceModal(group: GroupStandings, row: StandingRow): void {
+    this.replacingCtx.set({
+      groupStageKey: group.groupStageKey,
+      groupName: group.groupName,
+      outgoing: row,
+    });
+  }
 
-    this.tournamentsService
-      .swapParticipants(this.tourKey(), stage.tournamentStageKey, {
-        sourceStageKey: first.stageKey,
-        sourceParticipationKey: first.parKey,
-        targetStageKey: groupStageKey,
-        targetParticipationKey: parKey,
-      })
-      .subscribe({
-        next: () => {
-          this.swapPick.set(null);
-          this.localReload.update((n) => n + 1);
-          this.changed.emit();
-        },
-        error: (err) => {
-          this.swapPick.set(null);
-          this.errorMessage.set(err?.error?.message || 'No se pudo realizar el intercambio.');
-        },
-      });
+  onReplaceCompleted(evt: { mode: 'replace' | 'swap'; resetMatchesCount: number }): void {
+    this.replacingCtx.set(null);
+    this.localReload.update((n) => n + 1);
+    const resetMsg =
+      evt.resetMatchesCount > 0
+        ? ` (${evt.resetMatchesCount} resultado(s) reiniciado(s))`
+        : '';
+    this.toastService.success(
+      (evt.mode === 'replace' ? 'Participante reemplazado' : 'Intercambio realizado') +
+        resetMsg +
+        '.',
+    );
+    this.changed.emit();
   }
 
   promote(): void {

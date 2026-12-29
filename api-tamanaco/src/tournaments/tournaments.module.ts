@@ -33,6 +33,7 @@ import { Double } from '../players/entities/double.entity';
 import { PlayerDouble } from '../players/entities/player-double.entity';
 import { Account } from '../payments/entities/account.entity';
 import { Charge } from '../payments/entities/charge.entity';
+import { Payment } from '../payments/entities/payment.entity';
 import { PaymentAllocation } from '../payments/entities/payment-allocation.entity';
 import { PlayerTennisCategory } from '../tennis-categories/entities/player-tennis-category.entity';
 
@@ -57,6 +58,7 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
       PlayerDouble,
       Account,
       Charge,
+      Payment,
       PaymentAllocation,
       PlayerTennisCategory,
     ]),

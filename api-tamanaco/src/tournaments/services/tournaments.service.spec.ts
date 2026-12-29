@@ -6,16 +6,23 @@ import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 import { StorageService } from '../../storage/services/storage.service';
 import { CreateTournamentDto } from '../dto/create-tournament.dto';
 import { UpdateTournamentDto } from '../dto/update-tournament.dto';
+import { DeleteTournamentQueryDto } from '../dto/delete-tournament-query.dto';
 import { TournamentsService } from './tournaments.service';
 import { TournamentRepository } from '../repositories/tournament.repository';
 import { Tournament } from '../entities/tournament.entity';
+import { TournamentStage } from '../entities/tournament-stage.entity';
+import { Participation } from '../entities/participation.entity';
 import { Match } from '../entities/match.entity';
+import { Charge } from '../../payments/entities/charge.entity';
+import { Payment } from '../../payments/entities/payment.entity';
+import { FinancesLedgerService } from '../../payments/services/finances-ledger.service';
 
 describe('TournamentsService (SPEC-019 / SPEC-034)', () => {
   let service: TournamentsService;
   let repo: jest.Mocked<TournamentRepository>;
   let matchRepo: jest.Mocked<Repository<Match>>;
   let storageService: jest.Mocked<StorageService>;
+  let ledgerService: jest.Mocked<FinancesLedgerService>;
   let queryRunner: any;
   let dataSource: DataSource;
 
@@ -86,7 +93,13 @@ describe('TournamentsService (SPEC-019 / SPEC-034)', () => {
       deleteObjectsBestEffort: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<StorageService>;
 
+    ledgerService = {
+      lockAccount: jest.fn().mockResolvedValue({}),
+      recalculateAccountAndPlayerStatus: jest.fn().mockResolvedValue({}),
+    } as unknown as jest.Mocked<FinancesLedgerService>;
+
     queryRunner = {
+      isTransactionActive: true,
       connect: jest.fn(),
       startTransaction: jest.fn(),
       commitTransaction: jest.fn(),
@@ -94,6 +107,8 @@ describe('TournamentsService (SPEC-019 / SPEC-034)', () => {
       release: jest.fn(),
       manager: {
         create: jest.fn((_e, d) => d),
+        find: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
         save: jest.fn(async (_e, d) => ({ tourKey: 1, ...d })),
         update: jest.fn().mockResolvedValue({ affected: 1 }),
         delete: jest.fn().mockResolvedValue({ affected: 1 }),
@@ -102,9 +117,16 @@ describe('TournamentsService (SPEC-019 / SPEC-034)', () => {
 
     dataSource = {
       createQueryRunner: jest.fn(() => queryRunner),
+      manager: queryRunner.manager,
     } as unknown as DataSource;
 
-    service = new TournamentsService(repo, matchRepo, dataSource, storageService);
+    service = new TournamentsService(
+      repo,
+      matchRepo,
+      dataSource,
+      storageService,
+      ledgerService,
+    );
   });
 
   it('rejects endDate before startDate with 400 BadRequest', async () => {
@@ -258,21 +280,195 @@ describe('TournamentsService (SPEC-019 / SPEC-034)', () => {
     await expect(service.remove(999)).rejects.toThrow(NotFoundException);
   });
 
-  it('blocks deletion with 409 if tournament has played matches', async () => {
-    repo.findById.mockResolvedValue(baseTournament());
+  it('allows free deletion of IN_PROGRESS tournament with played matches and KEEP_CREDIT default (SPEC-037 Esc. 1)', async () => {
+    repo.findById.mockResolvedValue(
+      baseTournament({
+        status: 'IN_PROGRESS',
+        logo: 'tournaments/logos/old.webp',
+      }),
+    );
+    queryRunner.manager.find.mockImplementation(async (entity: any) => {
+      if (entity === Charge) {
+        return [
+          {
+            chargeKey: 100,
+            account_accountKey: 20,
+            paymentAllocations: [{ payment_paymentKey: 500, charge_chargeKey: 100, amountApplied: 50 }],
+          },
+          {
+            chargeKey: 101,
+            account_accountKey: 10,
+            paymentAllocations: [{ payment_paymentKey: 501, charge_chargeKey: 101, amountApplied: 30 }],
+          },
+        ];
+      }
+      return [];
+    });
+
+    const callOrder: string[] = [];
+    queryRunner.commitTransaction.mockImplementation(async () => {
+      callOrder.push('commit');
+    });
+    storageService.deleteObjectsBestEffort.mockImplementation(async () => {
+      callOrder.push('delete-nos');
+    });
+
+    const res = await service.remove(1);
+
+    expect(res).toEqual({
+      message: 'Torneo #1 eliminado exitosamente',
+      deletedTourKey: 1,
+      paymentHandling: 'KEEP_CREDIT',
+      recalculatedAccountsCount: 2,
+      deletedPaymentsCount: 0,
+      adjustedPaymentsCount: 0,
+    });
+    // Accounts locked in ASC order to avoid deadlocks
+    expect(ledgerService.lockAccount.mock.calls.map((c) => c[1])).toEqual([10, 20]);
+    expect(queryRunner.manager.delete).not.toHaveBeenCalledWith(Payment, expect.anything());
+    expect(queryRunner.manager.delete).toHaveBeenCalledWith(Tournament, { tourKey: 1 });
+    expect(ledgerService.recalculateAccountAndPlayerStatus).toHaveBeenCalledTimes(2);
+    expect(storageService.markPendingDeleteWithRunner).toHaveBeenCalledWith(
+      queryRunner,
+      'tournaments/logos/old.webp',
+    );
+    expect(callOrder).toEqual(['commit', 'delete-nos']);
+  });
+
+  it('deletes exclusive payment and proportionally adjusts shared VES payment on REVERSE_APPLIED_PAYMENTS', async () => {
+    repo.findById.mockResolvedValue(baseTournament({ status: 'COMPLETED' }));
+    queryRunner.manager.find.mockImplementation(async (entity: any) => {
+      if (entity === Charge) {
+        return [
+          {
+            chargeKey: 100,
+            account_accountKey: 10,
+            paymentAllocations: [{ payment_paymentKey: 500, charge_chargeKey: 100, amountApplied: 50 }],
+          },
+          {
+            chargeKey: 101,
+            account_accountKey: 12,
+            paymentAllocations: [{ payment_paymentKey: 501, charge_chargeKey: 101, amountApplied: 40 }],
+          },
+        ];
+      }
+      if (entity === Payment) {
+        return [
+          {
+            paymentKey: 500,
+            paymentAmount: 50,
+            originalAmount: 50,
+            badge: 'USD',
+            paymentAllocations: [{ payment_paymentKey: 500, charge_chargeKey: 100, amountApplied: 50 }],
+          },
+          {
+            paymentKey: 501,
+            paymentAmount: 100,
+            originalAmount: 4000,
+            badge: 'VES',
+            paymentAllocations: [
+              { payment_paymentKey: 501, charge_chargeKey: 101, amountApplied: 40 },
+              { payment_paymentKey: 501, charge_chargeKey: 999, amountApplied: 60 },
+            ],
+          },
+        ];
+      }
+      return [];
+    });
+
+    const res = await service.remove(1, 'REVERSE_APPLIED_PAYMENTS');
+
+    expect(res.paymentHandling).toBe('REVERSE_APPLIED_PAYMENTS');
+    expect(res.deletedPaymentsCount).toBe(1);
+    expect(res.adjustedPaymentsCount).toBe(1);
+    expect(res.recalculatedAccountsCount).toBe(2);
+    expect(queryRunner.manager.delete).toHaveBeenCalledWith(Payment, { paymentKey: 500 });
+    expect(queryRunner.manager.update).toHaveBeenCalledWith(
+      Payment,
+      { paymentKey: 501 },
+      { paymentAmount: 60, originalAmount: 2400 },
+    );
+    expect(queryRunner.manager.delete).toHaveBeenCalledWith(Tournament, { tourKey: 1 });
+  });
+
+  it('computes delete impact with exclusive vs shared applied payments', async () => {
+    repo.findById.mockResolvedValue(baseTournament({ status: 'IN_PROGRESS' }));
+    queryRunner.manager.find.mockImplementation(async (entity: any) => {
+      if (entity === TournamentStage) return [{ tournamentStageKey: 1 }, { tournamentStageKey: 2 }];
+      if (entity === Charge) {
+        return [
+          {
+            chargeKey: 10,
+            account_accountKey: 5,
+            paymentAllocations: [
+              { payment_paymentKey: 1, charge_chargeKey: 10, amountApplied: 50 },
+              { payment_paymentKey: 2, charge_chargeKey: 10, amountApplied: 25 },
+            ],
+          },
+        ];
+      }
+      if (entity === Payment) {
+        return [
+          {
+            paymentKey: 1,
+            paymentAmount: 50,
+            paymentAllocations: [{ payment_paymentKey: 1, charge_chargeKey: 10, amountApplied: 50 }],
+          },
+          {
+            paymentKey: 2,
+            paymentAmount: 60,
+            paymentAllocations: [
+              { payment_paymentKey: 2, charge_chargeKey: 10, amountApplied: 25 },
+              { payment_paymentKey: 2, charge_chargeKey: 99, amountApplied: 35 },
+            ],
+          },
+        ];
+      }
+      return [];
+    });
+    queryRunner.manager.count.mockImplementation(async (entity: any) => {
+      if (entity === Participation) return 8;
+      return 0;
+    });
     matchRepo.find.mockResolvedValue([
       {
-        matchKey: 5,
-        recordStatusMatches: [
-          {
-            recordStatusMatchKey: 1,
-            dateRecordStatusMatch: new Date(),
-            matchStatus: { statusName: 'COMPLETED' },
-          },
-        ],
+        matchKey: 1,
+        recordStatusMatches: [{ dateRecordStatusMatch: new Date(), matchStatus: { statusName: 'COMPLETED' } }],
+      } as any,
+      {
+        matchKey: 2,
+        recordStatusMatches: [{ dateRecordStatusMatch: new Date(), matchStatus: { statusName: 'PENDING' } }],
       } as any,
     ]);
-    await expect(service.remove(1)).rejects.toThrow(ConflictException);
+
+    const impact = await service.getDeleteImpact(1);
+    expect(impact).toEqual({
+      tourKey: 1,
+      tourName: 'Copa Tamanaco',
+      status: 'IN_PROGRESS',
+      stagesCount: 2,
+      matchesCount: 2,
+      playedMatchesCount: 1,
+      participationsCount: 8,
+      chargesCount: 1,
+      appliedPaymentsCount: 2,
+      appliedPaymentsTotalUsd: 75,
+      exclusivePaymentsCount: 1,
+      sharedPaymentsCount: 1,
+    });
+  });
+
+  it('validates DeleteTournamentQueryDto values', async () => {
+    const valid = plainToInstance(DeleteTournamentQueryDto, {
+      paymentHandling: 'REVERSE_APPLIED_PAYMENTS',
+    });
+    expect(await validate(valid)).toHaveLength(0);
+
+    const invalid = plainToInstance(DeleteTournamentQueryDto, {
+      paymentHandling: 'INVALID_OPTION',
+    });
+    const errors = await validate(invalid);
+    expect(errors.some((e) => e.property === 'paymentHandling')).toBe(true);
   });
 
   describe('DTO validation (CreateTournamentDto / UpdateTournamentDto)', () => {

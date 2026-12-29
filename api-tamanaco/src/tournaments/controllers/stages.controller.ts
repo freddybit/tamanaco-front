@@ -16,6 +16,7 @@ import {
   CreateStageDto,
   CreateStageLinkDto,
   GenerateStageDto,
+  ReplaceGroupParticipantDto,
   SwapParticipantsDto,
   UpdateManualMatchDto,
   UpdateStageDto,
@@ -130,6 +131,16 @@ export class StagesController {
     @Param('stageKey', ParseIntPipe) stageKey: number,
   ) {
     return this.stageEngineService.confirmStage(tourKey, stageKey);
+  }
+
+  @RequirePermissions('tournaments:update')
+  @Post('stages/:stageKey/replace-participant')
+  replaceParticipant(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Param('stageKey', ParseIntPipe) stageKey: number,
+    @Body() dto: ReplaceGroupParticipantDto,
+  ) {
+    return this.stageEngineService.replaceParticipant(tourKey, stageKey, dto);
   }
 
   @RequirePermissions('tournaments:update')

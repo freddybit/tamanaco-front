@@ -4,6 +4,12 @@
       <app-icon name="arrow-left" [size]="15" />
       <span>Volver a Torneos</span>
     </a>
+    @if (tournament() && authService.hasPermission('tournaments:delete')) {
+      <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-sm" (click)="deleteModalOpen.set(true)">
+        <app-icon name="trash-2" [size]="14" />
+        <span>Eliminar torneo</span>
+      </button>
+    }
   </div>
 
   @if (errorMessage(); as errMsg) {
@@ -144,6 +150,7 @@
     } @else if (activeTab() === 'pipeline') {
       <app-stage-pipeline-map
         [tourKey]="tour.tourKey"
+        [modality]="tour.modality"
         [graph]="graph()"
         [participations]="tour.participations"
         (changed)="reloadAll()"
@@ -154,6 +161,7 @@
         [tourKey]="tour.tourKey"
         [graph]="graph()"
         [tournament]="tour"
+        [participations]="tour.participations"
         [initialStageKey]="selectedGroupStageKey()"
         [reloadToken]="reloadCounter()"
         [openRulesRequest]="openRulesRequest()"
@@ -215,6 +223,14 @@
       [allowManualSlots]="canEditActiveMatch()"
       (closed)="activeMatch.set(null)"
       (saved)="reloadAll()"
+    />
+
+    <app-delete-tournament-modal
+      [open]="deleteModalOpen()"
+      [tourKey]="tour.tourKey"
+      [tourName]="tour.tourName"
+      (closed)="deleteModalOpen.set(false)"
+      (deleted)="onTournamentDeleted($event)"
     />
   }
 </article>

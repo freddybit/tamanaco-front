@@ -18,8 +18,10 @@ import {
   ImageUploadStatus,
 } from '../../../../shared/ui/molecules/image-upload-field/image-upload-field';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
+import { DeleteTournamentModal } from '../../components/delete-tournament-modal/delete-tournament-modal';
 import type {
   CategoryOption,
+  DeleteTournamentResponse,
   TournamentItem,
   TournamentModality,
   TournamentStatus,
@@ -61,6 +63,7 @@ const SLOT_PURPOSE_MAP: Record<TournamentImageSlot, MediaUploadPurpose> = {
     ReactiveFormsModule,
     RouterLink,
     FinanceModal,
+    DeleteTournamentModal,
     ImageUploadField,
     AppIcon,
     AppSkeleton,
@@ -89,6 +92,7 @@ export class ManageTournaments implements OnInit {
   readonly errorMessage = signal<string | null>(null);
 
   readonly modalOpen = signal<boolean>(false);
+  readonly deletingTournament = signal<TournamentItem | null>(null);
   readonly editingTourKey = signal<number | null>(null);
   readonly editingHasParticipants = signal<boolean>(false);
   readonly isSubmitting = signal<boolean>(false);
@@ -378,6 +382,12 @@ export class ManageTournaments implements OnInit {
   closeModal(): void {
     this.cancelAllUploads();
     this.modalOpen.set(false);
+  }
+
+  onTournamentDeleted(res: DeleteTournamentResponse): void {
+    this.deletingTournament.set(null);
+    this.toastService.success(res.message || 'Torneo eliminado correctamente.');
+    this.loadTournaments();
   }
 
   saveTournament(): void {
