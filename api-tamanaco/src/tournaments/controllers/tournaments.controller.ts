@@ -27,8 +27,11 @@ export class TournamentsController {
 
   @RequirePermissions('tournaments:create')
   @Post()
-  create(@Body() createTournamentDto: CreateTournamentDto) {
-    return this.tournamentsService.create(createTournamentDto);
+  create(
+    @Body() createTournamentDto: CreateTournamentDto,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.tournamentsService.create(createTournamentDto, user);
   }
 
   @RequirePermissions('tournaments:read')
@@ -55,8 +58,9 @@ export class TournamentsController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateTournamentDto: UpdateTournamentDto,
+    @CurrentUser() user: AuthUserDto,
   ) {
-    return this.tournamentsService.update(id, updateTournamentDto);
+    return this.tournamentsService.update(id, updateTournamentDto, user);
   }
 
   @RequirePermissions('tournaments:delete')

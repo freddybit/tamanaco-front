@@ -1,13 +1,22 @@
 import { DatePipe, CurrencyPipe } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { AuthService } from '../../../auth/services/auth.service';
+import {
+  MediaUploadPurpose,
+  StorageUploadService,
+} from '../../../../shared/services/storage-upload.service';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
+import {
+  ImageUploadField,
+  ImageUploadStatus,
+} from '../../../../shared/ui/molecules/image-upload-field/image-upload-field';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
 import type {
   CategoryOption,
@@ -17,17 +26,58 @@ import type {
 } from '../../models/tournament.model';
 import { TournamentsService } from '../../services/tournaments.service';
 import { MODALITY_LABELS, TOURNAMENT_STATUS_LABELS } from '../../utils/tournament-labels.util';
+import {
+  buildTournamentThemeVars,
+  DEFAULT_TOURNAMENT_LOGO_URL,
+  DEFAULT_TOURNAMENT_PRIMARY_COLOR,
+  getContrastTextColor,
+  isValidHexColor,
+  normalizeHexColor,
+  resolveTournamentLogoUrl,
+} from '../../utils/tournament-theme.util';
+
+type TournamentImageSlot = 'logo' | 'banner' | 'sponsorImage';
+
+interface SlotUploadState {
+  status: ImageUploadStatus;
+  progress: number;
+  error: string | null;
+}
+
+const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+
+const SLOT_PURPOSE_MAP: Record<TournamentImageSlot, MediaUploadPurpose> = {
+  logo: 'tournament-logo',
+  banner: 'tournament-banner',
+  sponsorImage: 'tournament-sponsor',
+};
 
 @Component({
   selector: 'manage-tournaments',
-  imports: [CurrencyPipe, DatePipe, FormsModule, ReactiveFormsModule, RouterLink, FinanceModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
+  imports: [
+    CurrencyPipe,
+    DatePipe,
+    FormsModule,
+    ReactiveFormsModule,
+    RouterLink,
+    FinanceModal,
+    ImageUploadField,
+    AppIcon,
+    AppSkeleton,
+    EmptyState,
+    ErrorState,
+  ],
   templateUrl: './manage-tournaments.html',
   styleUrl: './manage-tournaments.css',
 })
 export class ManageTournaments implements OnInit {
   private readonly tournamentsService = inject(TournamentsService);
+  private readonly storageUploadService = inject(StorageUploadService);
   private readonly toastService = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly authService = inject(AuthService);
+
+  private readonly uploadSubscriptions = new Map<TournamentImageSlot, Subscription>();
 
   readonly tournaments = signal<TournamentItem[]>([]);
   readonly categories = signal<CategoryOption[]>([]);
@@ -44,6 +94,25 @@ export class ManageTournaments implements OnInit {
   readonly isSubmitting = signal<boolean>(false);
   readonly modalError = signal<string | null>(null);
 
+  readonly logoPreview = signal<string | null>(null);
+  readonly bannerPreview = signal<string | null>(null);
+  readonly sponsorPreview = signal<string | null>(null);
+
+  readonly logoState = signal<SlotUploadState>({ status: 'idle', progress: 0, error: null });
+  readonly bannerState = signal<SlotUploadState>({ status: 'idle', progress: 0, error: null });
+  readonly sponsorState = signal<SlotUploadState>({ status: 'idle', progress: 0, error: null });
+
+  readonly isUploadingMedia = computed(() =>
+    [this.logoState(), this.bannerState(), this.sponsorState()].some(
+      (s) => s.status === 'compressing' || s.status === 'uploading',
+    ),
+  );
+
+  readonly defaultPrimaryColor = DEFAULT_TOURNAMENT_PRIMARY_COLOR;
+  readonly getContrastTextColor = getContrastTextColor;
+  readonly buildThemeVars = buildTournamentThemeVars;
+  readonly resolveLogoUrl = resolveTournamentLogoUrl;
+
   readonly form = new FormGroup({
     tourName: new FormControl<string>('', {
       nonNullable: true,
@@ -59,6 +128,24 @@ export class ManageTournaments implements OnInit {
     categoryKey: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
     startDate: new FormControl<string>('', { nonNullable: true }),
     endDate: new FormControl<string>('', { nonNullable: true }),
+    logo: new FormControl<string>('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(500)],
+    }),
+    banner: new FormControl<string | null>(null, [Validators.maxLength(500)]),
+    sponsorImage: new FormControl<string | null>(null, [Validators.maxLength(500)]),
+    primaryColor: new FormControl<string>(DEFAULT_TOURNAMENT_PRIMARY_COLOR, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(HEX_PATTERN)],
+    }),
+    secondaryColor: new FormControl<string>('', {
+      nonNullable: true,
+      validators: [Validators.pattern(/^$|^#[0-9A-Fa-f]{6}$/)],
+    }),
+    tertiaryColor: new FormControl<string>('', {
+      nonNullable: true,
+      validators: [Validators.pattern(/^$|^#[0-9A-Fa-f]{6}$/)],
+    }),
   });
 
   readonly statusLabels = TOURNAMENT_STATUS_LABELS;
@@ -84,12 +171,37 @@ export class ManageTournaments implements OnInit {
     });
   });
 
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.cancelAllUploads();
+    });
+  }
+
   ngOnInit(): void {
     this.loadTournaments();
     this.tournamentsService.getCategories().subscribe({
       next: (cats) => this.categories.set(cats ?? []),
       error: () => {},
     });
+  }
+
+  private cancelAllUploads(): void {
+    for (const sub of this.uploadSubscriptions.values()) {
+      sub.unsubscribe();
+    }
+    this.uploadSubscriptions.clear();
+  }
+
+  private setSlotState(slot: TournamentImageSlot, state: SlotUploadState): void {
+    if (slot === 'logo') this.logoState.set(state);
+    else if (slot === 'banner') this.bannerState.set(state);
+    else this.sponsorState.set(state);
+  }
+
+  private setSlotPreview(slot: TournamentImageSlot, url: string | null): void {
+    if (slot === 'logo') this.logoPreview.set(url);
+    else if (slot === 'banner') this.bannerPreview.set(url);
+    else this.sponsorPreview.set(url);
   }
 
   onSearch(event: Event): void {
@@ -115,6 +227,7 @@ export class ManageTournaments implements OnInit {
   }
 
   openCreateModal(): void {
+    this.cancelAllUploads();
     this.editingTourKey.set(null);
     this.editingHasParticipants.set(false);
     this.form.controls.modality.enable();
@@ -127,17 +240,32 @@ export class ManageTournaments implements OnInit {
       categoryKey: this.categories()[0]?.catKey ?? null,
       startDate: '',
       endDate: '',
+      logo: '',
+      banner: null,
+      sponsorImage: null,
+      primaryColor: DEFAULT_TOURNAMENT_PRIMARY_COLOR,
+      secondaryColor: '',
+      tertiaryColor: '',
     });
+    this.logoPreview.set(null);
+    this.bannerPreview.set(null);
+    this.sponsorPreview.set(null);
+    this.logoState.set({ status: 'idle', progress: 0, error: null });
+    this.bannerState.set({ status: 'idle', progress: 0, error: null });
+    this.sponsorState.set({ status: 'idle', progress: 0, error: null });
     this.modalError.set(null);
     this.modalOpen.set(true);
   }
 
   openEditModal(tour: TournamentItem): void {
+    this.cancelAllUploads();
     this.editingTourKey.set(tour.tourKey);
     const hasParts = (tour.participantsCount ?? 0) > 0;
     this.editingHasParticipants.set(hasParts);
     if (hasParts) this.form.controls.modality.disable();
     else this.form.controls.modality.enable();
+
+    const logoVal = tour.logo ?? DEFAULT_TOURNAMENT_LOGO_URL;
     this.form.reset({
       tourName: tour.tourName,
       tourDescription: tour.tourDescription ?? '',
@@ -147,9 +275,90 @@ export class ManageTournaments implements OnInit {
       categoryKey: tour.tennisCategory_catKey ?? tour.tennisCategory?.catKey ?? null,
       startDate: tour.startDate ? tour.startDate.slice(0, 10) : '',
       endDate: tour.endDate ? tour.endDate.slice(0, 10) : '',
+      logo: logoVal,
+      banner: tour.banner ?? null,
+      sponsorImage: tour.sponsorImage ?? null,
+      primaryColor: normalizeHexColor(tour.primaryColor) ?? DEFAULT_TOURNAMENT_PRIMARY_COLOR,
+      secondaryColor: normalizeHexColor(tour.secondaryColor) ?? '',
+      tertiaryColor: normalizeHexColor(tour.tertiaryColor) ?? '',
     });
+    this.logoPreview.set(resolveTournamentLogoUrl(tour.logoUrl, logoVal));
+    this.bannerPreview.set(tour.bannerUrl ?? tour.banner ?? null);
+    this.sponsorPreview.set(tour.sponsorImageUrl ?? tour.sponsorImage ?? null);
+    this.logoState.set({ status: 'idle', progress: 0, error: null });
+    this.bannerState.set({ status: 'idle', progress: 0, error: null });
+    this.sponsorState.set({ status: 'idle', progress: 0, error: null });
     this.modalError.set(null);
     this.modalOpen.set(true);
+  }
+
+  onImageSelected(slot: TournamentImageSlot, file: File): void {
+    this.uploadSubscriptions.get(slot)?.unsubscribe();
+    this.setSlotState(slot, { status: 'compressing', progress: 5, error: null });
+
+    const sub = this.storageUploadService
+      .compressAndUpload(file, SLOT_PURPOSE_MAP[slot])
+      .subscribe({
+        next: (evt) => {
+          if (evt.stage === 'uploading') {
+            this.setSlotState(slot, { status: 'uploading', progress: evt.progress, error: null });
+          } else if (evt.stage === 'done' && evt.objectKey) {
+            if (slot === 'logo') {
+              this.form.controls.logo.setValue(evt.objectKey);
+            } else {
+              this.form.controls[slot].setValue(evt.objectKey);
+            }
+            this.setSlotPreview(slot, evt.publicUrl ?? evt.objectKey);
+            this.setSlotState(slot, { status: 'done', progress: 100, error: null });
+          }
+        },
+        error: (err) => {
+          const msg =
+            err?.error?.message || err?.message || 'No se pudo subir la imagen en formato WebP.';
+          this.setSlotState(slot, { status: 'error', progress: 0, error: msg });
+        },
+      });
+
+    this.uploadSubscriptions.set(slot, sub);
+  }
+
+  onImageRemoved(slot: TournamentImageSlot): void {
+    this.uploadSubscriptions.get(slot)?.unsubscribe();
+    this.uploadSubscriptions.delete(slot);
+    if (slot === 'logo') {
+      this.form.controls.logo.setValue('');
+    } else {
+      this.form.controls[slot].setValue(null);
+    }
+    this.setSlotPreview(slot, null);
+    this.setSlotState(slot, { status: 'idle', progress: 0, error: null });
+  }
+
+  pickerValue(controlName: 'primaryColor' | 'secondaryColor' | 'tertiaryColor'): string {
+    const raw = this.form.controls[controlName].value;
+    return isValidHexColor(raw) ? raw.trim().toUpperCase() : DEFAULT_TOURNAMENT_PRIMARY_COLOR;
+  }
+
+  onColorPickerInput(
+    controlName: 'primaryColor' | 'secondaryColor' | 'tertiaryColor',
+    event: Event,
+  ): void {
+    const value = (event.target as HTMLInputElement).value.toUpperCase();
+    this.form.controls[controlName].setValue(value);
+  }
+
+  onHexTextBlur(controlName: 'primaryColor' | 'secondaryColor' | 'tertiaryColor'): void {
+    const val = this.form.controls[controlName].value;
+    const normalized = normalizeHexColor(val);
+    if (normalized) {
+      this.form.controls[controlName].setValue(normalized);
+    } else if (!val.trim() && controlName === 'primaryColor') {
+      this.form.controls.primaryColor.setValue(DEFAULT_TOURNAMENT_PRIMARY_COLOR);
+    }
+  }
+
+  clearOptionalColor(controlName: 'secondaryColor' | 'tertiaryColor'): void {
+    this.form.controls[controlName].setValue('');
   }
 
   resetFilters(): void {
@@ -159,10 +368,28 @@ export class ManageTournaments implements OnInit {
     this.categoryFilter.set('');
   }
 
+  closeModal(): void {
+    this.cancelAllUploads();
+    this.modalOpen.set(false);
+  }
+
   saveTournament(): void {
+    if (this.isUploadingMedia()) {
+      this.modalError.set('Espera a que finalice la subida de imágenes antes de guardar.');
+      return;
+    }
+
     const raw = this.form.getRawValue();
+    const logo = raw.logo.trim();
+    if (!logo) {
+      this.modalError.set('El logo del torneo es obligatorio.');
+      return;
+    }
+
     if (!raw.tourName.trim() || !raw.categoryKey || this.form.invalid) {
-      this.modalError.set('Revisa los campos obligatorios, máximo 100 caracteres y cuota >= 0 (máx. 2 decimales).');
+      this.modalError.set(
+        'Revisa los campos obligatorios, cuota >= 0 y colores en formato hexadecimal #RRGGBB.',
+      );
       return;
     }
     if (raw.startDate && raw.endDate && raw.endDate < raw.startDate) {
@@ -182,6 +409,12 @@ export class ManageTournaments implements OnInit {
       categoryKey: Number(raw.categoryKey),
       startDate: raw.startDate || null,
       endDate: raw.endDate || null,
+      logo,
+      banner: raw.banner?.trim() || null,
+      sponsorImage: raw.sponsorImage?.trim() || null,
+      primaryColor: normalizeHexColor(raw.primaryColor) ?? DEFAULT_TOURNAMENT_PRIMARY_COLOR,
+      secondaryColor: normalizeHexColor(raw.secondaryColor),
+      tertiaryColor: normalizeHexColor(raw.tertiaryColor),
     };
 
     const editingId = this.editingTourKey();

@@ -21,6 +21,10 @@ import {
   MODALITY_LABELS,
   TOURNAMENT_STATUS_LABELS,
 } from '../../utils/tournament-labels.util';
+import {
+  buildTournamentThemeVars,
+  resolveTournamentLogoUrl,
+} from '../../utils/tournament-theme.util';
 import { InscriptionModal } from '../../components/inscription-modal/inscription-modal';
 import { StagePipelineMap } from '../../components/stage-pipeline-map/stage-pipeline-map';
 import { GroupsBoard } from '../../components/groups-board/groups-board';
@@ -69,6 +73,8 @@ export class TournamentWorkspace implements OnInit {
 
   readonly statusLabels = TOURNAMENT_STATUS_LABELS;
   readonly modalityLabels = MODALITY_LABELS;
+  readonly buildThemeVars = buildTournamentThemeVars;
+  readonly resolveLogoUrl = resolveTournamentLogoUrl;
 
   readonly tourKey = computed(() => Number(this.id()));
 

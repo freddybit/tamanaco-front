@@ -137,8 +137,17 @@ CREATE TABLE Tournament (
      status                VARCHAR(30) DEFAULT 'DRAFT' NOT NULL,
      modality              VARCHAR(20) DEFAULT 'SINGLES' NOT NULL,
      defaultFee            NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
+     logo                  TEXT DEFAULT '/images/logos/tamanaco-logo.png' NOT NULL,
+     banner                TEXT,
+     sponsorImage          TEXT,
+     primaryColor          VARCHAR(7) DEFAULT '#041162' NOT NULL,
+     secondaryColor        VARCHAR(7),
+     tertiaryColor         VARCHAR(7),
      TennisCategory_catKey INT NOT NULL,
-     CONSTRAINT Tournament_PK PRIMARY KEY (tourKey)
+     CONSTRAINT Tournament_PK PRIMARY KEY (tourKey),
+     CONSTRAINT Tournament_PrimaryColor_Check CHECK (primaryColor ~ '^#[0-9A-Fa-f]{6}$'),
+     CONSTRAINT Tournament_SecondaryColor_Check CHECK (secondaryColor IS NULL OR secondaryColor ~ '^#[0-9A-Fa-f]{6}$'),
+     CONSTRAINT Tournament_TertiaryColor_Check CHECK (tertiaryColor IS NULL OR tertiaryColor ~ '^#[0-9A-Fa-f]{6}$')
 );
 
 -- Participation (PK Simple)
@@ -467,7 +476,7 @@ CREATE TABLE MediaObject (
      deletedAt            TIMESTAMP,
      CONSTRAINT MediaObject_PK PRIMARY KEY (mediaKey),
      CONSTRAINT MediaObject_ObjectKey_UQ UNIQUE (objectKey),
-     CONSTRAINT MediaObject_Purpose_Check CHECK (purpose IN ('player-photo', 'club-logo', 'tournament-cover')),
+     CONSTRAINT MediaObject_Purpose_Check CHECK (purpose IN ('player-photo', 'club-logo', 'tournament-cover', 'tournament-logo', 'tournament-banner', 'tournament-sponsor')),
      CONSTRAINT MediaObject_Status_Check CHECK (status IN ('PENDING', 'CONFIRMED', 'PENDING_DELETE')),
      CONSTRAINT MediaObject_FileSize_Check CHECK (fileSize > 0)
 );

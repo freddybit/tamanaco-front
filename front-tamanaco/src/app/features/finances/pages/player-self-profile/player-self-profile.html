@@ -270,23 +270,42 @@
           <app-skeleton variant="cards" [count]="2" />
         } @else {
           @for (tour of myTournaments(); track tour.tourKey) {
-            <article class="ui-card tour-card">
-              <div>
-                <h2>{{ tour.tourName }}</h2>
-                <p class="ui-muted">{{ tour.modality }} · {{ tour.categoryName || 'Categoría' }} · {{ tour.myLabel }}</p>
-              </div>
+            <article class="ui-card tour-card" [style]="buildThemeVars(tour)">
+              <header class="tour-hero" [class.has-banner]="!!tour.bannerUrl">
+                @if (tour.bannerUrl) {
+                  <img class="tour-banner-bg" [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" />
+                  <div class="tour-banner-scrim" aria-hidden="true"></div>
+                }
+                <div class="tour-hero-inner">
+                  <div class="tour-logo-sm">
+                    <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" />
+                  </div>
+                  <div>
+                    <h2>{{ tour.tourName }}</h2>
+                    <p class="tour-sub">{{ tour.modality }} · {{ tour.categoryName || 'Categoría' }} · {{ tour.myLabel }}</p>
+                  </div>
+                </div>
+              </header>
+              @if (tour.sponsorImageUrl) {
+                <div class="tour-sponsor">
+                  <span>Patrocinado por</span>
+                  <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" />
+                </div>
+              }
               @for (st of tour.standings; track st.stageKey) {
                 @for (g of st.groups; track g.groupStageKey) {
                   <div>
                     <h3>{{ st.stageName }} — {{ g.groupName }}</h3>
-                    <table class="ui-table">
-                      <thead><tr><th>#</th><th>Participante</th><th>PJ</th><th>G-P</th><th>Pts</th></tr></thead>
-                      <tbody>
-                        @for (r of g.rows; track r.participationKey) {
-                          <tr><td>{{ r.position }}</td><td>{{ r.label }}</td><td>{{ r.played }}</td><td>{{ r.won }}-{{ r.lost }}</td><td><strong>{{ r.points }}</strong></td></tr>
-                        }
-                      </tbody>
-                    </table>
+                    <div class="ui-table-scroll">
+                      <table class="ui-table">
+                        <thead><tr><th>#</th><th>Participante</th><th>PJ</th><th>G-P</th><th>Pts</th></tr></thead>
+                        <tbody>
+                          @for (r of g.rows; track r.participationKey) {
+                            <tr><td>{{ r.position }}</td><td>{{ r.label }}</td><td>{{ r.played }}</td><td>{{ r.won }}-{{ r.lost }}</td><td><strong>{{ r.points }}</strong></td></tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 }
               }

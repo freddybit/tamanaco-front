@@ -124,6 +124,63 @@ describe('StorageService (SPEC-033)', () => {
       expect(result.publicUrl).toContain('https://cdn.tamanaco.test/');
     });
 
+    it('allows STAFF with tournaments:create to presign tournament-logo, tournament-banner, and tournament-sponsor', async () => {
+      const tourStaff: AuthUserDto = {
+        ...staffUser,
+        permissions: ['storage:upload', 'tournaments:create'],
+      };
+
+      const logoRes = await service.presignUpload(
+        { purpose: 'tournament-logo', contentType: 'image/webp', fileSize: 4096 },
+        tourStaff,
+      );
+      expect(storagePort.createPresignedUploadUrl).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          objectKey: expect.stringMatching(/^tournaments\/logos\/.+\.webp$/),
+        }),
+      );
+      expect(logoRes.publicUrl).toContain('https://cdn.tamanaco.test/');
+
+      await service.presignUpload(
+        { purpose: 'tournament-banner', contentType: 'image/webp', fileSize: 8192 },
+        tourStaff,
+      );
+      expect(storagePort.createPresignedUploadUrl).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          objectKey: expect.stringMatching(/^tournaments\/banners\/.+\.webp$/),
+        }),
+      );
+
+      await service.presignUpload(
+        { purpose: 'tournament-sponsor', contentType: 'image/webp', fileSize: 4096 },
+        tourStaff,
+      );
+      expect(storagePort.createPresignedUploadUrl).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          objectKey: expect.stringMatching(/^tournaments\/sponsors\/.+\.webp$/),
+        }),
+      );
+    });
+
+    it('forbids PLAYER from presigning tournament purposes', async () => {
+      const playerUser: AuthUserDto = {
+        profileKey: 9,
+        email: 'player@tamanaco.com',
+        playerKey: 50,
+        displayName: 'Jugador',
+        roles: ['PLAYER'],
+        permissions: ['tournaments:read_self'],
+        player: null,
+      };
+
+      await expect(
+        service.presignUpload(
+          { purpose: 'tournament-logo', contentType: 'image/webp', fileSize: 1024 },
+          playerUser,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
     it('forbids STAFF from presigning club-logo purpose without accounts:manage', async () => {
       await expect(
         service.presignUpload(
@@ -355,10 +412,14 @@ describe('StorageService (SPEC-033)', () => {
     expect(service.resolvePublicUrl('data:image/png;base64,abc')).toBe(
       'data:image/png;base64,abc',
     );
+    expect(service.resolvePublicUrl('/images/logos/tamanaco-logo.png')).toBe(
+      '/images/logos/tamanaco-logo.png',
+    );
     expect(service.resolvePublicUrl('players/1.webp')).toBe(
       'https://cdn.tamanaco.test/players/1.webp',
     );
     expect(service.isManagedObjectKey('players/1.webp')).toBe(true);
+    expect(service.isManagedObjectKey('/images/logos/tamanaco-logo.png')).toBe(false);
     expect(service.isManagedObjectKey('data:image/png;base64,abc')).toBe(false);
     expect(service.isManagedObjectKey('https://old.example/a.png')).toBe(false);
   });

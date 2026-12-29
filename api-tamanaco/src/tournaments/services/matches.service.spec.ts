@@ -31,6 +31,7 @@ describe('MatchesService (SPEC-021)', () => {
         findOne: jest.fn(),
         create: jest.fn((_e, d) => d),
         save: jest.fn(async (_e, d) => d),
+        update: jest.fn().mockResolvedValue({ affected: 1 }),
         delete: jest.fn(),
       },
     };
@@ -66,7 +67,31 @@ describe('MatchesService (SPEC-021)', () => {
     });
   };
 
-  it('determines winner from sets including tie-break and propagates outcome', async () => {
+  const setupDoublesMatch = () => {
+    queryRunner.manager.findOne.mockImplementation(async (entity: any, opts: any) => {
+      if (entity === Match) {
+        if (opts?.lock) {
+          return { matchKey: 20 };
+        }
+        return {
+          matchKey: 20,
+          isBye: false,
+          tournamentStage_tournamentStageKey: 5,
+          tournamentStage: { tournament_tourKey: 2 },
+          playerMatches: [
+            { slotNumber: 1, player_profileKey: null, double_doubleKey: 10 },
+            { slotNumber: 2, player_profileKey: null, double_doubleKey: 11 },
+          ],
+        };
+      }
+      if (entity === Participation) {
+        return { partKey: opts.where.double_doubleKey === 10 ? 201 : 202 };
+      }
+      return null;
+    });
+  };
+
+  it('determines winner from sets including tie-break and propagates outcome using scalar update', async () => {
     setupMatch();
     const res = await service.recordResult(1, 10, {
       status: 'COMPLETED',
@@ -84,12 +109,99 @@ describe('MatchesService (SPEC-021)', () => {
     });
     expect(res.winnerParticipationKey).toBe(101);
     expect(res.affectedMatches).toEqual([200]);
+    expect(queryRunner.manager.update).toHaveBeenCalledWith(
+      Match,
+      { matchKey: 10 },
+      { winnerParticipationKey: 101, isWalkover: false, isRetired: false },
+    );
+    expect(queryRunner.manager.save).not.toHaveBeenCalledWith(Match, expect.anything());
     expect(progressionService.propagateOutcome).toHaveBeenCalledWith(
       queryRunner.manager,
       expect.objectContaining({ matchKey: 10 }),
       101,
       102,
     );
+  });
+
+  it('records DOUBLES COMPLETED match with super tie-break and propagates double pair', async () => {
+    setupDoublesMatch();
+    const res = await service.recordResult(2, 20, {
+      status: 'COMPLETED',
+      sets: [
+        { setNumber: 1, gamesPlayerOne: 4, gamesPlayerTwo: 6 },
+        { setNumber: 2, gamesPlayerOne: 6, gamesPlayerTwo: 3 },
+        {
+          setNumber: 3,
+          gamesPlayerOne: 1,
+          gamesPlayerTwo: 0,
+          superTieBreak: true,
+          tiePlayerOne: 10,
+          tiePlayerTwo: 7,
+        },
+      ],
+    });
+    expect(res.winnerParticipationKey).toBe(201);
+    expect(queryRunner.manager.update).toHaveBeenCalledWith(
+      Match,
+      { matchKey: 20 },
+      { winnerParticipationKey: 201, isWalkover: false, isRetired: false },
+    );
+    expect(progressionService.propagateOutcome).toHaveBeenCalledWith(
+      queryRunner.manager,
+      expect.objectContaining({ matchKey: 20 }),
+      201,
+      202,
+    );
+  });
+
+  it('records DOUBLES WALKOVER and RETIRED using explicit winnerSlot', async () => {
+    setupDoublesMatch();
+    const wo = await service.recordResult(2, 20, {
+      status: 'WALKOVER',
+      winnerSlot: 2,
+    });
+    expect(wo.winnerParticipationKey).toBe(202);
+    expect(wo.isWalkover).toBe(true);
+
+    const ret = await service.recordResult(2, 20, {
+      status: 'RETIRED',
+      winnerSlot: 2,
+      sets: [{ setNumber: 1, gamesPlayerOne: 3, gamesPlayerTwo: 2 }],
+    });
+    expect(ret.winnerParticipationKey).toBe(202);
+    expect(ret.isRetired).toBe(true);
+    expect(queryRunner.manager.update).toHaveBeenCalledWith(
+      Match,
+      { matchKey: 20 },
+      { winnerParticipationKey: 202, isWalkover: false, isRetired: true },
+    );
+  });
+
+  it('resets match status with scalar update instead of saving loaded relations', async () => {
+    setupDoublesMatch();
+    progressionService.clearPropagatedSlots = jest.fn().mockResolvedValue(undefined);
+    queryRunner.manager.findOne.mockImplementation(async (entity: any, opts: any) => {
+      if (entity === Match && opts?.lock) return { matchKey: 20 };
+      if (entity === Match) {
+        return {
+          matchKey: 20,
+          isBye: false,
+          winnerParticipationKey: 201,
+          tournamentStage: { tournament_tourKey: 2 },
+          recordStatusMatches: [],
+        };
+      }
+      return null;
+    });
+
+    const res = await service.updateStatus(2, 20, { status: 'PENDING' });
+    expect(res.winnerParticipationKey).toBeNull();
+    expect(queryRunner.manager.update).toHaveBeenCalledWith(
+      Match,
+      { matchKey: 20 },
+      { winnerParticipationKey: null, isWalkover: false, isRetired: false },
+    );
+    expect(queryRunner.manager.save).not.toHaveBeenCalledWith(Match, expect.anything());
   });
 
   it('accepts WALKOVER without sets when winnerSlot is specified', async () => {

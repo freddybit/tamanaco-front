@@ -54,6 +54,15 @@ export interface TournamentItem {
   status: TournamentStatus;
   modality: TournamentModality;
   defaultFee: number;
+  logo?: string;
+  banner?: string | null;
+  sponsorImage?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  sponsorImageUrl?: string | null;
+  primaryColor?: string;
+  secondaryColor?: string | null;
+  tertiaryColor?: string | null;
   tennisCategory_catKey?: number;
   tennisCategory?: {
     catKey: number;
@@ -230,6 +239,15 @@ export interface PlayerTournamentView {
   modality: TournamentModality;
   startDate: string | null;
   endDate: string | null;
+  logo?: string;
+  banner?: string | null;
+  sponsorImage?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  sponsorImageUrl?: string | null;
+  primaryColor?: string;
+  secondaryColor?: string | null;
+  tertiaryColor?: string | null;
   categoryName: string | null;
   myParticipationKey: number;
   myLabel: string;

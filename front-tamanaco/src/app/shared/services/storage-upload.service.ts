@@ -7,7 +7,13 @@ import {
   WebpCompressionOptions,
 } from '../utils/webp-image-compressor';
 
-export type MediaUploadPurpose = 'player-photo' | 'club-logo' | 'tournament-cover';
+export type MediaUploadPurpose =
+  | 'player-photo'
+  | 'club-logo'
+  | 'tournament-cover'
+  | 'tournament-logo'
+  | 'tournament-banner'
+  | 'tournament-sponsor';
 
 export interface PresignUploadRequest {
   purpose: MediaUploadPurpose;

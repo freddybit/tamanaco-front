@@ -21,6 +21,81 @@
 
 ---
 
+## 2026-12-28 — [SPEC-034] Implementación, Verificación Paralela y SQA en Verde (Claridad Dobles Slot 1/2, Identidad Visual NOS y Paleta de Colores)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura Rondas 1–2) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
+- **Rama / PR**: `feature/SPEC-034-doubles-result-ux-and-tournament-visual-identity` (creada desde `dev` sincronizado con `origin/dev`; sin push ni PR aún)
+- **Commits**: `9db0fe6`, `dc58fd4`, `98b9937`, `6bad285`, `1d960ac`
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-034-doubles-result-ux-and-tournament-visual-identity/{spec,design}.md` (`Listo para Despliegue`)
+  - Notion: https://app.notion.com/p/44539948fd44811dbdb3ce6ea1301914?pvs=204 (`Listo para Despliegue`)
+- **Cambios realizados**:
+  - **BD (`sql/` — `dc58fd4`)**: mantienen **40 tablas, 57 FKs y 28 permisos RBAC**. Agregadas 6 columnas a `Tournament` (`logo TEXT DEFAULT '/images/logos/tamanaco-logo.png' NOT NULL`, `banner TEXT`, `sponsorImage TEXT`, `primaryColor VARCHAR(7) DEFAULT '#041162' NOT NULL`, `secondaryColor VARCHAR(7)`, `tertiaryColor VARCHAR(7)`) + 3 `CHECK` regex `#RRGGBB`. Ampliado `MediaObject_Purpose_Check` con `'tournament-logo'`, `'tournament-banner'` y `'tournament-sponsor'` (conserva `'tournament-cover'`). Creados script aditivo e idempotente `sql/apply-tournament-identity-update.sql` y ejecutor `.agents/scripts/apply-tournament-identity-db.js` (sin `drop.sql`; pendiente de ejecutar por el usuario contra Neon dev/prod).
+  - **Backend (`api-tamanaco/` — `98b9937`)**:
+    - `storage/`: ampliados `MediaPurpose`, `ALLOWED_MEDIA_PURPOSES`, `PURPOSE_PREFIX_MAP` (`tournaments/logos`, `tournaments/banners`, `tournaments/sponsors`) y `PURPOSE_REQUIRED_ANY_PERMISSION` (`['tournaments:create', 'tournaments:update']`). Agregada guarda en `isManagedObjectKey()`/`resolvePublicUrl()` para preservar rutas estáticas locales `/images/...` sin enviarlas a NOS.
+    - `tournaments/`: entidad `Tournament` alineada 1:1 con DDL; DTOs `CreateTournamentDto`/`UpdateTournamentDto` con `@Transform`/`@Matches(/^#[0-9A-F]{6}$/)`, `logo` obligatorio y rechazo `400` de `logo: null`/`""` o `primaryColor: null`/`""`; `TournamentsModule` importa `StorageModule`; `TournamentsController` pasa `@CurrentUser()` a `create`/`update`; `TournamentsService` implementa ciclo transaccional `PENDING → CONFIRMED` y `PENDING_DELETE` + `deleteObjectsBestEffort` solo post-commit y expone `*Url` + 3 colores; `TournamentsSelfService` expone `*Url` y colores en `GET /tournaments/my-tournaments`.
+    - `MatchesService`: reemplazado `save(Match, match)` con relaciones cargadas por `update(Match, { matchKey }, {...})` escalar en `recordResult()` y `updateStatus()`.
+    - **Tests**: ampliadas 5 suites (`storage.service.spec.ts`, `tournaments.service.spec.ts`, `tournaments-self.service.spec.ts`, `matches.service.spec.ts` con `DOUBLES` + `update()` escalar, `progression.service.spec.ts` con arco XOR `DOUBLES`).
+  - **Frontend (`front-tamanaco/` — `6bad285`, `1d960ac`)**:
+    - `StorageUploadService`: ampliado `MediaUploadPurpose` con los 3 propósitos de torneo.
+    - `image-upload-field`: soporte opcional `[required]="true"` con asterisco rojo `*`.
+    - Nueva utilidad pura SSR-safe `tournament-theme.util.ts` (+ spec): validación/normalización `#RRGGBB` y cálculo exacto de contraste **WCAG 2.1** (`#FFFFFF` vs `#0F172A`, incl. colores medios como `#FB923C`).
+    - **`MatchResultModal` (+ spec)**: cabecera explícita **`Slot 1`** vs **`Slot 2`** con nombres completos (Singles/Dobles), banner de ganador en vivo en `COMPLETED`, tarjetas `role="radio"` seleccionables en `WALKOVER`/`RETIRED`, y migración a `.ui-*`/`<app-icon>`.
+    - **`ManageTournaments` (+ spec)**: modal `size="lg"` con 3 `<image-upload-field>` WebP (`Logo *`, `Banner`, `Patrocinante`), 3 pickers de color sincronizados con `#RRGGBB` + preview de contraste, tarjetas con barra `primaryColor`/logo/banner y título legible (`var(--primary-hover)`).
+    - **`TournamentWorkspace`**: hero tematizado (`primaryColor` sólido + borde inferior `secondaryColor` + banner con scrim + logo + franja de patrocinante con borde `tertiaryColor`).
+    - **`PlayerSelfProfile` (*Mis Torneos*)**: tarjetas solo lectura tematizadas + tabla de grupo envuelta en `.ui-table-scroll`; `player-self-profile.css` compactado bajo `4.00 kB`.
+- **Verificación y SQA**:
+  - `node .agents/scripts/verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 40 drop tables, 57/57 FKs, 0 errores).
+  - `nest build`: exit `0` | Jest Backend: **`36/36` suites, `204/204` tests PASSED** (+11 nuevos).
+  - `tsc -p tsconfig.app.json --noEmit` + `ng build --configuration production`: exit `0`, **3 rutas SSR prerenderizadas**, **0 nuevas advertencias CSS `> 4 kB`**.
+  - Vitest (`ng test` — 6 suites `SPEC-034`): **`6/6` suites, `19/19` tests PASSED**.
+  - **Verificadores paralelos (`verify_implementation.py`) — Ronda 2**: **`overall_status: PASS`** (`DB: PASS`, `Backend: PASS`, `Frontend: PASS`, **`0` bloqueantes**). *(Ronda 1 detectó 1 bloqueante —`.tour-head h2` usando `--tour-primary` sobre blanco en `manage-tournaments.css`—, corregido en `1d960ac` junto al ratio WCAG exacto, hero y `--tour-tertiary`.)*
+  - **SQA (`run_sqa_pipeline.py`) — Ronda 1**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**): 0 `.env`, 0 secretos, 0 SQL sin parametrizar, 0 XSS/inyección CSS, escenarios 1–5 y 7–8 cubiertos por pruebas unitarias.
+- **Pendientes / Bloqueos**:
+  - **Esperando aprobación explícita de Gate 3 (`SPEC-034`)** antes de hacer `git push`, abrir PR hacia `dev` o avanzar a **Diseño de `SPEC-035`**.
+  - Pendiente operativo del usuario: ejecutar `node .agents/scripts/apply-tournament-identity-db.js` contra Neon dev/prod.
+  - Advertencias no bloqueantes registradas en `PROJECT_CONTEXT.md` (BD aislada `DATABASE_URL_TEST`/Docker offline omitió Escenario 6 live-DB y E2E; restricciones menores de esquema URL y concurrencia `update()`).
+
+---
+
+## 2026-12-28 — [DESIGN-034] Cierre Gate 1 (SPEC-034..036) y Diseño Técnico de SPEC-034 (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`)
+- **Rama / PR**: documentación previa a Gate 2 (sin cambios de código ni SQL; rama objetivo `feature/SPEC-034-doubles-result-ux-and-tournament-visual-identity`)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-034-doubles-result-ux-and-tournament-visual-identity/spec.md` (`Aprobado` — Gate 1 cerrado 2026-12-28)
+  - `docs/specs/SPEC-035-custom-stages-builder-ux-and-global-standings/spec.md` (`Aprobado` — Gate 1 cerrado 2026-12-28)
+  - `docs/specs/SPEC-036-tournaments-standings-and-brackets-pdf-exports/spec.md` (`Aprobado` — Gate 1 cerrado 2026-12-28)
+  - `docs/specs/SPEC-034-doubles-result-ux-and-tournament-visual-identity/design.md` (`Pendiente Gate 2`)
+  - Notion `SPEC-034`: https://app.notion.com/p/44539948fd44811dbdb3ce6ea1301914?pvs=204 (`Estado: Pendiente Gate 2`)
+- **Cambios realizados**:
+  - **Git (`docs/`)**: cerrado Gate 1 en los 3 `spec.md`; redactado `DESIGN-034` completo (diagrama de secuencia Mermaid, 6 columnas en `Tournament` —imágenes `TEXT` + colores `VARCHAR(7)` con `CHECK` regex—, ampliación `MediaObject.purpose`, script aditivo e idempotente `sql/apply-tournament-identity-update.sql` + ejecutor `.agents/scripts/apply-tournament-identity-db.js`, guarda `/images/...` en `StorageService`, ciclo transaccional post-commit en `TournamentsService`, `update()` escalar en `MatchesService`, rediseño `MatchResultModal` con claridad `Slot 1`/`Slot 2`, `tournament-theme.util.ts` WCAG, integración en `ManageTournaments`/`TournamentWorkspace`/`PlayerSelfProfile`, y matriz de pruebas mapeada a los 8 escenarios).
+  - **BD / Backend / Frontend**: sin cambios de código ni SQL en esta fase (pre-Gate 2).
+- **Verificación y SQA**: N/A (fase de diseño).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 2 (`SPEC-034`)** para sincronizar `dev`, crear la rama `feature/SPEC-034-doubles-result-ux-and-tournament-visual-identity` e iniciar **Equipo 3 (`team-3-implement` → `team-3-verify` → `team-4-sqa`)**.
+
+---
+
+## 2026-12-28 — [SPEC-034, SPEC-035 y SPEC-036] Análisis de Requisitos del Módulo de Torneos (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`)
+- **Rama / PR**: documentación previa a Gate 1 (sin cambios de código ni SQL; ramas objetivo `feature/SPEC-034-...`, `feature/SPEC-035-...`, `feature/SPEC-036-...` desde `dev` sincronizado con `origin/dev`)
+- **Specs / Notion**:
+  - `docs/specs/SPEC-034-doubles-result-ux-and-tournament-visual-identity/spec.md` — Notion: https://app.notion.com/p/44539948fd44811dbdb3ce6ea1301914?pvs=204
+  - `docs/specs/SPEC-035-custom-stages-builder-ux-and-global-standings/spec.md` — Notion: https://app.notion.com/p/44539948fd44814d8372f6e124d7f816?pvs=204
+  - `docs/specs/SPEC-036-tournaments-standings-and-brackets-pdf-exports/spec.md` — Notion: https://app.notion.com/p/44539948fd4481c186f8de95a8f1621e?pvs=204
+- **Cambios realizados**:
+  - **Notion**: creadas las 3 fichas en *Requisitos y Prototipos por Módulo* (`Módulo: Torneos`, `Prioridad: Alta`, `Estado: Pendiente Gate 1`). *(Propiedad `Spec en Git` omitida por quirk MCP en nombres con espacios; ruta exacta incluida en el cuerpo de cada página).*
+  - **Git (`docs/specs/`)**: redactados los 3 `spec.md` completos (`HU-*`, `RN-*`, RBAC y criterios *Given/When/Then*) siguiendo `_TEMPLATE_SPEC.md`.
+  - **BD / Backend / Frontend**: sin cambios de código ni SQL en esta fase (pre-Gate 1).
+- **Decisiones tomadas** (confirmadas por el Product Owner):
+  - **Secuencia**: 3 SPECs secuenciales (`SPEC-034` → `SPEC-035` → `SPEC-036`).
+  - **Punto 1 (Dobles)**: el flujo de backend opera correctamente; la mejora se enfoca en claridad UX de `Slot 1` vs `Slot 2` en `MatchResultModal` (nombres completos, ganador en vivo en `COMPLETED` y tarjetas seleccionables en `WALKOVER`/`RETIRED`) más endurecimiento de `MatchesService` (`update()` escalar) y tests específicos de `DOUBLES` en `MatchesService` y `ProgressionService`.
+  - **Puntos 2 y 3 (Identidad visual y colores)**: 3 columnas de imagen como **`TEXT`** en `Tournament` (`logo NOT NULL`, `banner`, `sponsorImage` solo imagen WebP), backfill con logo oficial del club para torneos existentes, ampliación de `MediaObject.purpose` (`tournament-logo`, `tournament-banner`, `tournament-sponsor`, conservando `tournament-cover`), 3 columnas de color hex `#RRGGBB` (`primaryColor NOT NULL DEFAULT '#041162'`, `secondaryColor`, `tertiaryColor`), aplicadas en Backoffice + `/my-profile` (*Mis Torneos*) sin ruta pública.
+  - **Punto 4 y 5 (`SPEC-035`)**: wizard guiado paso a paso para fases sin plantilla + migración `.ui-*`/`<app-icon>`; **coexistencia obligatoria** entre las **tablas separadas por grupo** (intactas con matriz cruzada y partidos) y la **Tabla General del Torneo** unificada (ambas accesibles por separado o simultáneamente con opción *Ver ambas*), respetando estrictamente los puntos y el orden de desempates modificable por el organizador (`stageConfig.tiebreakers`).
+  - **Punto 6 (`SPEC-036`)**: PDFs con `pdfkit@0.17.2` + sello PNG oficial **`Tamanaco Asociación Deportiva`** + acentos `primaryColor` (sin `sharp` ni incrustación WebP), RBAC `ADMIN`/`STAFF` (`tournaments:read`) + `PLAYER` (`tournaments:read_self` anti-IDOR en sus propios torneos).
+- **Verificación y SQA**: N/A (fase de requisitos).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de GATE 1** (incluyendo confirmación de la explicación de Tabla General de `SPEC-035`) antes de iniciar **Equipo 2 — Diseño Técnico (`team-2-design`)** comenzando por `SPEC-034`.
+
+---
+
 ## 2026-12-28 — [SPEC-033] Implementación, Verificación Paralela y SQA en Verde (Neon Object Storage, `ObjectStoragePort` y Subida Directa WebP)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura Rondas 1–2) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
 - **Rama / PR**: `feature/SPEC-033-neon-object-storage-webp-uploads` (creada desde `dev`; sin push ni PR aún)

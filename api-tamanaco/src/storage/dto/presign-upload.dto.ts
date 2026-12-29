@@ -6,6 +6,9 @@ export const ALLOWED_MEDIA_PURPOSES: readonly MediaPurpose[] = [
   'player-photo',
   'club-logo',
   'tournament-cover',
+  'tournament-logo',
+  'tournament-banner',
+  'tournament-sponsor',
 ] as const;
 
 export const DEFAULT_MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -13,7 +16,7 @@ export const DEFAULT_MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
 export class PresignUploadDto {
   @IsIn(ALLOWED_MEDIA_PURPOSES, {
     message:
-      'purpose debe ser uno de: player-photo, club-logo, tournament-cover',
+      'purpose debe ser uno de: player-photo, club-logo, tournament-cover, tournament-logo, tournament-banner, tournament-sponsor',
   })
   purpose!: MediaPurpose;
 

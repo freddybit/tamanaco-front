@@ -58,6 +58,12 @@ export class TournamentsService {
     status?: TournamentStatus;
     modality: TournamentModality;
     defaultFee?: number;
+    logo: string;
+    banner?: string | null;
+    sponsorImage?: string | null;
+    primaryColor?: string;
+    secondaryColor?: string | null;
+    tertiaryColor?: string | null;
     categoryKey: number;
   }): Observable<TournamentDetail> {
     return this.http.post<TournamentDetail>(this.apiUrl, payload);
@@ -73,6 +79,12 @@ export class TournamentsService {
       status: TournamentStatus;
       modality: TournamentModality;
       defaultFee: number;
+      logo: string;
+      banner: string | null;
+      sponsorImage: string | null;
+      primaryColor: string;
+      secondaryColor: string | null;
+      tertiaryColor: string | null;
       categoryKey: number;
     }>,
   ): Observable<TournamentDetail> {
