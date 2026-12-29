@@ -21,6 +21,42 @@
 
 ---
 
+## 2026-12-29 — [SPEC-036] Implementación, Verificación Paralela y SQA en Verde (Exportación PDF de Tablas, Tabla General y Llaves)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura Ronda 1) y Equipo 4 (SQA Estático y Dinámico Ronda 1) — **Pendiente Gate 3**
+- **Rama / PR**: `feature/SPEC-036-tournaments-standings-and-brackets-pdf-exports` (creada desde `dev` `35e58b9`; sin push ni PR aún)
+- **Commits**: `51cc58e` (Gate 2 docs + merge log `SPEC-037`), `6ca9de8` (backend PDF + Anti-IDOR + tests), `f9a6f9e` (frontend botones PDF + `download-blob.util` compartido + lazy loading rutas `-240 kB`)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-036-tournaments-standings-and-brackets-pdf-exports/{spec,design}.md` (`Listo para Despliegue`)
+  - Notion: https://app.notion.com/p/44539948fd4481c186f8de95a8f1621e?pvs=204 (`Listo para Despliegue`)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: **0 cambios DDL ni semillas** (40 tablas, 57 FKs, 28 permisos RBAC) y **0 dependencias nativas nuevas** (`pdfkit@0.17.2` únicamente, sin `sharp`/`canvas`/`puppeteer`).
+  - **Backend (`api-tamanaco/` — `6ca9de8`)**:
+    - `src/payments/utils/pdf-layout.util.ts`: extensiones retrocompatibles `normalizePdfAccent()`, `pickReadableTextColor()` (luminancia relativa WCAG 2.1, `#FACC15 → #0F172A`, `#041162 → #FFFFFF`), `accentColor?`/`secondaryAccentColor?` en `drawLeagueHeader` y `drawSectionHeading`, y `headerBgColor?` en `drawPdfTable`.
+    - `src/tournaments/dto/empty-export-query.dto.ts`: DTO vacío para que `ValidationPipe(forbidNonWhitelisted: true)` rechace parámetros inyectados (`?playerKey=`).
+    - `src/tournaments/utils/bracket-pdf-layout.util.ts`: layout vectorial puro `LETTER` Landscape (`792 × 612 pt`), separación de subgrafos (Principal, *3er Puesto*, *Consolación*), paginación limpia para cuadros `32+` (`MAX_R1_PER_PAGE = 8` — *Mitad Superior*, *Mitad Inferior*, *Rondas finales*) y conectores ortogonales sin solapamientos.
+    - `src/tournaments/services/tournaments-pdf-export.service.ts`: generación de los 3 PDFs (`tablas-*.pdf`, `tabla-general-*.pdf` reutilizando `StandingsService.getGlobalStandings()`, y `llave-*.pdf` con `[seed]`, nombres completos **Dobles**, sets/tie-break/super tie-break, `BYE`/`WO`/`RET` y ganador resaltado), validación `400`/`404` y sello PNG oficial `logo-tamanaco-sin-fuego.png`.
+    - `TournamentsSelfService.assertPlayerEnrolledInTournament()`: guardia **Anti-IDOR** parametrizada (`EXISTS` Singles + `playerdouble`).
+    - 6 endpoints PDF (`Content-Type: application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`): 3 Backoffice (`tournaments:read`) en `MatchesController` y 3 autoservicio (`tournaments:read_self` + Anti-IDOR) bajo `/tournaments/my-tournaments/:tourKey/...` declarados **antes** de `:id` en `TournamentsController`.
+    - **Tests**: nuevos `pdf-layout.util.spec.ts`, `bracket-pdf-layout.util.spec.ts`, `tournaments-pdf-export.service.spec.ts`, `tournaments-pdf-export-rbac.integration.spec.ts`; actualizados `global-standings-rbac.integration.spec.ts` y `tournaments-spec037-rbac.integration.spec.ts`.
+  - **Frontend (`front-tamanaco/` — `f9a6f9e`)**:
+    - Utilidad SSR-safe `download-blob.util.ts` extraída a `src/app/shared/utils/download-blob.util.ts` (con re-export compatible en `features/finances/utils/download-blob.util.ts`).
+    - 6 métodos `Observable<HttpResponse<Blob>>` en `TournamentsService`.
+    - Botones de descarga con `<app-icon name="download" />`, estado de carga y `ToastService` en `GroupsBoard` (**Exportar Tablas PDF**), `GlobalStandingsTable` (**Exportar PDF**), `BracketTreeSvg` (`[showExport]`/`(exportPdf)` → **Exportar Llave PDF**), `TournamentWorkspace` y `PlayerSelfProfile` (*Mis Torneos*: **PDF Tablas** y llave).
+    - Conversión de `my-profile`, `backoffice/tournaments` y `backoffice/tournaments/:id` a `loadComponent` (lazy loading) en `app.routes.ts` bajando el bundle inicial de `1.00 MB` a **`757.67 kB`**.
+    - **Tests Vitest**: ampliados `groups-board.spec.ts`, `global-standings-table.spec.ts`, `bracket-tree-svg.spec.ts` y `player-self-profile.spec.ts`.
+- **Verificación y SQA**:
+  - `nest build`: exit `0` | `node .agents/scripts/verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (40/40 tablas, 40 drop tables, 57/57 FKs, 0 errores).
+  - Jest Backend: **`42/42` suites, `235/235` tests PASSED** (+4 suites, +13 tests).
+  - `tsc -p tsconfig.app.json --noEmit` + `ng build --configuration production`: exit `0`, bundle inicial **`757.67 kB`**, **3 rutas SSR prerenderizadas**, **`0` warnings CSS `anyComponentStyle` (`> 4.00 kB`)**.
+  - Vitest (`tournaments/` + `player-self-profile.spec.ts`): **`14/14` suites, `38/38` tests PASSED**.
+  - **Verificadores paralelos (`verify_implementation.py`) — Ronda 1**: **`overall_status: PASS`** (`db: PASS`, `backend: PASS`, `frontend: PASS`, **`0` bloqueantes**).
+  - **SQA (`run_sqa_pipeline.py`) — Ronda 1**: **`overall_status: PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**): 0 `.env`, 0 secretos, SQL parametrizado, sanitización `Content-Disposition`, 0 XSS, RBAC + Anti-IDOR verificados.
+- **Pendientes / Bloqueos**:
+  - **Esperando aprobación explícita de Gate 3 (`SPEC-036`)** antes de hacer `git push` y abrir PR hacia `dev`.
+  - Advertencias no bloqueantes (registradas en `PROJECT_CONTEXT.md`): contraste de `primaryColor` muy claro sobre fondo blanco en títulos/celdas `Pts`, ajuste de altura dinámica para títulos largos >48 caracteres en encabezado de llaves, `fontSize` mínimo `6.2 pt` y margen inferior de `continuationNote`, paginación de cuadros de consolación >9 partidos, error path de exportación PDF separado del `<app-error-state>` de carga, `Set<string>` para descargas concurrentes en `PlayerSelfProfile`, helper compartido `sendPdfResponse`, y BD aislada `DATABASE_URL_TEST`/Docker offline omitió E2E live-DB.
+
+---
+
 ## 2026-12-29 — [SPEC-037] Cierre Gate 3: PR #22 mergeado hacia dev (+ Logo en Sidebar)
 - **Equipo / Fase**: Equipo 5 — Despliegue / Gate 3 confirmado por el usuario
 - **Rama / PR**: `feature/SPEC-037-tournaments-flexible-delete-group-replace-and-ux-clarity` → **PR #22 mergeado en `dev`** (https://github.com/freddybit/tamanaco-tennis-management/pull/22, merge commit `35e58b9`)
