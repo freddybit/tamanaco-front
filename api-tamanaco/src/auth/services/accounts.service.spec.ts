@@ -3,7 +3,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryFailedError } from 'typeorm';
 import { AccountsService } from './accounts.service';
 import { AuthRepository } from '../repositories/auth.repository';
 import { AuthService } from './auth.service';
@@ -601,5 +601,75 @@ describe('AccountsService (SPEC-014)', () => {
     const delAdmin2 = await service.deleteProfile(2);
     expect(delAdmin2.profileKey).toBe(2);
     expect(qrAdmin2.commitTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('deleteProfile rolls back with 404 when profileRepo.delete affects 0 rows', async () => {
+    authRepository.findProfileById.mockResolvedValueOnce({
+      profileKey: 77,
+      player_profileKey: null,
+      email_emailKey: 50,
+      email: { emailKey: 50, Player_profileKey: null },
+      profileRoles: [{ role: { roleName: 'STAFF' } }],
+    } as unknown as Profile);
+    const emailRepo = { delete: jest.fn() };
+    const profileRepo = { delete: jest.fn().mockResolvedValue({ affected: 0 }) };
+    const roleRepo = { delete: jest.fn().mockResolvedValue({ affected: 0 }) };
+    const qr = makeQueryRunner(
+      new Map<unknown, Record<string, jest.Mock>>([
+        [ProfileRole, roleRepo],
+        [Profile, profileRepo],
+        [Email, emailRepo],
+      ]),
+    );
+    dataSource.createQueryRunner.mockReturnValueOnce(qr);
+
+    await expect(service.deleteProfile(77)).rejects.toThrow(NotFoundException);
+    expect(emailRepo.delete).not.toHaveBeenCalled();
+    expect(qr.rollbackTransaction).toHaveBeenCalledTimes(1);
+    expect(qr.commitTransaction).not.toHaveBeenCalled();
+  });
+
+  it('deleteProfile maps PG 23503 to ConflictException (409) and 23502 to BadRequestException (400)', async () => {
+    const mockStaffProfile = {
+      profileKey: 78,
+      player_profileKey: null,
+      email_emailKey: 51,
+      email: { emailKey: 51, Player_profileKey: null },
+      profileRoles: [{ role: { roleName: 'STAFF' } }],
+    } as unknown as Profile;
+
+    const fkErr = new QueryFailedError('DELETE FROM profile', [], {
+      code: '23503',
+      detail: 'still referenced',
+    } as unknown as Error);
+    authRepository.findProfileById.mockResolvedValueOnce(mockStaffProfile);
+    const qrFk = makeQueryRunner(
+      new Map<unknown, Record<string, jest.Mock>>([
+        [ProfileRole, { delete: jest.fn().mockResolvedValue({ affected: 1 }) }],
+        [Profile, { delete: jest.fn().mockRejectedValue(fkErr) }],
+        [Email, { delete: jest.fn() }],
+      ]),
+    );
+    dataSource.createQueryRunner.mockReturnValueOnce(qrFk);
+
+    await expect(service.deleteProfile(78)).rejects.toThrow(ConflictException);
+    expect(qrFk.rollbackTransaction).toHaveBeenCalledTimes(1);
+
+    const notNullErr = new QueryFailedError('DELETE FROM profile', [], {
+      code: '23502',
+      detail: 'null value',
+    } as unknown as Error);
+    authRepository.findProfileById.mockResolvedValueOnce(mockStaffProfile);
+    const qrNotNull = makeQueryRunner(
+      new Map<unknown, Record<string, jest.Mock>>([
+        [ProfileRole, { delete: jest.fn().mockResolvedValue({ affected: 1 }) }],
+        [Profile, { delete: jest.fn().mockRejectedValue(notNullErr) }],
+        [Email, { delete: jest.fn() }],
+      ]),
+    );
+    dataSource.createQueryRunner.mockReturnValueOnce(qrNotNull);
+
+    await expect(service.deleteProfile(78)).rejects.toThrow(BadRequestException);
+    expect(qrNotNull.rollbackTransaction).toHaveBeenCalledTimes(1);
   });
 });

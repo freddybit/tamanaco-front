@@ -19,7 +19,7 @@ import type {
 })
 export class AccountsService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/accounts`;
+  private readonly baseUrl = `${environment.apiUrl.replace(/\/+$/, '')}/accounts`;
 
   getProfiles(): Observable<AccountProfile[]> {
     return this.http.get<AccountProfile[]>(`${this.baseUrl}/profiles`);

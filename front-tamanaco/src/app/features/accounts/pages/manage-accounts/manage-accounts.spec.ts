@@ -191,5 +191,23 @@ describe('ManageAccounts (SPEC-028)', () => {
     });
     expect(authServiceMock.refreshSession).toHaveBeenCalledTimes(1);
     expect(navSpy).toHaveBeenCalledWith(['/backoffice/players']);
+
+    // Non-self delete closes modal and reloads profiles, roles, and unlinked players
+    const loadProfilesCallsBefore = accountsServiceMock.getProfiles.mock.calls.length;
+    const loadUnlinkedCallsBefore = accountsServiceMock.getUnlinkedPlayers.mock.calls.length;
+    component.openDeleteModal(mockProfiles[1]);
+    expect(component.modalState()).not.toBeNull();
+
+    component.onModalSaved({
+      mode: 'delete-account',
+      profileKey: 2,
+      selfAffected: false,
+      message: 'Cuenta eliminada correctamente.',
+    });
+    expect(component.modalState()).toBeNull();
+    expect(accountsServiceMock.getProfiles.mock.calls.length).toBe(loadProfilesCallsBefore + 1);
+    expect(accountsServiceMock.getUnlinkedPlayers.mock.calls.length).toBe(
+      loadUnlinkedCallsBefore + 1,
+    );
   });
 });

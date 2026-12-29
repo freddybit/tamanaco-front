@@ -1,8 +1,11 @@
 import {
+  BadRequestException,
   CanActivate,
+  ConflictException,
   ExecutionContext,
   INestApplication,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
   ValidationPipe,
 } from '@nestjs/common';
@@ -246,5 +249,38 @@ describe('Accounts RBAC HTTP Matrix (SPEC-028)', () => {
       .delete('/accounts/profiles/not-a-number')
       .set('x-test-user', 'admin')
       .expect(400);
+  });
+
+  it('propagates 404, 400, and 409 error responses cleanly on DELETE /accounts/profiles/:profileKey', async () => {
+    accountsServiceMock.deleteProfile.mockRejectedValueOnce(
+      new NotFoundException('Perfil con id 999 no encontrado.'),
+    );
+    const res404 = await request(app.getHttpServer())
+      .delete('/accounts/profiles/999')
+      .set('x-test-user', 'admin')
+      .expect(404);
+    expect(res404.body.message).toContain('999');
+
+    accountsServiceMock.deleteProfile.mockRejectedValueOnce(
+      new BadRequestException(
+        'No se puede eliminar la cuenta del último administrador del sistema.',
+      ),
+    );
+    const res400 = await request(app.getHttpServer())
+      .delete('/accounts/profiles/1')
+      .set('x-test-user', 'admin')
+      .expect(400);
+    expect(res400.body.message).toContain('último administrador');
+
+    accountsServiceMock.deleteProfile.mockRejectedValueOnce(
+      new ConflictException(
+        'No se puede completar la operación porque existen registros asociados en la base de datos.',
+      ),
+    );
+    const res409 = await request(app.getHttpServer())
+      .delete('/accounts/profiles/10')
+      .set('x-test-user', 'admin')
+      .expect(409);
+    expect(res409.body.message).toContain('registros asociados');
   });
 });

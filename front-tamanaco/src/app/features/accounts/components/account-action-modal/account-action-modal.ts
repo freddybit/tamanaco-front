@@ -231,9 +231,20 @@ export class AccountActionModal {
   }
 
   private extractError(err: unknown, fallback: string): string {
-    const msg = (err as { error?: { message?: string | string[] } })?.error?.message;
-    if (Array.isArray(msg)) return msg.join(' · ');
-    return msg || fallback;
+    const httpErr = err as {
+      status?: number;
+      error?: { message?: string | string[] };
+    };
+    const msg = httpErr?.error?.message;
+    if (Array.isArray(msg) && msg.length > 0) return msg.join(' · ');
+    if (typeof msg === 'string' && msg.trim().length > 0) return msg;
+    if (httpErr?.status === 0) {
+      return `${fallback} No se pudo conectar con el servidor.`;
+    }
+    if (httpErr?.status) {
+      return `${fallback} (HTTP ${httpErr.status})`;
+    }
+    return fallback;
   }
 
   submit(): void {
