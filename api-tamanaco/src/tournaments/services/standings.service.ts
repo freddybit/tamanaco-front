@@ -409,8 +409,12 @@ export class StandingsService {
     const participations = await this.dataSource.manager.find(Participation, {
       where: { tournament_tourKey: tourKey },
       relations: {
-        player: { playerTennisCategories: true },
-        double: { playerDoubles: { player: { playerTennisCategories: true } } },
+        player: { playerTennisCategories: true, identityDocument: true },
+        double: {
+          playerDoubles: {
+            player: { playerTennisCategories: true, identityDocument: true },
+          },
+        },
       },
     });
     const parMap = new Map<number, Participation>();

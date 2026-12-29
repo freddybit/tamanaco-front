@@ -21,6 +21,19 @@ import {
   type DeleteStageResponseDto,
   type StageConfig,
 } from '../interfaces/tournament.interfaces';
+import {
+  formatParticipationLabel,
+  latestMatchStatusName,
+} from '../utils/tournament-helpers.util';
+import { mapPgError } from '../../payments/utils/pg-error.util';
+import type {
+  AssignStageParticipantsDto,
+  CreateManualMatchDto,
+  CreateStageDto,
+  CreateStageLinkDto,
+  UpdateManualMatchDto,
+  UpdateStageDto,
+} from '../dto/stage.dto';
 
 const ALLOWED_STAGE_CONFIG_KEYS = new Set<keyof StageConfig>([
   'groupCount',
@@ -51,19 +64,6 @@ export function sanitizeStageConfig(
   }
   return clean as Required<StageConfig>;
 }
-import {
-  formatParticipationLabel,
-  latestMatchStatusName,
-} from '../utils/tournament-helpers.util';
-import { mapPgError } from '../../payments/utils/pg-error.util';
-import type {
-  AssignStageParticipantsDto,
-  CreateManualMatchDto,
-  CreateStageDto,
-  CreateStageLinkDto,
-  UpdateManualMatchDto,
-  UpdateStageDto,
-} from '../dto/stage.dto';
 
 @Injectable()
 export class StagesService {
@@ -275,40 +275,52 @@ export class StagesService {
   }
 
   async updateStage(tourKey: number, stageKey: number, dto: UpdateStageDto) {
-    const stage = await this.dataSource.manager.findOne(TournamentStage, {
-      where: { tournamentStageKey: stageKey, tournament_tourKey: tourKey },
-    });
-    if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
-
-    if (dto.stageName !== undefined) stage.stageName = dto.stageName.trim();
-    if (dto.tournamentStageType !== undefined) {
-      stage.tournamentStageType = dto.tournamentStageType.trim();
-    }
-    if (dto.stageOrder !== undefined) stage.stageOrder = dto.stageOrder;
-    if (dto.format !== undefined) stage.format = dto.format;
-    if (dto.controlMode !== undefined) stage.controlMode = dto.controlMode;
-    if (dto.status !== undefined) stage.status = dto.status;
-    if (dto.stageConfig !== undefined) {
-      const baseClean = sanitizeStageConfig(stage.stageConfig);
-      const incomingClean = sanitizeStageConfig({
-        ...baseClean,
-        ...dto.stageConfig,
-      });
-      stage.stageConfig = incomingClean;
-    }
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      const saved = await this.dataSource.manager.save(TournamentStage, stage);
+      const stage = await queryRunner.manager.findOne(TournamentStage, {
+        where: { tournamentStageKey: stageKey, tournament_tourKey: tourKey },
+      });
+      if (!stage) throw new NotFoundException(`Fase #${stageKey} no encontrada`);
+
+      if (dto.stageName !== undefined) stage.stageName = dto.stageName.trim();
+      if (dto.tournamentStageType !== undefined) {
+        stage.tournamentStageType = dto.tournamentStageType.trim();
+      }
+      if (dto.stageOrder !== undefined) stage.stageOrder = dto.stageOrder;
+      if (dto.format !== undefined) stage.format = dto.format;
+      if (dto.controlMode !== undefined) stage.controlMode = dto.controlMode;
+      if (dto.status !== undefined) stage.status = dto.status;
       if (dto.stageConfig !== undefined) {
-        await this.dataSource.manager.update(
+        const baseClean = sanitizeStageConfig(stage.stageConfig);
+        const incomingClean = sanitizeStageConfig({
+          ...baseClean,
+          ...dto.stageConfig,
+        });
+        stage.stageConfig = incomingClean;
+      }
+
+      const saved = await queryRunner.manager.save(TournamentStage, stage);
+      if (dto.stageConfig !== undefined) {
+        await queryRunner.manager.update(
           TournamentStage,
           { tournamentStage_tournamentStageKey: stageKey, tournament_tourKey: tourKey },
           { stageConfig: stage.stageConfig },
         );
       }
+
+      await queryRunner.commitTransaction();
       return saved;
     } catch (error) {
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
+      if (error instanceof NotFoundException) throw error;
       mapPgError(error, 'Error al actualizar la fase');
+    } finally {
+      await queryRunner.release();
     }
   }
 

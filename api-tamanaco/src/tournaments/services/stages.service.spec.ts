@@ -376,5 +376,24 @@ describe('StagesService & StageEngineService (SPEC-020)', () => {
       { tournamentStage_tournamentStageKey: 1, tournament_tourKey: 7 },
       { stageConfig: saved?.stageConfig },
     );
+    expect(queryRunner.commitTransaction).toHaveBeenCalledTimes(1);
+    expect(queryRunner.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('rolls back transaction if propagating stageConfig to sub-stages fails', async () => {
+    queryRunner.manager.findOne.mockResolvedValue({
+      tournamentStageKey: 1,
+      tournament_tourKey: 7,
+      stageConfig: { pointsWin: 3, tiebreakers: ['POINTS'] },
+    });
+    queryRunner.manager.update.mockRejectedValueOnce(new Error('DB write error'));
+
+    await expect(
+      stagesService.updateStage(7, 1, { stageConfig: { pointsWin: 5 } }),
+    ).rejects.toThrow();
+
+    expect(queryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
+    expect(queryRunner.commitTransaction).not.toHaveBeenCalled();
+    expect(queryRunner.release).toHaveBeenCalledTimes(1);
   });
 });
