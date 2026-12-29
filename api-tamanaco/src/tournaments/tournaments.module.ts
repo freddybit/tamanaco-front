@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentsModule } from '../payments/payments.module';
+import { StorageModule } from '../storage/storage.module';
 import { TournamentsService } from './services/tournaments.service';
 import { ParticipationsService } from './services/participations.service';
 import { TournamentsController } from './controllers/tournaments.controller';
@@ -38,6 +39,7 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
 @Module({
   imports: [
     PaymentsModule,
+    StorageModule,
     TypeOrmModule.forFeature([
       Tournament,
       Participation,

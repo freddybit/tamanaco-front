@@ -190,7 +190,15 @@ export class MatchesService {
       match.winnerParticipationKey = winnerParKey;
       match.isWalkover = dto.status === 'WALKOVER';
       match.isRetired = dto.status === 'RETIRED';
-      await queryRunner.manager.save(Match, match);
+      await queryRunner.manager.update(
+        Match,
+        { matchKey },
+        {
+          winnerParticipationKey: match.winnerParticipationKey,
+          isWalkover: match.isWalkover,
+          isRetired: match.isRetired,
+        },
+      );
 
       const statusRow = await this.stageEngineService.resolveMatchStatus(
         queryRunner.manager,
@@ -263,7 +271,15 @@ export class MatchesService {
         match.winnerParticipationKey = null;
         match.isWalkover = false;
         match.isRetired = false;
-        await queryRunner.manager.save(Match, match);
+        await queryRunner.manager.update(
+          Match,
+          { matchKey },
+          {
+            winnerParticipationKey: null,
+            isWalkover: false,
+            isRetired: false,
+          },
+        );
       }
 
       const statusRow = await this.stageEngineService.resolveMatchStatus(

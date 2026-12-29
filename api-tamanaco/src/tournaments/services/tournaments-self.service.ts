@@ -1,9 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { StorageService } from '../../storage/services/storage.service';
 import { Participation } from '../entities/participation.entity';
 import { StagesService } from './stages.service';
 import { StandingsService } from './standings.service';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
+import {
+  DEFAULT_TOURNAMENT_LOGO,
+  DEFAULT_TOURNAMENT_PRIMARY_COLOR,
+} from '../interfaces/tournament.interfaces';
 import { formatParticipationLabel } from '../utils/tournament-helpers.util';
 
 @Injectable()
@@ -12,7 +17,17 @@ export class TournamentsSelfService {
     private readonly dataSource: DataSource,
     private readonly stagesService: StagesService,
     private readonly standingsService: StandingsService,
+    @Optional()
+    private readonly storageService?: StorageService,
   ) {}
+
+  private resolveMediaUrl(value: string | null | undefined): string | null {
+    if (!value) return null;
+    if (this.storageService) {
+      return this.storageService.resolvePublicUrl(value);
+    }
+    return value;
+  }
 
   async getMyTournaments(user: AuthUserDto) {
     if (user.playerKey == null) {
@@ -61,6 +76,13 @@ export class TournamentsSelfService {
         }
       }
 
+      const logo = tour.logo?.trim() || DEFAULT_TOURNAMENT_LOGO;
+      const banner = tour.banner?.trim() || null;
+      const sponsorImage = tour.sponsorImage?.trim() || null;
+      const primaryColor = (tour.primaryColor || DEFAULT_TOURNAMENT_PRIMARY_COLOR).toUpperCase();
+      const secondaryColor = tour.secondaryColor ? tour.secondaryColor.toUpperCase() : null;
+      const tertiaryColor = tour.tertiaryColor ? tour.tertiaryColor.toUpperCase() : null;
+
       views.push({
         tourKey,
         tourName: tour.tourName,
@@ -69,6 +91,15 @@ export class TournamentsSelfService {
         modality: tour.modality,
         startDate: tour.startDate,
         endDate: tour.endDate,
+        logo,
+        banner,
+        sponsorImage,
+        logoUrl: this.resolveMediaUrl(logo),
+        bannerUrl: this.resolveMediaUrl(banner),
+        sponsorImageUrl: this.resolveMediaUrl(sponsorImage),
+        primaryColor,
+        secondaryColor,
+        tertiaryColor,
         categoryName: tour.tennisCategory?.categoryName ?? null,
         myParticipationKey: myPart.partKey,
         myLabel: formatParticipationLabel(myPart),

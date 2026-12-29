@@ -143,6 +143,9 @@ export const DEFAULT_STAGE_CONFIG: Required<StageConfig> = {
   tiebreakers: [...DEFAULT_TIEBREAKERS],
 };
 
+export const DEFAULT_TOURNAMENT_LOGO = '/images/logos/tamanaco-logo.png';
+export const DEFAULT_TOURNAMENT_PRIMARY_COLOR = '#041162';
+
 export const TERMINAL_MATCH_STATUSES: ReadonlySet<string> = new Set([
   'COMPLETED',
   'WALKOVER',
