@@ -61,9 +61,29 @@ export class InscriptionModal {
 
   readonly splitPreview = computed(() => splitDoublesPreview(Math.max(0, this.effectiveAmount())));
 
+  readonly enrolledPlayerKeys = computed<Set<number>>(() => {
+    const enrolled = new Set<number>();
+    for (const part of this.tournament().participations ?? []) {
+      if (part.player_profileKey != null) {
+        enrolled.add(Number(part.player_profileKey));
+      }
+      for (const pl of part.players ?? []) {
+        if (pl.profileKey != null) {
+          enrolled.add(Number(pl.profileKey));
+        }
+      }
+    }
+    return enrolled;
+  });
+
+  readonly availablePlayers = computed(() => {
+    const enrolled = this.enrolledPlayerKeys();
+    return this.players().filter((p) => !enrolled.has(p.profileKey));
+  });
+
   readonly filteredPlayers = computed(() => {
     const q = (this.formValue().search ?? '').trim().toLowerCase();
-    const list = this.players();
+    const list = this.availablePlayers();
     if (!q) return list;
     return list.filter(
       (p) =>
@@ -111,6 +131,15 @@ export class InscriptionModal {
       if (this.open()) {
         const fee = Number(this.tournament().defaultFee ?? 0);
         this.form.controls.amount.setValue(fee.toFixed(2), { emitEvent: true });
+        const enrolled = this.enrolledPlayerKeys();
+        const p1 = this.form.controls.playerOneKey.value;
+        const p2 = this.form.controls.playerTwoKey.value;
+        if (p1 != null && enrolled.has(Number(p1))) {
+          this.form.controls.playerOneKey.setValue(null);
+        }
+        if (p2 != null && enrolled.has(Number(p2))) {
+          this.form.controls.playerTwoKey.setValue(null);
+        }
         this.errorMessage.set(null);
       }
     });

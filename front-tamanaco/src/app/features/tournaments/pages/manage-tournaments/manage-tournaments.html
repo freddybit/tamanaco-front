@@ -1,4 +1,4 @@
-<article class="ui-page">
+<article class="ui-page ui-page-wide">
   <header class="ui-page-header">
     <div>
       <h1>Torneos</h1>
@@ -14,18 +14,34 @@
     </div>
   </header>
 
-  <section class="tour-summary-strip" aria-label="Resumen de torneos">
-    <div class="stat-pill is-primary">
-      <strong class="stat-num">{{ filteredTournaments().length }}</strong>
-      <span class="stat-lbl">{{ filteredTournaments().length === 1 ? 'torneo' : 'torneos' }}</span>
+  <section class="ui-kpi-grid tour-summary-strip" aria-label="Resumen de torneos">
+    <div class="ui-kpi-card">
+      <div class="ui-kpi-icon"><app-icon name="trophy" [size]="18" /></div>
+      <div>
+        <span class="ui-kpi-label">Total de torneos</span>
+        <strong class="ui-kpi-value">{{ filteredTournaments().length }}</strong>
+      </div>
     </div>
-    <div class="stat-pill">
-      <strong class="stat-num">{{ inProgressCount() }}</strong>
-      <span class="stat-lbl">En curso</span>
+    <div class="ui-kpi-card">
+      <div class="ui-kpi-icon is-success"><app-icon name="sparkles" [size]="18" /></div>
+      <div>
+        <span class="ui-kpi-label">En curso</span>
+        <strong class="ui-kpi-value">{{ inProgressCount() }}</strong>
+      </div>
     </div>
-    <div class="stat-pill">
-      <strong class="stat-num">{{ openCount() }}</strong>
-      <span class="stat-lbl">Inscripciones abiertas</span>
+    <div class="ui-kpi-card">
+      <div class="ui-kpi-icon is-info"><app-icon name="users" [size]="18" /></div>
+      <div>
+        <span class="ui-kpi-label">Inscripciones abiertas</span>
+        <strong class="ui-kpi-value">{{ openCount() }}</strong>
+      </div>
+    </div>
+    <div class="ui-kpi-card">
+      <div class="ui-kpi-icon is-warning"><app-icon name="check-circle" [size]="18" /></div>
+      <div>
+        <span class="ui-kpi-label">Finalizados</span>
+        <strong class="ui-kpi-value">{{ completedCount() }}</strong>
+      </div>
     </div>
   </section>
 
@@ -72,16 +88,16 @@
   } @else {
     <section class="tournaments-grid">
       @for (tour of filteredTournaments(); track tour.tourKey) {
-        <article class="ui-card tour-card" [style]="buildThemeVars(tour)">
+        <article class="ui-card ui-card-interactive tour-card" [style]="buildThemeVars(tour)">
           <div class="card-banner" [class.is-fallback]="!tour.bannerUrl">
             @if (tour.bannerUrl) {
-              <img [src]="tour.bannerUrl" [alt]="'Banner de ' + tour.tourName" />
+              <img [src]="tour.bannerUrl" [alt]="'Banner de ' + tour.tourName" loading="lazy" decoding="async" appImgFallback="hide" />
             }
           </div>
 
           <header class="tour-head">
             <div class="tour-logo">
-              <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" />
+              <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" width="46" height="46" loading="lazy" decoding="async" appImgFallback />
             </div>
             <div class="head-text">
               <h2>{{ tour.tourName }}</h2>
@@ -320,6 +336,7 @@
         <button
           type="submit"
           class="ui-btn ui-btn-primary"
+          [class.is-loading]="isSubmitting()"
           [disabled]="isSubmitting() || isUploadingMedia() || form.invalid"
         >
           {{ isSubmitting() ? 'Guardando...' : isUploadingMedia() ? 'Subiendo imágenes...' : 'Guardar torneo' }}

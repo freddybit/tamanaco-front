@@ -9,10 +9,10 @@
   max-width: 100%;
   gap: 0.35rem;
   padding: 0.35rem;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(4, 17, 98, 0.04);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .nav-tab {
@@ -20,21 +20,21 @@
   align-items: center;
   gap: 0.45rem;
   padding: 0.55rem 0.95rem;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   font-size: 0.86rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--text-secondary);
   text-decoration: none;
-  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .nav-tab:hover {
-  background: var(--background-color, #f7f7ff);
-  color: var(--deep-color, #041162);
+  background: var(--bg-tint);
+  color: var(--primary-hover);
 }
 
 .nav-tab.active {
-  background: linear-gradient(135deg, var(--deep-color, #041162), var(--btn-color, #1c47c6));
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(28, 71, 198, 0.25);
+  background: linear-gradient(135deg, var(--primary-hover), var(--primary));
+  color: var(--bg-surface);
+  box-shadow: var(--shadow-primary);
 }

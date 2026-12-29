@@ -16,7 +16,9 @@
           <p class="modal-subtitle">Tamanaco Asociación Deportiva — Acceso administrativo</p>
         }
       </div>
-      <button type="button" class="btn-close" aria-label="Cerrar modal" [disabled]="isSubmitting()" (click)="closed.emit()">✕</button>
+      <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Cerrar modal" [disabled]="isSubmitting()" (click)="closed.emit()">
+        <app-icon name="x" [size]="16" />
+      </button>
     </header>
 
     @if (errorMessage()) {
@@ -68,8 +70,8 @@
           </fieldset>
 
           <footer class="modal-actions">
-            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
-            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+            <button type="button" class="ui-btn ui-btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="ui-btn ui-btn-primary" [class.is-loading]="isSubmitting()" [disabled]="isSubmitting()">
               {{ isSubmitting() ? 'Creando...' : 'Crear cuenta' }}
             </button>
           </footer>
@@ -129,8 +131,8 @@
           </fieldset>
 
           <footer class="modal-actions">
-            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
-            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+            <button type="button" class="ui-btn ui-btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="ui-btn ui-btn-primary" [class.is-loading]="isSubmitting()" [disabled]="isSubmitting()">
               {{ isSubmitting() ? 'Activando...' : 'Activar acceso' }}
             </button>
           </footer>
@@ -174,8 +176,8 @@
           }
 
           <footer class="modal-actions">
-            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
-            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+            <button type="button" class="ui-btn ui-btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="ui-btn ui-btn-primary" [class.is-loading]="isSubmitting()" [disabled]="isSubmitting()">
               {{ isSubmitting() ? 'Guardando...' : 'Guardar roles' }}
             </button>
           </footer>
@@ -199,8 +201,8 @@
           </label>
 
           <footer class="modal-actions">
-            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
-            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+            <button type="button" class="ui-btn ui-btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="ui-btn ui-btn-primary" [class.is-loading]="isSubmitting()" [disabled]="isSubmitting()">
               {{ isSubmitting() ? 'Guardando...' : 'Actualizar correo' }}
             </button>
           </footer>
@@ -230,8 +232,8 @@
           </button>
 
           <footer class="modal-actions">
-            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
-            <button type="submit" class="btn-primary" [disabled]="isSubmitting()">
+            <button type="button" class="ui-btn ui-btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="ui-btn ui-btn-primary" [class.is-loading]="isSubmitting()" [disabled]="isSubmitting()">
               {{ isSubmitting() ? 'Actualizando...' : 'Resetear contraseña' }}
             </button>
           </footer>
@@ -262,8 +264,8 @@
           }
 
           <footer class="modal-actions">
-            <button type="button" class="btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
-            <button type="submit" class="btn-danger" [disabled]="isSubmitting() || isLastAdminTarget()">
+            <button type="button" class="ui-btn ui-btn-secondary" [disabled]="isSubmitting()" (click)="closed.emit()">Cancelar</button>
+            <button type="submit" class="ui-btn ui-btn-danger" [class.is-loading]="isSubmitting()" [disabled]="isSubmitting() || isLastAdminTarget()">
               {{ isSubmitting() ? 'Eliminando...' : 'Eliminar cuenta' }}
             </button>
           </footer>

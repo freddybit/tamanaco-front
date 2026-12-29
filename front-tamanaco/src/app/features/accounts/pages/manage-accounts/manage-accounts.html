@@ -85,11 +85,11 @@
       </section>
     }
 
-    <nav class="tabs-bar" aria-label="Vistas del gestor de cuentas">
-      <button type="button" class="tab-btn" [class.active]="activeTab() === 'profiles'" (click)="setTab('profiles')">
+    <nav class="ui-tabs ui-tabs-underline" aria-label="Vistas del gestor de cuentas">
+      <button type="button" class="ui-tab" [class.active]="activeTab() === 'profiles'" (click)="setTab('profiles')">
         Cuentas activas ({{ profiles().length }})
       </button>
-      <button type="button" class="tab-btn" [class.active]="activeTab() === 'unlinked'" (click)="setTab('unlinked')">
+      <button type="button" class="ui-tab" [class.active]="activeTab() === 'unlinked'" (click)="setTab('unlinked')">
         Jugadores sin acceso ({{ unlinkedPlayers().length }})
       </button>
     </nav>

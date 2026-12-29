@@ -46,7 +46,9 @@
   color: var(--text-main);
   text-align: left;
   cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
 }
+.winner-card:hover { border-color: var(--primary); box-shadow: var(--shadow-sm); }
 .winner-card strong { font-size: 0.86rem; word-break: break-word; }
 .winner-card.selected { border-color: var(--success); background: var(--success-bg); color: var(--success); }
 .winner-card-head { width: 100%; display: flex; justify-content: space-between; align-items: center; }
@@ -58,8 +60,8 @@
 .col-sep { width: 10px; text-align: center; color: var(--text-muted); }
 .set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .set-lbl { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
-.score-inp { width: 56px; padding: 6px 4px; text-align: center; }
-.tb-inp { width: 50px; padding: 6px 4px; text-align: center; }
+.score-inp { width: 56px; padding: 6px 4px; text-align: center; font-variant-numeric: tabular-nums; }
+.tb-inp { width: 50px; padding: 6px 4px; text-align: center; font-variant-numeric: tabular-nums; }
 .chk { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; color: var(--text-secondary); }
 .winner-preview {
   display: flex;

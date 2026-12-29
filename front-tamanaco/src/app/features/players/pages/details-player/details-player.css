@@ -9,7 +9,7 @@
   background: radial-gradient(circle at 88% 12%, #fff2, transparent 45%), linear-gradient(135deg, var(--primary-hover), var(--primary));
 }
 .hero-main { gap: 16px; min-width: 0; }
-.hero-avatar { width: 92px; height: 92px; border-radius: var(--radius-lg); object-fit: cover; border: 2px solid #fff6; flex-shrink: 0; }
+.hero-avatar { width: 92px; height: 92px; border-radius: var(--radius-lg); object-fit: cover; object-position: top; border: 2px solid #fff6; flex-shrink: 0; }
 .avatar-fallback { display: flex; align-items: center; justify-content: center; background: #fff3; font-size: 1.85rem; font-weight: 800; }
 .hero-meta, .detail-col { min-width: 0; }
 .eyebrow, .info-grid dt, .contact-cols h3 { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }

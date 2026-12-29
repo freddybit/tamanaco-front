@@ -16,31 +16,31 @@
 
 .page-topbar h1 {
   margin: 0.5rem 0 0;
-  font-size: 1.85rem;
-  color: #0f172a;
+  font-size: var(--text-page-title);
+  color: var(--text-main);
 }
 
 .btn-back {
-  color: var(--btn-color, #1c47c6);
+  color: var(--primary);
   font-weight: 600;
   text-decoration: none;
   font-size: 0.9rem;
 }
 
 .error-banner {
-  background: #fee2e2;
-  color: #991b1b;
-  border: 1px solid #fca5a5;
-  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-sm);
   padding: 0.85rem 1rem;
   max-width: 680px;
 }
 
 .loading-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
   padding: 2rem;
   max-width: 680px;
-  color: #64748b;
+  color: var(--text-muted);
 }

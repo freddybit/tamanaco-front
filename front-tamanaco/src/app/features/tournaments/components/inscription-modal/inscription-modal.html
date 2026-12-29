@@ -80,8 +80,8 @@
     }
 
     <footer class="actions">
-      <button type="button" class="btn-ghost" (click)="onClose()">Cancelar</button>
-      <button type="submit" class="btn-primary" [disabled]="!canSubmit()">
+      <button type="button" class="ui-btn ui-btn-secondary" (click)="onClose()">Cancelar</button>
+      <button type="submit" class="ui-btn ui-btn-primary" [class.is-loading]="isSubmitting()" [disabled]="!canSubmit()">
         {{ isSubmitting() ? 'Inscribiendo...' : 'Confirmar inscripción' }}
       </button>
     </footer>

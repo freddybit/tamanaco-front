@@ -10,15 +10,15 @@
 }
 
 .page-header {
-  background: linear-gradient(135deg, #ffffff 0%, #f7f7ff 100%);
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
+  background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-tint) 100%);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
   padding: 1.35rem 1.5rem;
-  box-shadow: 0 2px 8px rgba(4, 17, 98, 0.04);
+  box-shadow: var(--shadow-sm);
 }
 
-.page-header h1 { margin: 0; font-size: 1.65rem; color: var(--deep-color, #041162); }
-.subtitle { margin: 0.25rem 0 0; color: #64748b; font-size: 0.9rem; }
+.page-header h1 { margin: 0; font-size: var(--text-page-title); color: var(--primary-hover); }
+.subtitle { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem; }
 
 .kpi-grid {
   display: grid;
@@ -32,81 +32,81 @@
   gap: 0.85rem;
   min-width: 0;
   max-width: 100%;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 13px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
   padding: 1rem 1.15rem;
-  box-shadow: 0 2px 6px rgba(4, 17, 98, 0.04);
-  transition: transform 150ms ease, box-shadow 150ms ease;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .kpi-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 18px rgba(4, 17, 98, 0.08);
+  box-shadow: var(--shadow-md);
 }
 
 .kpi-icon {
   width: 40px;
   height: 40px;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 
-.icon-red { background: #fee2e2; color: #b91c1c; }
-.icon-green { background: #dcfce7; color: #15803d; }
-.icon-blue { background: #eef2ff; color: var(--btn-color, #1c47c6); }
+.icon-red { background: var(--danger-bg); color: var(--danger-hover); }
+.icon-green { background: var(--success-bg); color: var(--success); }
+.icon-blue { background: var(--primary-soft); color: var(--primary); }
 
-.kpi-label { display: block; font-size: 0.78rem; color: #64748b; font-weight: 600; }
-.kpi-value { font-size: 1.4rem; color: var(--deep-color, #041162); font-variant-numeric: tabular-nums; }
+.kpi-label { display: block; font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+.kpi-value { font-size: var(--text-kpi); color: var(--primary-hover); font-variant-numeric: tabular-nums; }
 
 .filter-bar { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 
 .filter-chip {
   padding: 0.48rem 0.95rem;
-  border-radius: 9999px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #334155;
-  font-size: 0.84rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 }
 
 .filter-chip.active {
-  background: var(--deep-color, #041162);
-  color: #ffffff;
-  border-color: var(--deep-color, #041162);
+  background: var(--primary-hover);
+  color: var(--bg-surface);
+  border-color: var(--primary-hover);
 }
 
 .error-banner {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #fef2f2;
-  color: #991b1b;
-  border: 1px solid #fecaca;
-  border-radius: 10px;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-md);
   padding: 0.85rem 1.1rem;
 }
 
 .btn-retry {
   padding: 0.35rem 0.75rem;
-  border: 1px solid #fca5a5;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #991b1b;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--danger-ink);
   font-weight: 600;
   cursor: pointer;
 }
 
 .loading-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
   padding: 2rem;
   text-align: center;
-  color: #64748b;
+  color: var(--text-muted);
 }

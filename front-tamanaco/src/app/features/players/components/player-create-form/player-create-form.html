@@ -125,7 +125,7 @@
     <fieldset class="form-section">
       <div class="section-header">
         <legend>Correos Electrónicos</legend>
-        <button type="button" class="btn-ghost" (click)="addEmail()">
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="addEmail()">
           <app-icon name="plus" [size]="14" />
           <span>Agregar correo</span>
         </button>
@@ -147,7 +147,7 @@
           @if (emails.length > 1) {
             <button
               type="button"
-              class="btn-icon-danger"
+              class="ui-btn ui-btn-danger-outline ui-btn-icon row-remove-btn"
               (click)="removeEmail($index)"
               title="Eliminar correo"
               aria-label="Eliminar correo"
@@ -162,7 +162,7 @@
     <fieldset class="form-section">
       <div class="section-header">
         <legend>Teléfonos de Contacto</legend>
-        <button type="button" class="btn-ghost" (click)="addPhone()">
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="addPhone()">
           <app-icon name="plus" [size]="14" />
           <span>Agregar teléfono</span>
         </button>
@@ -196,7 +196,7 @@
           @if (phones.length > 1) {
             <button
               type="button"
-              class="btn-icon-danger"
+              class="ui-btn ui-btn-danger-outline ui-btn-icon row-remove-btn"
               (click)="removePhone($index)"
               title="Eliminar teléfono"
               aria-label="Eliminar teléfono"
@@ -211,7 +211,7 @@
     <fieldset class="form-section">
       <div class="section-header">
         <legend>Clubes Afiliados</legend>
-        <button type="button" class="btn-ghost" (click)="addClub()">
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="addClub()">
           <app-icon name="plus" [size]="14" />
           <span>Asignar club</span>
         </button>
@@ -243,7 +243,7 @@
           @if (clubs.length > 1) {
             <button
               type="button"
-              class="btn-icon-danger"
+              class="ui-btn ui-btn-danger-outline ui-btn-icon row-remove-btn"
               (click)="removeClub($index)"
               title="Eliminar club"
               aria-label="Eliminar club"
@@ -258,7 +258,7 @@
     <fieldset class="form-section">
       <div class="section-header">
         <legend>Categorías de Tenis</legend>
-        <button type="button" class="btn-ghost" (click)="addCategory()">
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="addCategory()">
           <app-icon name="plus" [size]="14" />
           <span>Agregar categoría</span>
         </button>
@@ -315,7 +315,7 @@
           @if (categories.length > 1) {
             <button
               type="button"
-              class="btn-icon-danger category-remove-btn"
+              class="ui-btn ui-btn-danger-outline ui-btn-icon row-remove-btn category-remove-btn"
               (click)="removeCategory($index)"
               title="Eliminar categoría"
               aria-label="Eliminar categoría"
@@ -335,10 +335,11 @@
   </div>
 
   <footer class="form-actions">
-    <button type="button" class="btn-cancel" (click)="onCancel()">Cancelar</button>
+    <button type="button" class="ui-btn ui-btn-secondary" (click)="onCancel()">Cancelar</button>
     <button
       type="submit"
-      class="btn-submit"
+      class="ui-btn ui-btn-primary"
+      [class.is-loading]="isUploadingPhotos()"
       [disabled]="form.invalid || hasDuplicateCategories() || isUploadingPhotos()"
     >
       {{ isUploadingPhotos() ? 'Subiendo imágenes...' : submitLabel() }}

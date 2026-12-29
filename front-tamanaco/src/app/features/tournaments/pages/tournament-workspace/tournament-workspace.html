@@ -1,4 +1,4 @@
-<article class="ui-page">
+<article class="ui-page ui-page-wide">
   <div class="topbar">
     <a routerLink="/backoffice/tournaments" class="ui-btn ui-btn-secondary ui-btn-sm">
       <app-icon name="arrow-left" [size]="15" />
@@ -35,12 +35,12 @@
     <div class="tour-theme-scope" [style]="buildThemeVars(tour)">
       <header class="hero" [class.has-banner]="!!tour.bannerUrl">
         @if (tour.bannerUrl) {
-          <img class="hero-banner-img" [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" />
+          <img class="hero-banner-img" [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" decoding="async" fetchpriority="high" appImgFallback="hide" />
           <div class="hero-banner-scrim" aria-hidden="true"></div>
         }
         <div class="hero-left">
           <div class="hero-logo">
-            <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" />
+            <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" width="58" height="58" decoding="async" fetchpriority="high" appImgFallback />
           </div>
           <div class="hero-copy">
             <p class="eyebrow">{{ modalityLabels[tour.modality] }} · {{ tour.tennisCategory?.categoryName || 'Categoría' }}</p>
@@ -59,26 +59,26 @@
         </div>
       </header>
 
-      <nav class="tabs" role="tablist">
-        <button type="button" class="tab-btn" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
+      <nav class="ui-tabs" role="tablist">
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
           Inscripciones ({{ tour.participations.length }})
         </button>
-        <button type="button" class="tab-btn" [class.active]="activeTab() === 'pipeline'" (click)="activeTab.set('pipeline')">
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'pipeline'" (click)="activeTab.set('pipeline')">
           Mapa de Fases ({{ graph().stages.length }})
         </button>
-        <button type="button" class="tab-btn" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
           Fase de Grupos
         </button>
-        <button type="button" class="tab-btn" [class.active]="activeTab() === 'global-standings'" (click)="activeTab.set('global-standings')">
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'global-standings'" (click)="activeTab.set('global-standings')">
           Tabla General
         </button>
-        <button type="button" class="tab-btn" [class.active]="activeTab() === 'bracket'" (click)="activeTab.set('bracket')">
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'bracket'" (click)="activeTab.set('bracket')">
           Árbol de Llaves (SVG)
         </button>
       </nav>
 
       @if (activeTab() === 'inscriptions') {
-        <section class="ui-table-card">
+        <section class="ui-table-card inscriptions-card">
           <header class="card-head">
             <h2>Participantes inscritos</h2>
             @if (authService.hasPermission('tournaments:create')) {
@@ -213,7 +213,7 @@
       @if (tour.sponsorImageUrl) {
         <footer class="sponsor-footer" aria-label="Patrocinante del torneo">
           <span class="sponsor-label">Patrocinado por</span>
-          <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" />
+          <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" loading="lazy" decoding="async" appImgFallback="hide" />
         </footer>
       }
     </div>

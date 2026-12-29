@@ -33,7 +33,7 @@
 
     @if (displayedPreview()) {
       <div class="preview-box">
-        <img [src]="displayedPreview()" alt="Foto previa" />
+        <img [src]="displayedPreview()" alt="Foto previa" width="112" height="112" decoding="async" />
         @if (!isBusy()) {
           <button
             type="button"

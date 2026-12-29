@@ -2,14 +2,10 @@
 .tour-card,.card-bottom,.form-grid label,.color-field,.media-section,.color-section{display:flex;flex-direction:column;gap:var(--space-2)}
 .tour-card,.card-bottom,.form-grid{gap:var(--space-3)}
 .form-grid label,.color-field{gap:4px;font-size:.82rem;font-weight:600;color:var(--text-secondary);min-width:0}
-.tour-summary-strip,.filters,.pills,.card-actions,.color-head,.modal-actions,.tour-stats,.tour-meta,.color-input-row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
-.tour-summary-strip{gap:var(--space-3);align-items:stretch}
-.stat-pill{display:inline-flex;align-items:baseline;gap:8px;padding:10px 16px;border:1px solid var(--border-color);border-radius:var(--radius-md);background:var(--bg-surface);box-shadow:var(--shadow-sm)}
-.stat-pill.is-primary{border-color:var(--primary-border);background:var(--primary-soft)}
-.stat-num{font-size:1.6rem;font-weight:800;line-height:1;color:var(--primary-hover);font-variant-numeric:tabular-nums}
-.stat-lbl{font-size:.82rem;font-weight:600;color:var(--text-muted)}
+.color-field label{flex-direction:row;align-items:baseline;gap:4px}
+.filters,.pills,.card-actions,.color-head,.modal-actions,.tour-stats,.tour-meta,.color-input-row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
 .pills{gap:var(--space-1);margin-top:var(--space-1)}
-.tournaments-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:var(--space-4)}
+.tournaments-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:var(--space-4)}
 .tour-card{height:100%;overflow:hidden;padding-top:0}
 .card-banner{height:112px;margin:0 calc(var(--space-5)*-1);overflow:hidden;background:var(--t-p)}
 .card-banner.is-fallback{background:linear-gradient(135deg,var(--t-p) 0%,var(--t-s) 68%,var(--t-s-soft) 100%)}
@@ -39,4 +35,4 @@
 .color-input-row input[type='color']{width:38px;height:34px;padding:2px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:#fff;cursor:pointer;flex-shrink:0}
 .color-input-row input[type='text']{flex:1;min-width:0;padding:6px 8px;font-family:monospace;text-transform:uppercase}
 .modal-actions{justify-content:flex-end;padding-top:var(--space-2)}
-@media(max-width:720px){.form-grid,.media-grid,.color-grid{grid-template-columns:1fr}.span-2{grid-column:span 1}}
+@media(max-width:768px){.form-grid,.media-grid,.color-grid{grid-template-columns:1fr}.span-2{grid-column:span 1}}
