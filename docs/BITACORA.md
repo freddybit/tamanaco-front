@@ -21,6 +21,43 @@
 
 ---
 
+## 2026-12-29 — [DESIGN-037] Cierre Gate 1 y Diseño Técnico: Eliminación Libre, Reemplazo Flexible en Grupos y UX Autoexplicativa (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 1 (Cierre Gate 1) y Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Pendiente Gate 2**
+- **Rama / PR**: local en `dev` (sin commitear hasta aprobación de Gate 2); rama objetivo `feature/SPEC-037-tournaments-flexible-delete-group-replace-and-ux-clarity` (desde `dev` `68fd84e`)
+- **Spec / Diseño**: `docs/specs/SPEC-037-tournaments-flexible-delete-group-replace-and-ux-clarity/{spec,design}.md`
+- **Notion**: https://app.notion.com/p/44539948fd4481e9bee1c03b3210df19?pvs=204 (`Pendiente Gate 2`)
+- **Decisiones confirmadas (Gate 1)**:
+  - Al eliminar un torneo con pagos aplicados, **el administrador decide en el modal** entre `KEEP_CREDIT` (conservar como saldo a favor, default) y `REVERSE_APPLIED_PAYMENTS` (eliminar pagos exclusivos o descontar el monto aplicado en pagos compartidos).
+  - Secuencia confirmada: **`SPEC-037` primero**, luego `SPEC-036` (exportación PDF).
+- **Resumen del diseño**: **0 cambios DDL** (40 tablas, 57 FKs, 28 permisos). Nuevos endpoints `GET /tournaments/:id/delete-impact` y `POST /tournaments/:tourKey/stages/:stageKey/replace-participant`; actualización de `DELETE /tournaments/:id`, `DELETE /tournaments/:tourKey/stages/:stageKey` y `POST /stages/:stageKey/swap` (por participante + `confirmResetPlayedMatches`); nuevos modales `DeleteTournamentModal` y `ReplaceParticipantModal`; UX humana en `StagePipelineMap` (`324×212`, sin jerga `(Pipeline DAG)`/`+ Pase`/`Swap`/`Seed` crudo), `StageWizardModal` y `GroupsBoard`.
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 2** antes de crear rama y editar `api-tamanaco/` o `front-tamanaco/`.
+
+---
+
+## 2026-12-29 — [SPEC-037] Análisis de Requisitos: Eliminación Libre de Torneos/Fases, Reemplazo Flexible en Grupos y UX Autoexplicativa (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`) — **Pendiente Gate 1**
+- **Rama / PR**: local en `dev` (sin commitear hasta aprobación de Gate 1); rama objetivo `feature/SPEC-037-tournaments-flexible-delete-group-replace-and-ux-clarity`
+- **Spec / Diseño**: `docs/specs/SPEC-037-tournaments-flexible-delete-group-replace-and-ux-clarity/spec.md`
+- **Notion**: https://app.notion.com/p/44539948fd4481e9bee1c03b3210df19?pvs=204 (`Pendiente Gate 1`)
+- **Alcance propuesto (4 pilares, 0 cambios DDL)**:
+  1. Eliminación libre de torneos en cualquier estado (cascada existente + recálculo de saldos/morosidad preservando pagos como crédito + limpieza NOS post-commit + modal irreversible).
+  2. Eliminación libre de fases incluso con partidos jugados (cascada sin huérfanos + `ON DELETE SET NULL` + modal con impacto exacto).
+  3. Reemplazo/intercambio flexible en Fase de Grupos evaluando partidos jugados **por participante**, con `409 RESET_CONFIRMATION_REQUIRED` y reinicio atómico (`Set` eliminados, `PENDING`, XOR Singles/Dobles) + modal de confirmación explícito.
+  4. UX humana y autoexplicativa en Mapa de Fases y asignación de jugadores (quitar `(Pipeline DAG)`, `+ Pase`, `Swap`, `Seed` crudo; agregar tooltips, subtítulos por modo y *Cabeza de serie (posición inicial)*).
+- **Pendientes / Bloqueos**: **Esperando confirmación de 2 preguntas breves y aprobación explícita de Gate 1** antes de iniciar Equipo 2 (`team-2-design`). Sin cambios en `sql/`, `api-tamanaco/` ni `front-tamanaco/`.
+
+---
+
+## 2026-12-29 — [SPEC-035] Cierre Gate 3: PR #21 mergeado hacia dev
+- **Equipo / Fase**: Equipo 5 — Despliegue / Gate 3 confirmado por el usuario
+- **Rama / PR**: `feature/SPEC-035-custom-stages-builder-ux-and-global-standings` → **PR #21 mergeado en `dev`** (https://github.com/freddybit/tamanaco-tennis-management/pull/21, merge commit `68fd84e`)
+- **Notion**: https://app.notion.com/p/44539948fd44814d8372f6e124d7f816?pvs=204 (`Completado`)
+- **Cambios realizados**:
+  - Rama pusheada a `origin`, **PR #21** abierto y **mergeado hacia `dev`** (`68fd84e`) con `--merge`; rama local `dev` sincronizada con `origin/dev` (`sql/.idea/workspace.xml` intacto sin stagear).
+- **Pendientes / Bloqueos**: ninguno en `SPEC-035`.
+
+---
+
 ## 2026-12-29 — [SPEC-035] Implementación, Verificación Paralela y SQA en Verde (Constructor de Fases Personalizadas y Tabla General del Torneo)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura Ronda 1) y Equipo 4 (SQA Estático y Dinámico Ronda 1) — **Pendiente Gate 3**
 - **Rama / PR**: `feature/SPEC-035-custom-stages-builder-ux-and-global-standings` (creada desde `dev` `36f4725`; sin push ni PR aún)
