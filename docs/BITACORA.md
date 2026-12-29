@@ -21,6 +21,29 @@
 
 ---
 
+## 2026-12-29 — [DESIGN-038] Diseño Técnico de Metadatos, Páginas Legales y Endurecimiento de Seguridad (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Detenido en Gate 2**
+- **Rama**: `dev` (sin cambios de código; rama objetivo `feature/SPEC-038-app-metadata-legal-pages-and-security-hardening`)
+- **Spec / Diseño**: `docs/specs/SPEC-038-app-metadata-legal-pages-and-security-hardening/{spec,design}.md` (`Gate 1 Aprobado` / `Pendiente Gate 2`)
+- **Notion**: https://app.notion.com/p/44539948fd4481c8a9d9c2ef90592438?pvs=204 (`Pendiente Gate 2`)
+- **Cambios realizados**:
+  - Diseñada la arquitectura de defensa en profundidad en 4 capas (**0 cambios DDL**, **0 permisos RBAC nuevos**): `helmet` (`crossOriginResourcePolicy: 'cross-origin'`), `trust proxy = 1`, límite JSON `1mb`, `@nestjs/throttler` (`120/min` global, `8/min` en `/auth/login`, `@SkipThrottle()` en `/health`), `DB_SSL_REJECT_UNAUTHORIZED` (`true` por defecto), `LoginDto` (`@MaxLength(255/72)`), `BCRYPT_SALT_ROUNDS = 12`, `Profile.hashPassword` (`select: false` + `addSelect` solo en login), migración de `CreatePlaceDto`/`CreatePlayerClubDto`/`CreateVerificationDto` a `class-validator`, `@MaxLength(500)` + regex seguro en `CreatePlayerDto.photoOne`/`photoTwo`, eliminación de `mysql2`, cabeceras HTTP + CSP en `vercel.json`, `index.html` OG/Twitter + `manifest.webmanifest` + `robots.txt` + `TamanacoTitleStrategy`, páginas públicas prerenderizadas `/legal/privacidad` y `/legal/terminos`, sesión frontend resiliente (limpia solo en `401`/`403`) y `npm audit` en `ci.yml`.
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 2 (`SPEC-038`)** antes de crear la rama e implementar.
+
+---
+
+## 2026-12-29 — [SPEC-038] Análisis de Requisitos: Metadatos, Páginas Legales y Endurecimiento de Seguridad (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`) — **Detenido en Gate 1**
+- **Rama**: `dev` (sin cambios de código; rama objetivo `feature/SPEC-038-app-metadata-legal-pages-and-security-hardening`)
+- **Spec / Diseño**: `docs/specs/SPEC-038-app-metadata-legal-pages-and-security-hardening/spec.md` (`Pendiente Gate 1`)
+- **Notion**: https://app.notion.com/p/44539948fd4481c8a9d9c2ef90592438?pvs=204 (`Pendiente Gate 1`)
+- **Cambios realizados**:
+  - Auditoría de seguridad solo-lectura identificando hallazgos reales (sin rate limit ni `@MaxLength(72)` en `/auth/login`, sin `helmet` ni headers/CSP en `vercel.json`, `rejectUnauthorized: false` en PostgreSQL, `CreatePlaceDto` interface, `photoOne`/`photoTwo` sin validación de esquema, `Profile.hashPassword` sin `select: false`, `mysql2` sin uso, `BCRYPT_SALT_ROUNDS = 10` y cierre de sesión ante `5xx`/red).
+  - Redactado `spec.md` (0 cambios DDL) con contacto oficial `tamanaco.ven@gmail.com`, dominio `tamanaco-tennis-management.vercel.app`, 7 escenarios *Given/When/Then* y exclusión explícita de revocación inmediata de JWT / cookies `HttpOnly` (diferido).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 1 (`SPEC-038`)** para iniciar Equipo 2 (`team-2-design`).
+
+---
+
 ## 2026-12-29 — [FIX] Proxy autenticado `/storage/media` para evitar CORS en Flyers con Neon Object Storage
 - **Equipo / Fase**: Fix urgente de producción (`fix/flyer-media-cors-proxy` → `dev` → `main`)
 - **Commits**: `e5fc00f` (backend), `6a1a508` (frontend)
