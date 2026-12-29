@@ -1,5 +1,13 @@
+import { Type } from 'class-transformer';
+import { IsDate, IsInt, Min } from 'class-validator';
 
-export interface CreateVerificationDto {
-    verificationDate: Date;
-    Player_profileKey: number;
+export class CreateVerificationDto {
+  @Type(() => Date)
+  @IsDate()
+  verificationDate!: Date;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  Player_profileKey!: number;
 }

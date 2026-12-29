@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PlayersModule } from './players/players.module';
 import { SharedModule } from './shared/shared.module';
@@ -15,6 +17,16 @@ import { AppController } from './app.controller';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
+    }),
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => [
+        {
+          ttl: Number(configService.get('THROTTLE_TTL_MS')) || 60_000,
+          limit: Number(configService.get('THROTTLE_GLOBAL_LIMIT')) || 120,
+        },
+      ],
     }),
     PlayersModule,
     SharedModule,
@@ -32,10 +44,14 @@ import { AppController } from './app.controller';
         } catch {
           isLocal = false;
         }
+        const rejectUnauthorized =
+          (configService.get<string>('DB_SSL_REJECT_UNAUTHORIZED') ?? 'true')
+            .trim()
+            .toLowerCase() !== 'false';
         return {
           type: 'postgres',
           url: dbUrl,
-          ssl: isLocal ? false : { rejectUnauthorized: false },
+          ssl: isLocal ? false : { rejectUnauthorized },
           autoLoadEntities: true,
           synchronize: false,
         };
@@ -46,6 +62,11 @@ import { AppController } from './app.controller';
     PaymentsModule,
   ],
   controllers: [AppController],
-  providers: [],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}

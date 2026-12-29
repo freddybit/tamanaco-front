@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { PlaceService } from '../services/place.service';
-import type { CreatePlaceDto } from '../dto/create-place.dto';
+import { CreatePlaceDto } from '../dto/create-place.dto';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
 
 @Controller('place')
