@@ -18,8 +18,9 @@ describe('tournament-theme.util (SPEC-034)', () => {
     expect(normalizeHexColor('invalid')).toBeNull();
   });
 
-  it('picks WCAG-readable text color for light and dark backgrounds', () => {
+  it('picks WCAG-readable text color for light, mid-tone, and dark backgrounds', () => {
     expect(getContrastTextColor('#FACC15')).toBe('#0F172A');
+    expect(getContrastTextColor('#FB923C')).toBe('#0F172A');
     expect(getContrastTextColor('#FFFFFF')).toBe('#0F172A');
     expect(getContrastTextColor('#041162')).toBe('#FFFFFF');
     expect(getContrastTextColor('#1E40AF')).toBe('#FFFFFF');

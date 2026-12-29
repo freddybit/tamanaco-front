@@ -10,7 +10,8 @@
   position: relative; overflow: hidden;
   display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--space-4);
   padding: var(--space-6); border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, var(--tour-primary, var(--primary-hover)) 0%, var(--tour-secondary, var(--primary)) 100%);
+  background: var(--tour-primary, var(--primary-hover));
+  border-bottom: 4px solid var(--tour-secondary, var(--tour-primary));
   color: var(--tour-contrast, #fff); box-shadow: var(--shadow-md);
 }
 .hero.has-banner { color: #fff; }
@@ -30,7 +31,7 @@
 .sponsor-strip {
   display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
   padding: var(--space-2) var(--space-4); border-radius: var(--radius-md);
-  border: 1px solid var(--border-color); background: var(--bg-surface);
+  border: 1px solid var(--border-color); border-left: 4px solid var(--tour-tertiary, var(--tour-primary)); background: var(--bg-surface);
 }
 .sponsor-label { font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
 .sponsor-strip img { max-height: 44px; max-width: 240px; object-fit: contain; border-radius: var(--radius-sm); }

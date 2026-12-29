@@ -37,7 +37,10 @@ export function getContrastTextColor(
   const luminance =
     0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
 
-  return luminance > 0.42 ? '#0F172A' : '#FFFFFF';
+  const contrastWhite = (1.0 + 0.05) / (luminance + 0.05);
+  const contrastInk = (luminance + 0.05) / (0.00857 + 0.05);
+
+  return contrastInk >= contrastWhite ? '#0F172A' : '#FFFFFF';
 }
 
 export function resolveTournamentLogoUrl(

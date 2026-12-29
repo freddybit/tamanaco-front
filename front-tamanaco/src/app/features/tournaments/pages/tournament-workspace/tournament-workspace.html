@@ -57,7 +57,7 @@
     </header>
 
     @if (tour.sponsorImageUrl) {
-      <section class="sponsor-strip" aria-label="Patrocinante del torneo">
+      <section class="sponsor-strip" [style]="buildThemeVars(tour)" aria-label="Patrocinante del torneo">
         <span class="sponsor-label">Patrocinado por</span>
         <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" />
       </section>

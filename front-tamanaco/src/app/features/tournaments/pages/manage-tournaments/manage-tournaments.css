@@ -7,7 +7,7 @@
 .card-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tour-head { display: flex; align-items: flex-start; gap: var(--space-3); }
 .head-text { min-width: 0; }
-.tour-head h2 { font-size: 1.05rem; color: var(--tour-primary, var(--primary-hover)); word-break: break-word; }
+.tour-head h2 { font-size: 1.05rem; color: var(--primary-hover); word-break: break-word; }
 .tour-logo { width: 46px; height: 46px; border-radius: var(--radius-sm); border: 2px solid var(--tour-primary, var(--border-color)); background: var(--bg-surface); overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .tour-logo img { width: 100%; height: 100%; object-fit: cover; }
 .pills { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
