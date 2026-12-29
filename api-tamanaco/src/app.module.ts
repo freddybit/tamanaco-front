@@ -7,6 +7,7 @@ import { TournamentsModule } from './tournaments/tournaments.module';
 import { TennisCategoriesModule } from './tennis-categories/tennis-categories.module';
 import { PaymentsModule } from './payments/payments.module';
 import { AuthModule } from './auth/auth.module';
+import { StorageModule } from './storage/storage.module';
 import { AppController } from './app.controller';
 
 @Module({
@@ -18,6 +19,7 @@ import { AppController } from './app.controller';
     PlayersModule,
     SharedModule,
     AuthModule,
+    StorageModule,
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

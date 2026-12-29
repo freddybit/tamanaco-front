@@ -5,7 +5,10 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
+import { StorageService } from '../../storage/services/storage.service';
 import { CreatePlayerDto } from '../dto/create-player.dto';
 import { UpdatePlayerDto } from '../dto/update-player.dto';
 import { PlayerRepository } from '../repositories/player.repository';
@@ -24,6 +27,11 @@ import { Email } from '../../shared/entities/email.entity';
 import { Phone } from '../../shared/entities/phone.entity';
 import { IdentityDocument } from '../../shared/entities/identity-document.entity';
 
+export type PlayerWithPhotoUrls = Player & {
+  photoOneUrl: string | null;
+  photoTwoUrl: string | null;
+};
+
 @Injectable()
 export class PlayersService {
 
@@ -33,17 +41,57 @@ export class PlayersService {
   private readonly emailService: EmailService;
   private readonly phoneService: PhoneService;
   private readonly statsService: StatsService;
+  private readonly storageService?: StorageService;
 
-  constructor(playerRepository: PlayerRepository, identityDocumentService: IdentityDocumentService, emailService: EmailService, phoneService: PhoneService, statsService: StatsService, dataSource: DataSource) {
+  constructor(
+    playerRepository: PlayerRepository,
+    identityDocumentService: IdentityDocumentService,
+    emailService: EmailService,
+    phoneService: PhoneService,
+    statsService: StatsService,
+    dataSource: DataSource,
+    @Optional() storageService?: StorageService,
+  ) {
     this.playerRepository = playerRepository;
     this.identityDocumentService = identityDocumentService;
     this.emailService = emailService;
     this.phoneService = phoneService;
     this.statsService = statsService;
     this.dataSource = dataSource;
+    this.storageService = storageService;
   }
 
-async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
+  private resolvePhotoUrl(value: string | null | undefined): string | null {
+    if (!value) return null;
+    if (this.storageService) {
+      return this.storageService.resolvePublicUrl(value);
+    }
+    return value;
+  }
+
+  private attachPhotoUrls(player: Player): PlayerWithPhotoUrls;
+  private attachPhotoUrls(player: null): null;
+  private attachPhotoUrls(
+    player: Player | null,
+  ): PlayerWithPhotoUrls | null;
+  private attachPhotoUrls(
+    player: Player | null,
+  ): PlayerWithPhotoUrls | null {
+    if (!player) return null;
+    return Object.assign(player, {
+      photoOneUrl: this.resolvePhotoUrl(player.photoOne),
+      photoTwoUrl: this.resolvePhotoUrl(player.photoTwo),
+    }) as PlayerWithPhotoUrls;
+  }
+
+  private isManagedKey(value: string | null | undefined): value is string {
+    return Boolean(this.storageService?.isManagedObjectKey(value));
+  }
+
+async create(
+    createPlayerDto: CreatePlayerDto,
+    actor?: AuthUserDto,
+  ): Promise<PlayerWithPhotoUrls> {
     if (!createPlayerDto) {
       throw new BadRequestException('El cuerpo de la petición no puede estar vacío');
     }
@@ -170,9 +218,28 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
       });
       await queryRunner.manager.save(PlayerStatus, newPlayerStatus);
 
+      if (this.storageService) {
+        const photoKeysToConfirm = Array.from(
+          new Set(
+            [savedPlayer.photoOne, savedPlayer.photoTwo].filter((k): k is string =>
+              this.isManagedKey(k),
+            ),
+          ),
+        );
+        for (const objectKey of photoKeysToConfirm) {
+          await this.storageService.confirmObjectWithRunner(queryRunner, {
+            objectKey,
+            purpose: 'player-photo',
+            entityType: 'player',
+            entityKey: savedPlayer.profileKey,
+            actor,
+          });
+        }
+      }
+
       await queryRunner.commitTransaction();
 
-      return savedPlayer;
+      return this.attachPhotoUrls(savedPlayer);
     } catch (error) {
       await queryRunner.rollbackTransaction();
       this.handleDatabaseError(error, 'Error al crear el jugador');
@@ -220,18 +287,25 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
   }
 
   async findAll() {
-    return await this.playerRepository.findAll();
+    const players = await this.playerRepository.findAll();
+    return players.map((p) => this.attachPhotoUrls(p));
   }
 
-  findAllWithRelations() {
-    return this.playerRepository.findAllWithRelations();
+  async findAllWithRelations() {
+    const players = await this.playerRepository.findAllWithRelations();
+    return players.map((p) => this.attachPhotoUrls(p));
   }
 
   async findById(id: number) {
-    return await this.playerRepository.findById(id);
+    const player = await this.playerRepository.findById(id);
+    return this.attachPhotoUrls(player);
   }
 
-  async update(id: number, updatePlayerDto: UpdatePlayerDto): Promise<Player | null> {
+  async update(
+    id: number,
+    updatePlayerDto: UpdatePlayerDto,
+    actor?: AuthUserDto,
+  ): Promise<PlayerWithPhotoUrls | null> {
     if (!updatePlayerDto) {
       throw new BadRequestException('El cuerpo de la petición no puede estar vacío');
     }
@@ -244,6 +318,8 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
+
+    const keysToDeletePostCommit: string[] = [];
 
     try {
       const scalarPatch: Partial<Player> = {};
@@ -395,21 +471,125 @@ async create(createPlayerDto: CreatePlayerDto): Promise<Player> {
         }
       }
 
+      if (this.storageService) {
+        const previousKeys = [
+          existingPlayer.photoOne,
+          existingPlayer.photoTwo,
+        ].filter((k): k is string => this.isManagedKey(k));
+        const previousKeySet = new Set(previousKeys);
+
+        const nextPhotoOne =
+          updatePlayerDto.photoOne !== undefined
+            ? (updatePlayerDto.photoOne ?? null)
+            : (existingPlayer.photoOne ?? null);
+        const nextPhotoTwo =
+          updatePlayerDto.photoTwo !== undefined
+            ? (updatePlayerDto.photoTwo ?? null)
+            : (existingPlayer.photoTwo ?? null);
+
+        const nextKeys = [nextPhotoOne, nextPhotoTwo].filter((k): k is string =>
+          this.isManagedKey(k),
+        );
+        const nextKeySet = new Set(nextKeys);
+
+        const keysToConfirm = Array.from(nextKeySet).filter(
+          (k) => !previousKeySet.has(k),
+        );
+        for (const objectKey of keysToConfirm) {
+          await this.storageService.confirmObjectWithRunner(queryRunner, {
+            objectKey,
+            purpose: 'player-photo',
+            entityType: 'player',
+            entityKey: id,
+            actor,
+          });
+        }
+
+        const keysToMarkDelete = Array.from(previousKeySet).filter(
+          (k) => !nextKeySet.has(k),
+        );
+        for (const objectKey of keysToMarkDelete) {
+          await this.storageService.markPendingDeleteWithRunner(
+            queryRunner,
+            objectKey,
+          );
+          keysToDeletePostCommit.push(objectKey);
+        }
+      }
+
       await queryRunner.commitTransaction();
-      return await this.playerRepository.findById(id);
     } catch (error) {
       await queryRunner.rollbackTransaction();
       this.handleDatabaseError(error, 'Error al actualizar el jugador');
     } finally {
       await queryRunner.release();
     }
+
+    if (this.storageService && keysToDeletePostCommit.length > 0) {
+      await this.storageService.deleteObjectsBestEffort(keysToDeletePostCommit);
+    }
+
+    const updated = await this.playerRepository.findById(id);
+    return this.attachPhotoUrls(updated);
   }
 
   async deleteById(id: number): Promise<{ deleted: boolean; profileKey: number }> {
-    const result = await this.playerRepository.deleteById(id);
-    if (!result.affected) {
-      throw new NotFoundException(`No se encontró un jugador con el ID ${id}`);
+    if (!this.storageService) {
+      const result = await this.playerRepository.deleteById(id);
+      if (!result.affected) {
+        throw new NotFoundException(`No se encontró un jugador con el ID ${id}`);
+      }
+      return { deleted: true, profileKey: id };
     }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    const keysToDeletePostCommit: string[] = [];
+
+    try {
+      const existingPlayer = await queryRunner.manager.findOne(Player, {
+        where: { profileKey: id },
+      });
+      if (!existingPlayer) {
+        throw new NotFoundException(`No se encontró un jugador con el ID ${id}`);
+      }
+
+      const photoKeys = Array.from(
+        new Set(
+          [existingPlayer.photoOne, existingPlayer.photoTwo].filter(
+            (k): k is string => this.isManagedKey(k),
+          ),
+        ),
+      );
+      for (const objectKey of photoKeys) {
+        await this.storageService.markPendingDeleteWithRunner(
+          queryRunner,
+          objectKey,
+        );
+        keysToDeletePostCommit.push(objectKey);
+      }
+
+      const result = await queryRunner.manager.delete(Player, {
+        profileKey: id,
+      });
+      if (!result.affected) {
+        throw new NotFoundException(`No se encontró un jugador con el ID ${id}`);
+      }
+
+      await queryRunner.commitTransaction();
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      this.handleDatabaseError(error, 'Error al eliminar el jugador');
+    } finally {
+      await queryRunner.release();
+    }
+
+    if (keysToDeletePostCommit.length > 0) {
+      await this.storageService.deleteObjectsBestEffort(keysToDeletePostCommit);
+    }
+
     return { deleted: true, profileKey: id };
   }
 }
