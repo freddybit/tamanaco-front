@@ -14,7 +14,7 @@ import type {
 
 const INVALID_CREDENTIALS_MSG = 'Credenciales inválidas';
 const DEFAULT_JWT_EXPIRES_IN = '8h';
-const BCRYPT_SALT_ROUNDS = 10;
+const BCRYPT_SALT_ROUNDS = 12;
 
 @Injectable()
 export class AuthService {

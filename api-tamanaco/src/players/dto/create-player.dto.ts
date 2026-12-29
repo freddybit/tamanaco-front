@@ -6,10 +6,14 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
+
+const SAFE_MEDIA_REF_REGEX =
+  /^(?:\/images\/|https?:\/\/|data:image\/(?:png|jpeg|jpg|webp);base64,|[a-z0-9][a-z0-9/_.-]*\.[a-z0-9]{2,5}$)/i;
 import { CreateEmailDto } from '../../shared/dto/create-email.dto';
 import { CreateIdentityDocumentDto } from '../../shared/dto/create-identity-document.dto';
 import { CreatePhoneDto } from '../../shared/dto/create-phone.dto';
@@ -55,11 +59,25 @@ export class CreatePlayerDto {
   place_placeKey?: number | null;
 
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() === '' ? null : value,
+  )
   @IsString()
+  @MaxLength(500, { message: 'photoOne no puede exceder 500 caracteres' })
+  @Matches(SAFE_MEDIA_REF_REGEX, {
+    message: 'La referencia de photoOne debe ser una clave válida o URL segura.',
+  })
   photoOne?: string | null;
 
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() === '' ? null : value,
+  )
   @IsString()
+  @MaxLength(500, { message: 'photoTwo no puede exceder 500 caracteres' })
+  @Matches(SAFE_MEDIA_REF_REGEX, {
+    message: 'La referencia de photoTwo debe ser una clave válida o URL segura.',
+  })
   photoTwo?: string | null;
 
   @IsOptional()

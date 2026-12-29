@@ -22,10 +22,41 @@ export const routes: Routes = [
   {
     path: 'auth',
     component: AuthLayout,
-    children: [{ path: 'login', component: Login, canActivate: [guestGuard] }],
+    children: [
+      {
+        path: 'login',
+        title: 'Iniciar sesión',
+        component: Login,
+        canActivate: [guestGuard],
+      },
+    ],
+  },
+  {
+    path: 'legal',
+    component: AuthLayout,
+    children: [
+      { path: '', redirectTo: 'privacidad', pathMatch: 'full' },
+      {
+        path: 'privacidad',
+        title: 'Política de Privacidad',
+        loadComponent: () =>
+          import('../features/legal/pages/privacy-policy/privacy-policy').then(
+            (m) => m.PrivacyPolicy,
+          ),
+      },
+      {
+        path: 'terminos',
+        title: 'Términos y Condiciones',
+        loadComponent: () =>
+          import('../features/legal/pages/terms-of-use/terms-of-use').then(
+            (m) => m.TermsOfUse,
+          ),
+      },
+    ],
   },
   {
     path: 'my-profile',
+    title: 'Mi Perfil',
     loadComponent: () =>
       import('../features/finances/pages/player-self-profile/player-self-profile').then(
         (m) => m.PlayerSelfProfile,
@@ -42,24 +73,28 @@ export const routes: Routes = [
       // Players routes
       {
         path: 'players',
+        title: 'Jugadores',
         component: ManagePlayers,
         canActivate: [permissionGuard],
         data: { permissions: ['players:read'] },
       },
       {
         path: 'players/new',
+        title: 'Nuevo Jugador',
         component: CreatePlayers,
         canActivate: [permissionGuard],
         data: { permissions: ['players:create'] },
       },
       {
         path: 'players/:id',
+        title: 'Ficha de Jugador',
         component: DetailsPlayer,
         canActivate: [permissionGuard],
         data: { permissions: ['players:read'] },
       },
       {
         path: 'players/:id/edit',
+        title: 'Editar Jugador',
         component: CreatePlayers,
         canActivate: [permissionGuard],
         data: { permissions: ['players:update'] },
@@ -67,6 +102,7 @@ export const routes: Routes = [
       // Tournaments routes
       {
         path: 'tournaments',
+        title: 'Torneos',
         loadComponent: () =>
           import('../features/tournaments/pages/manage-tournaments/manage-tournaments').then(
             (m) => m.ManageTournaments,
@@ -76,6 +112,7 @@ export const routes: Routes = [
       },
       {
         path: 'tournaments/:id',
+        title: 'Detalle de Torneo',
         loadComponent: () =>
           import('../features/tournaments/pages/tournament-workspace/tournament-workspace').then(
             (m) => m.TournamentWorkspace,
@@ -86,42 +123,49 @@ export const routes: Routes = [
       // Finances routes
       {
         path: 'finances',
+        title: 'Finanzas',
         component: ManageFinances,
         canActivate: [permissionGuard],
         data: { permissions: ['payments:read'] },
       },
       {
         path: 'finances/accounts/:accountKey',
+        title: 'Estado de Cuenta',
         component: AccountDetails,
         canActivate: [permissionGuard],
         data: { permissions: ['payments:read'] },
       },
       {
         path: 'finances/products',
+        title: 'Productos',
         component: ManageProducts,
         canActivate: [permissionGuard],
         data: { permissions: ['payments:read'] },
       },
       {
         path: 'finances/products/new',
+        title: 'Nuevo Producto',
         component: CreateProduct,
         canActivate: [permissionGuard],
         data: { permissions: ['payments:create'] },
       },
       {
         path: 'finances/products/:id/edit',
+        title: 'Editar Producto',
         component: CreateProduct,
         canActivate: [permissionGuard],
         data: { permissions: ['payments:update'] },
       },
       {
         path: 'finances/charges',
+        title: 'Cargos',
         component: ManageCharges,
         canActivate: [permissionGuard],
         data: { permissions: ['payments:read'] },
       },
       {
         path: 'finances/payments',
+        title: 'Pagos',
         component: ManagePayments,
         canActivate: [permissionGuard],
         data: { permissions: ['payments:read'] },
@@ -129,6 +173,7 @@ export const routes: Routes = [
       // Accounts / RBAC routes (ADMIN only)
       {
         path: 'accounts',
+        title: 'Cuentas y Permisos',
         component: ManageAccounts,
         canActivate: [permissionGuard],
         data: { permissions: ['accounts:read'] },

@@ -41,6 +41,7 @@ export class AuthRepository {
 
   async findProfileByEmail(normalizedEmail: string): Promise<Profile | null> {
     return this.baseProfileQuery()
+      .addSelect('profile.hashPassword')
       .where('LOWER(TRIM(email.address)) = :address', { address: normalizedEmail })
       .getOne();
   }
@@ -57,6 +58,7 @@ export class AuthRepository {
 
     const playerKeys = [...new Set(docs.map((doc) => doc.Player_profileKey))];
     return this.baseProfileQuery()
+      .addSelect('profile.hashPassword')
       .where('profile.player_profileKey IN (:...playerKeys)', { playerKeys })
       .getMany();
   }
