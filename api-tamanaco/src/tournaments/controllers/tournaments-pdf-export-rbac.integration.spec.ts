@@ -83,13 +83,30 @@ describe('SPEC-036 PDF Exports RBAC & Anti-IDOR (Esc. 5 & 7)', () => {
       throw new ForbiddenException('No participas en este torneo.');
     },
   );
+  const findMyParticipationKeyInTournament = jest.fn(
+    async (user: AuthUserDto, tourKey: number) => {
+      if (user.playerKey === 101 && tourKey === 1) return 55;
+      throw new ForbiddenException('No participas en este torneo.');
+    },
+  );
+  const getParticipantTournamentStats = jest.fn(async (tourKey: number, parKey: number) => ({
+    tourKey,
+    participationKey: parKey,
+    totals: { played: 2, won: 1, lost: 1, winPct: 50 },
+  }));
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [TournamentsController, MatchesController],
       providers: [
         { provide: TournamentsService, useValue: {} },
-        { provide: TournamentsSelfService, useValue: { assertPlayerEnrolledInTournament } },
+        {
+          provide: TournamentsSelfService,
+          useValue: {
+            assertPlayerEnrolledInTournament,
+            findMyParticipationKeyInTournament,
+          },
+        },
         {
           provide: TournamentsPdfExportService,
           useValue: {
@@ -99,7 +116,7 @@ describe('SPEC-036 PDF Exports RBAC & Anti-IDOR (Esc. 5 & 7)', () => {
           },
         },
         { provide: MatchesService, useValue: {} },
-        { provide: StandingsService, useValue: {} },
+        { provide: StandingsService, useValue: { getParticipantTournamentStats } },
         { provide: ProgressionService, useValue: {} },
         { provide: APP_GUARD, useClass: TestAuthGuard },
         { provide: APP_GUARD, useClass: PermissionsGuard },
@@ -191,6 +208,38 @@ describe('SPEC-036 PDF Exports RBAC & Anti-IDOR (Esc. 5 & 7)', () => {
     // Anti-IDOR ValidationPipe check: extra query parameter rejected with 400
     await request(app.getHttpServer())
       .get('/tournaments/my-tournaments/1/stages/20/bracket/export?playerKey=999')
+      .set('x-test-user', 'player')
+      .expect(400);
+  });
+
+  it('protects participant stats (backoffice vs my-stats Anti-IDOR)', async () => {
+    await request(app.getHttpServer()).get('/tournaments/1/participants/55/stats').expect(401);
+    await request(app.getHttpServer())
+      .get('/tournaments/1/participants/55/stats')
+      .set('x-test-user', 'player')
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/tournaments/1/participants/55/stats')
+      .set('x-test-user', 'admin')
+      .expect(200);
+    expect(getParticipantTournamentStats).toHaveBeenCalledWith(1, 55);
+
+    await request(app.getHttpServer())
+      .get('/tournaments/my-tournaments/1/my-stats')
+      .set('x-test-user', 'player')
+      .expect(200);
+    expect(findMyParticipationKeyInTournament).toHaveBeenCalledWith(
+      expect.objectContaining({ playerKey: 101 }),
+      1,
+    );
+
+    await request(app.getHttpServer())
+      .get('/tournaments/my-tournaments/2/my-stats')
+      .set('x-test-user', 'player')
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .get('/tournaments/my-tournaments/1/my-stats?playerKey=999')
       .set('x-test-user', 'player')
       .expect(400);
   });

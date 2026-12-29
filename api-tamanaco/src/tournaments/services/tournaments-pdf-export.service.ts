@@ -124,6 +124,12 @@ function formatSetSummary(
     .join(' ');
 }
 
+function formatPct(value: number | undefined): string {
+  const numeric = Number(value ?? 0);
+  if (!Number.isFinite(numeric)) return '0.0%';
+  return `${numeric.toFixed(1)}%`;
+}
+
 function formatDiff(val: number): string {
   return `${val >= 0 ? '+' : ''}${val}`;
 }
@@ -178,9 +184,10 @@ export class TournamentsPdfExportService {
     ]);
 
     const palette = resolvePalette(tournament);
-    const margin = 34;
+    const margin = 28;
     const doc = new PDFDocument({
       size: 'LETTER',
+      layout: 'landscape',
       margin,
       bufferPages: true,
     }) as unknown as PdfDoc;
@@ -188,7 +195,7 @@ export class TournamentsPdfExportService {
     const issuedAt = formatUtcDateDisplay(new Date());
     const modalityLabel = MODALITY_LABELS[tournament.modality] ?? tournament.modality;
     const catLabel = tournament.tennisCategory?.categoryName ?? 'Categoría';
-    const contentWidth = doc.page.width - margin * 2;
+    const contentWidth = doc.page.width - margin * 2; // 736 pt
 
     const startY = drawLeagueHeader(doc, {
       title: tournament.tourName,
@@ -230,16 +237,24 @@ export class TournamentsPdfExportService {
       });
     state.y += 46;
 
-    // Columns sum = 544 pt (LETTER width 612 - 2*34 = 544)
+    // Columns sum = 736 pt (LETTER Landscape 792 - 2*28 = 736)
     const columns: PdfTableColumn[] = [
-      { header: '#', width: 24, align: 'center' },
-      { header: 'Participante', width: 214, align: 'left' },
-      { header: 'PJ', width: 32, align: 'center' },
-      { header: 'G-P', width: 42, align: 'center' },
-      { header: 'Sets', width: 52, align: 'center' },
-      { header: 'Games', width: 64, align: 'center' },
-      { header: 'Pts', width: 38, align: 'center' },
-      { header: 'Estado', width: 78, align: 'center' },
+      { header: '#', width: 22, align: 'center' },
+      { header: 'Participante', width: 174, align: 'left' },
+      { header: 'PJ', width: 28, align: 'center' },
+      { header: 'PG', width: 28, align: 'center' },
+      { header: 'PP', width: 28, align: 'center' },
+      { header: '%P', width: 42, align: 'center' },
+      { header: 'SJ', width: 28, align: 'center' },
+      { header: 'SG', width: 28, align: 'center' },
+      { header: 'SP', width: 28, align: 'center' },
+      { header: '%S', width: 42, align: 'center' },
+      { header: 'GJ', width: 30, align: 'center' },
+      { header: 'GG', width: 30, align: 'center' },
+      { header: 'GP', width: 30, align: 'center' },
+      { header: '%G', width: 44, align: 'center' },
+      { header: 'Pts', width: 34, align: 'center' },
+      { header: 'Estado', width: 120, align: 'center' },
     ];
 
     for (const group of standings.groups ?? []) {
@@ -259,9 +274,17 @@ export class TournamentsPdfExportService {
             { text: String(r.position), bold: true, align: 'center' },
             { text: r.label, bold: r.qualified },
             { text: String(r.played), align: 'center' },
-            { text: `${r.won}-${r.lost}`, align: 'center' },
-            { text: `${r.setsWon}-${r.setsLost} (${formatDiff(r.setsDiff)})`, align: 'center' },
-            { text: `${r.gamesWon}-${r.gamesLost} (${formatDiff(r.gamesDiff)})`, align: 'center' },
+            { text: String(r.won), align: 'center' },
+            { text: String(r.lost), align: 'center' },
+            { text: formatPct(r.winPct), bold: r.qualified, color: palette.secondaryInk, align: 'center' },
+            { text: String(r.setsPlayed ?? r.setsWon + r.setsLost), align: 'center' },
+            { text: String(r.setsWon), align: 'center' },
+            { text: String(r.setsLost), align: 'center' },
+            { text: formatPct(r.setsWinPct), align: 'center' },
+            { text: String(r.gamesPlayed ?? r.gamesWon + r.gamesLost), align: 'center' },
+            { text: String(r.gamesWon), align: 'center' },
+            { text: String(r.gamesLost), align: 'center' },
+            { text: formatPct(r.gamesWinPct), align: 'center' },
             { text: String(r.points), bold: true, color: palette.primaryInk, align: 'center' },
             {
               text: statusLabel,
@@ -286,9 +309,10 @@ export class TournamentsPdfExportService {
         sectionAccentColor: palette.primary,
         sectionBarColor: palette.secondary,
         headerHeight: 23,
-        padX: 6,
-        padY: 6,
-        minRowHeight: 23,
+        padX: 3,
+        padY: 5,
+        minRowHeight: 22,
+        fontSize: 6.9,
       });
     }
 
@@ -300,9 +324,17 @@ export class TournamentsPdfExportService {
           { text: String(idx + 1), bold: true, align: 'center' },
           { text: `${r.label} (${r.groupName})`, bold: true },
           { text: String(r.played), align: 'center' },
-          { text: `${r.won}-${r.lost}`, align: 'center' },
-          { text: `${r.setsWon}-${r.setsLost} (${formatDiff(r.setsDiff)})`, align: 'center' },
-          { text: `${r.gamesWon}-${r.gamesLost} (${formatDiff(r.gamesDiff)})`, align: 'center' },
+          { text: String(r.won), align: 'center' },
+          { text: String(r.lost), align: 'center' },
+          { text: formatPct(r.winPct), bold: true, color: palette.secondaryInk, align: 'center' },
+          { text: String(r.setsPlayed ?? r.setsWon + r.setsLost), align: 'center' },
+          { text: String(r.setsWon), align: 'center' },
+          { text: String(r.setsLost), align: 'center' },
+          { text: formatPct(r.setsWinPct), align: 'center' },
+          { text: String(r.gamesPlayed ?? r.gamesWon + r.gamesLost), align: 'center' },
+          { text: String(r.gamesWon), align: 'center' },
+          { text: String(r.gamesLost), align: 'center' },
+          { text: formatPct(r.gamesWinPct), align: 'center' },
           { text: String(r.points), bold: true, color: palette.primaryInk, align: 'center' },
           { text: 'Clasificado', bold: true, color: palette.secondaryInk, align: 'center' },
         ],
@@ -317,26 +349,35 @@ export class TournamentsPdfExportService {
         sectionAccentColor: palette.secondary,
         sectionBarColor: palette.tertiary,
         headerHeight: 23,
-        padX: 6,
-        padY: 6,
-        minRowHeight: 23,
+        padX: 3,
+        padY: 5,
+        minRowHeight: 22,
+        fontSize: 6.9,
       });
     }
 
-    // Consolidated Global Standings section (columns sum = 544 pt)
+    // Consolidated Global Standings section (columns sum = 736 pt)
     const globalRows = globalStandings?.rows ?? [];
     if (globalRows.length > 0) {
       const globalCols: PdfTableColumn[] = [
         { header: '#', width: 22, align: 'center' },
-        { header: 'Participante', width: 162, align: 'left' },
-        { header: 'Grupo', width: 58, align: 'center' },
-        { header: 'Pos.', width: 30, align: 'center' },
-        { header: 'PJ', width: 24, align: 'center' },
-        { header: 'G-P', width: 34, align: 'center' },
-        { header: 'Sets', width: 52, align: 'center' },
-        { header: 'Games', width: 56, align: 'center' },
+        { header: 'Participante', width: 148, align: 'left' },
+        { header: 'Grupo', width: 54, align: 'center' },
+        { header: 'Pos.', width: 28, align: 'center' },
+        { header: 'PJ', width: 26, align: 'center' },
+        { header: 'PG', width: 26, align: 'center' },
+        { header: 'PP', width: 26, align: 'center' },
+        { header: '%P', width: 40, align: 'center' },
+        { header: 'SJ', width: 26, align: 'center' },
+        { header: 'SG', width: 26, align: 'center' },
+        { header: 'SP', width: 26, align: 'center' },
+        { header: '%S', width: 40, align: 'center' },
+        { header: 'GJ', width: 28, align: 'center' },
+        { header: 'GG', width: 28, align: 'center' },
+        { header: 'GP', width: 28, align: 'center' },
+        { header: '%G', width: 42, align: 'center' },
         { header: 'Pts', width: 32, align: 'center' },
-        { header: 'Estado', width: 74, align: 'center' },
+        { header: 'Estado', width: 90, align: 'center' },
       ];
 
       const gTableRows: PdfTableRow[] = globalRows.map((r) => {
@@ -357,9 +398,17 @@ export class TournamentsPdfExportService {
             { text: r.groupName, align: 'center' },
             { text: `#${r.groupPosition}`, align: 'center' },
             { text: String(r.played), align: 'center' },
-            { text: `${r.won}-${r.lost}`, align: 'center' },
-            { text: `${r.setsWon}-${r.setsLost} (${formatDiff(r.setsDiff)})`, align: 'center' },
-            { text: `${r.gamesWon}-${r.gamesLost} (${formatDiff(r.gamesDiff)})`, align: 'center' },
+            { text: String(r.won), align: 'center' },
+            { text: String(r.lost), align: 'center' },
+            { text: formatPct(r.winPct), bold: r.qualified, color: palette.secondaryInk, align: 'center' },
+            { text: String(r.setsPlayed ?? r.setsWon + r.setsLost), align: 'center' },
+            { text: String(r.setsWon), align: 'center' },
+            { text: String(r.setsLost), align: 'center' },
+            { text: formatPct(r.setsWinPct), align: 'center' },
+            { text: String(r.gamesPlayed ?? r.gamesWon + r.gamesLost), align: 'center' },
+            { text: String(r.gamesWon), align: 'center' },
+            { text: String(r.gamesLost), align: 'center' },
+            { text: formatPct(r.gamesWinPct), align: 'center' },
             { text: String(r.points), bold: true, color: palette.primaryInk, align: 'center' },
             {
               text: statusLabel,
@@ -384,10 +433,10 @@ export class TournamentsPdfExportService {
         sectionAccentColor: palette.secondary,
         sectionBarColor: palette.tertiary,
         headerHeight: 23,
-        padX: 6,
-        padY: 6,
-        minRowHeight: 23,
-        fontSize: 7.1,
+        padX: 3,
+        padY: 5,
+        minRowHeight: 22,
+        fontSize: 6.8,
       });
     }
 
@@ -482,31 +531,45 @@ export class TournamentsPdfExportService {
     // Content width = 728 pt
     const columns: PdfTableColumn[] = showNorm
       ? [
-          { header: '#', width: 26, align: 'center' },
-          { header: 'Participante', width: 174, align: 'left' },
-          { header: 'Grupo', width: 82, align: 'left' },
-          { header: 'Pos. Grp', width: 44, align: 'center' },
-          { header: 'PJ', width: 28, align: 'center' },
-          { header: 'G-P', width: 38, align: 'center' },
-          { header: 'Sets', width: 66, align: 'center' },
-          { header: 'Games', width: 70, align: 'center' },
-          { header: 'Pts', width: 34, align: 'center' },
-          { header: 'Pts/PJ', width: 44, align: 'center' },
-          { header: 'Ranking', width: 46, align: 'center' },
-          { header: 'Estado', width: 76, align: 'center' },
+          { header: '#', width: 22, align: 'center' },
+          { header: 'Participante', width: 138, align: 'left' },
+          { header: 'Grupo', width: 52, align: 'center' },
+          { header: 'Pos.', width: 28, align: 'center' },
+          { header: 'PJ', width: 24, align: 'center' },
+          { header: 'PG', width: 24, align: 'center' },
+          { header: 'PP', width: 24, align: 'center' },
+          { header: '%P', width: 38, align: 'center' },
+          { header: 'SJ', width: 24, align: 'center' },
+          { header: 'SG', width: 24, align: 'center' },
+          { header: 'SP', width: 24, align: 'center' },
+          { header: '%S', width: 38, align: 'center' },
+          { header: 'GJ', width: 26, align: 'center' },
+          { header: 'GG', width: 26, align: 'center' },
+          { header: 'GP', width: 26, align: 'center' },
+          { header: '%G', width: 38, align: 'center' },
+          { header: 'Pts', width: 30, align: 'center' },
+          { header: 'Pts/PJ', width: 36, align: 'center' },
+          { header: 'Estado', width: 86, align: 'center' },
         ]
       : [
-          { header: '#', width: 26, align: 'center' },
-          { header: 'Participante', width: 196, align: 'left' },
-          { header: 'Grupo', width: 92, align: 'left' },
-          { header: 'Pos. Grp', width: 48, align: 'center' },
-          { header: 'PJ', width: 30, align: 'center' },
-          { header: 'G-P', width: 42, align: 'center' },
-          { header: 'Sets', width: 70, align: 'center' },
-          { header: 'Games', width: 76, align: 'center' },
-          { header: 'Pts', width: 36, align: 'center' },
-          { header: 'Ranking', width: 44, align: 'center' },
-          { header: 'Estado', width: 68, align: 'center' },
+          { header: '#', width: 22, align: 'center' },
+          { header: 'Participante', width: 158, align: 'left' },
+          { header: 'Grupo', width: 56, align: 'center' },
+          { header: 'Pos.', width: 28, align: 'center' },
+          { header: 'PJ', width: 26, align: 'center' },
+          { header: 'PG', width: 26, align: 'center' },
+          { header: 'PP', width: 26, align: 'center' },
+          { header: '%P', width: 40, align: 'center' },
+          { header: 'SJ', width: 26, align: 'center' },
+          { header: 'SG', width: 26, align: 'center' },
+          { header: 'SP', width: 26, align: 'center' },
+          { header: '%S', width: 40, align: 'center' },
+          { header: 'GJ', width: 28, align: 'center' },
+          { header: 'GG', width: 28, align: 'center' },
+          { header: 'GP', width: 28, align: 'center' },
+          { header: '%G', width: 40, align: 'center' },
+          { header: 'Pts', width: 32, align: 'center' },
+          { header: 'Estado', width: 72, align: 'center' },
         ];
 
     const rows: PdfTableRow[] = (globalData.rows ?? []).map((r) => {
@@ -521,12 +584,20 @@ export class TournamentsPdfExportService {
       const baseCells = [
         { text: String(r.position), bold: true, align: 'center' as const },
         { text: r.label, bold: r.qualified },
-        { text: r.groupName },
+        { text: r.groupName, align: 'center' as const },
         { text: `#${r.groupPosition}`, align: 'center' as const },
         { text: String(r.played), align: 'center' as const },
-        { text: `${r.won}-${r.lost}`, align: 'center' as const },
-        { text: `${r.setsWon}-${r.setsLost} (${formatDiff(r.setsDiff)})`, align: 'center' as const },
-        { text: `${r.gamesWon}-${r.gamesLost} (${formatDiff(r.gamesDiff)})`, align: 'center' as const },
+        { text: String(r.won), align: 'center' as const },
+        { text: String(r.lost), align: 'center' as const },
+        { text: formatPct(r.winPct), bold: r.qualified, color: palette.secondaryInk, align: 'center' as const },
+        { text: String(r.setsPlayed ?? r.setsWon + r.setsLost), align: 'center' as const },
+        { text: String(r.setsWon), align: 'center' as const },
+        { text: String(r.setsLost), align: 'center' as const },
+        { text: formatPct(r.setsWinPct), align: 'center' as const },
+        { text: String(r.gamesPlayed ?? r.gamesWon + r.gamesLost), align: 'center' as const },
+        { text: String(r.gamesWon), align: 'center' as const },
+        { text: String(r.gamesLost), align: 'center' as const },
+        { text: formatPct(r.gamesWinPct), align: 'center' as const },
         { text: String(r.points), bold: true, color: palette.primaryInk, align: 'center' as const },
       ];
       if (showNorm) {
@@ -537,22 +608,16 @@ export class TournamentsPdfExportService {
           align: 'center' as const,
         });
       }
-      baseCells.push(
-        {
-          text: r.rankingPosition != null ? `#${r.rankingPosition}` : '—',
-          align: 'center' as const,
-        },
-        {
-          text: statusLabel,
-          bold: r.qualified,
-          color: r.qualified
-            ? PDF_COLORS.green
-            : r.isTied
-              ? PDF_COLORS.amber
-              : PDF_COLORS.subtle,
-          align: 'center' as const,
-        },
-      );
+      baseCells.push({
+        text: statusLabel,
+        bold: r.qualified,
+        color: r.qualified
+          ? PDF_COLORS.green
+          : r.isTied
+            ? PDF_COLORS.amber
+            : PDF_COLORS.subtle,
+        align: 'center' as const,
+      });
 
       return {
         highlightBg: r.qualified ? palette.qualifiedBg : r.isTied ? '#FFFBEB' : undefined,
@@ -570,10 +635,10 @@ export class TournamentsPdfExportService {
       sectionAccentColor: palette.primary,
       sectionBarColor: palette.secondary,
       headerHeight: 23,
-      padX: 6,
-      padY: 6,
-      minRowHeight: 23,
-      fontSize: 7.2,
+      padX: 3,
+      padY: 5,
+      minRowHeight: 22,
+      fontSize: 6.7,
     });
 
     drawLeagueFooters(doc, margin);

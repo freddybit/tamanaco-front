@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { StagesService } from './stages.service';
+import { StagesService, sanitizeStageConfig } from './stages.service';
 import { StageEngineService } from './stage-engine.service';
 import { SeedingService } from './seeding.service';
 import { Tournament } from '../entities/tournament.entity';
@@ -334,6 +334,47 @@ describe('StagesService & StageEngineService (SPEC-020)', () => {
         expect.objectContaining({ Participation_parKey: 4, manualTiebreakRank: null }),
         expect.objectContaining({ Participation_parKey: 3, manualTiebreakRank: null }),
       ]),
+    );
+  });
+
+  it('strips legacy stageConfig keys and propagates updated tiebreakers to sub-stages', async () => {
+    const clean = sanitizeStageConfig({
+      pointsPerWin: 99,
+      swissRounds: 5,
+      pointsWin: 4,
+      tiebreakers: ['POINTS', 'GAMES_DIFF'],
+    });
+    expect(clean).not.toHaveProperty('pointsPerWin');
+    expect(clean).not.toHaveProperty('swissRounds');
+    expect(clean.pointsWin).toBe(4);
+    expect(clean.tiebreakers).toEqual(['POINTS', 'GAMES_DIFF']);
+
+    queryRunner.manager.findOne.mockResolvedValue({
+      tournamentStageKey: 1,
+      tournament_tourKey: 7,
+      stageConfig: {
+        pointsPerWin: 3,
+        pointsPerWalkoverLoss: 0,
+        pointsWin: 3,
+        tiebreakers: ['POINTS', 'HEAD_TO_HEAD'],
+      },
+    });
+
+    const saved = await stagesService.updateStage(7, 1, {
+      stageConfig: {
+        pointsWin: 5,
+        tiebreakers: ['POINTS', 'SETS_DIFF'],
+      },
+    });
+
+    expect(saved?.stageConfig).not.toHaveProperty('pointsPerWin');
+    expect(saved?.stageConfig).not.toHaveProperty('pointsPerWalkoverLoss');
+    expect(saved?.stageConfig.pointsWin).toBe(5);
+    expect(saved?.stageConfig.tiebreakers).toEqual(['POINTS', 'SETS_DIFF']);
+    expect(queryRunner.manager.update).toHaveBeenCalledWith(
+      TournamentStage,
+      { tournamentStage_tournamentStageKey: 1, tournament_tourKey: 7 },
+      { stageConfig: saved?.stageConfig },
     );
   });
 });

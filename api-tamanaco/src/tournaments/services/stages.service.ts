@@ -19,7 +19,38 @@ import {
   DEFAULT_STAGE_CONFIG,
   TERMINAL_MATCH_STATUSES,
   type DeleteStageResponseDto,
+  type StageConfig,
 } from '../interfaces/tournament.interfaces';
+
+const ALLOWED_STAGE_CONFIG_KEYS = new Set<keyof StageConfig>([
+  'groupCount',
+  'roundsPerPair',
+  'advanceCount',
+  'bestRunnersUpCount',
+  'hasThirdPlaceMatch',
+  'includeConsolation',
+  'doublesSeedingMode',
+  'pointsWin',
+  'pointsLoss',
+  'pointsWalkoverWin',
+  'pointsWalkoverLoss',
+  'pointsDraw',
+  'tiebreakers',
+]);
+
+export function sanitizeStageConfig(
+  raw?: Record<string, any> | null,
+): Required<StageConfig> {
+  const clean: Record<string, any> = { ...DEFAULT_STAGE_CONFIG };
+  if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw)) {
+      if (ALLOWED_STAGE_CONFIG_KEYS.has(k as keyof StageConfig) && v !== undefined) {
+        clean[k] = v;
+      }
+    }
+  }
+  return clean as Required<StageConfig>;
+}
 import {
   formatParticipationLabel,
   latestMatchStatusName,
@@ -185,7 +216,7 @@ export class StagesService {
         format: s.format,
         controlMode: s.controlMode,
         status: s.status,
-        stageConfig: { ...DEFAULT_STAGE_CONFIG, ...(s.stageConfig ?? {}) },
+        stageConfig: sanitizeStageConfig(s.stageConfig),
         tournament_tourKey: s.tournament_tourKey,
         parentStageKey: s.tournamentStage_tournamentStageKey,
         topologicalLevel: topoLevels.get(s.tournamentStageKey) ?? 0,
@@ -231,7 +262,7 @@ export class StagesService {
           format: dto.format,
           controlMode: dto.controlMode ?? 'AUTO',
           status: 'DRAFT',
-          stageConfig: { ...DEFAULT_STAGE_CONFIG, ...(dto.stageConfig ?? {}) },
+          stageConfig: sanitizeStageConfig(dto.stageConfig),
           tournament_tourKey: tourKey,
           tournamentStage_tournamentStageKey: dto.parentStageKey ?? null,
         }),
@@ -258,15 +289,24 @@ export class StagesService {
     if (dto.controlMode !== undefined) stage.controlMode = dto.controlMode;
     if (dto.status !== undefined) stage.status = dto.status;
     if (dto.stageConfig !== undefined) {
-      stage.stageConfig = {
-        ...DEFAULT_STAGE_CONFIG,
-        ...(stage.stageConfig ?? {}),
+      const baseClean = sanitizeStageConfig(stage.stageConfig);
+      const incomingClean = sanitizeStageConfig({
+        ...baseClean,
         ...dto.stageConfig,
-      };
+      });
+      stage.stageConfig = incomingClean;
     }
 
     try {
-      return await this.dataSource.manager.save(TournamentStage, stage);
+      const saved = await this.dataSource.manager.save(TournamentStage, stage);
+      if (dto.stageConfig !== undefined) {
+        await this.dataSource.manager.update(
+          TournamentStage,
+          { tournamentStage_tournamentStageKey: stageKey, tournament_tourKey: tourKey },
+          { stageConfig: stage.stageConfig },
+        );
+      }
+      return saved;
     } catch (error) {
       mapPgError(error, 'Error al actualizar la fase');
     }

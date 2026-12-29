@@ -29,31 +29,40 @@ export class TournamentsSelfService {
     return value;
   }
 
-  async assertPlayerEnrolledInTournament(
+  async findMyParticipationKeyInTournament(
     user: AuthUserDto,
     tourKey: number,
-  ): Promise<void> {
+  ): Promise<number> {
     if (user.playerKey == null) {
       throw new ForbiddenException(
         'Tu cuenta no está vinculada a un jugador inscrito.',
       );
     }
 
-    const enrolled = await this.dataSource
+    const row = await this.dataSource
       .getRepository(Participation)
       .createQueryBuilder('part')
+      .select(['part.partKey'])
       .where('part.tournament_tourKey = :tourKey', { tourKey })
       .andWhere(
         `(part.player_profileKey = :playerKey OR EXISTS (SELECT 1 FROM playerdouble pd_filter WHERE pd_filter.double_doublekey = part.double_doublekey AND pd_filter.player_profilekey = :playerKey))`,
         { playerKey: user.playerKey },
       )
-      .getExists();
+      .getOne();
 
-    if (!enrolled) {
+    if (!row) {
       throw new ForbiddenException(
-        'No tienes permiso para exportar información de un torneo en el que no participas.',
+        'No tienes permiso para consultar estadísticas de un torneo en el que no participas.',
       );
     }
+    return row.partKey;
+  }
+
+  async assertPlayerEnrolledInTournament(
+    user: AuthUserDto,
+    tourKey: number,
+  ): Promise<void> {
+    await this.findMyParticipationKeyInTournament(user, tourKey);
   }
 
   async getMyTournaments(user: AuthUserDto) {

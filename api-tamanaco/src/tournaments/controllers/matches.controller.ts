@@ -60,6 +60,15 @@ export class MatchesController {
   }
 
   @RequirePermissions('tournaments:read')
+  @Get('participants/:parKey/stats')
+  getParticipantStats(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Param('parKey', ParseIntPipe) parKey: number,
+  ) {
+    return this.standingsService.getParticipantTournamentStats(tourKey, parKey);
+  }
+
+  @RequirePermissions('tournaments:read')
   @Get('global-standings/export')
   async exportGlobalStandings(
     @Param('tourKey', ParseIntPipe) tourKey: number,

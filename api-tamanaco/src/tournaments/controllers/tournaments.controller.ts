@@ -14,6 +14,7 @@ import type { Response } from 'express';
 import { TournamentsService } from '../services/tournaments.service';
 import { TournamentsSelfService } from '../services/tournaments-self.service';
 import { TournamentsPdfExportService } from '../services/tournaments-pdf-export.service';
+import { StandingsService } from '../services/standings.service';
 import { CreateTournamentDto } from '../dto/create-tournament.dto';
 import { UpdateTournamentDto } from '../dto/update-tournament.dto';
 import { TournamentsQueryDto } from '../dto/tournaments-query.dto';
@@ -30,6 +31,7 @@ export class TournamentsController {
     private readonly tournamentsService: TournamentsService,
     private readonly tournamentsSelfService: TournamentsSelfService,
     private readonly tournamentsPdfExportService: TournamentsPdfExportService,
+    private readonly standingsService: StandingsService,
   ) {}
 
   private sendPdfResponse(
@@ -65,6 +67,21 @@ export class TournamentsController {
   @Get('my-tournaments')
   getMyTournaments(@CurrentUser() user: AuthUserDto) {
     return this.tournamentsSelfService.getMyTournaments(user);
+  }
+
+  @RequirePermissions('tournaments:read_self')
+  @Get('my-tournaments/:tourKey/my-stats')
+  async getMyTournamentStats(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Query() _query: EmptyExportQueryDto,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    const parKey =
+      await this.tournamentsSelfService.findMyParticipationKeyInTournament(
+        user,
+        tourKey,
+      );
+    return this.standingsService.getParticipantTournamentStats(tourKey, parKey);
   }
 
   @RequirePermissions('tournaments:read_self')

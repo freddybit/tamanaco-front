@@ -11,13 +11,18 @@ import {
   type GlobalStandingGroupRef,
   type GlobalStandingRowDto,
   type GlobalStandingsResponseDto,
+  type ParticipantMatchHistoryItemDto,
+  type ParticipantStageStatsDto,
+  type ParticipantTournamentStatsDto,
   type StageConfig,
+  type StageFormat,
   type StandingRowDto,
   type TiebreakerCriterion,
   type TournamentModality,
 } from '../interfaces/tournament.interfaces';
 import {
   formatParticipationLabel,
+  formatPlayerShortName,
   getPlayerRankingInCategory,
   latestMatchStatusName,
 } from '../utils/tournament-helpers.util';
@@ -66,14 +71,19 @@ export class StandingsService {
         played: 0,
         won: 0,
         lost: 0,
+        winPct: 0,
         walkoverWins: 0,
         walkoverLosses: 0,
+        setsPlayed: 0,
         setsWon: 0,
         setsLost: 0,
         setsDiff: 0,
+        setsWinPct: 0,
+        gamesPlayed: 0,
         gamesWon: 0,
         gamesLost: 0,
         gamesDiff: 0,
+        gamesWinPct: 0,
         points: 0,
         rankingPosition: m.rankingPosition,
         manualTiebreakRank: m.manualTiebreakRank,
@@ -129,13 +139,27 @@ export class StandingsService {
       }
     }
 
-    const rows = [...map.values()].map((r) => ({
-      ...r,
-      setsDiff: r.setsWon - r.setsLost,
-      gamesDiff: r.gamesWon - r.gamesLost,
-    }));
+    const rows = [...map.values()].map((r) => {
+      const setsPlayed = r.setsWon + r.setsLost;
+      const gamesPlayed = r.gamesWon + r.gamesLost;
+      return {
+        ...r,
+        winPct: this.pct1(r.won, r.played),
+        setsPlayed,
+        setsDiff: r.setsWon - r.setsLost,
+        setsWinPct: this.pct1(r.setsWon, setsPlayed),
+        gamesPlayed,
+        gamesDiff: r.gamesWon - r.gamesLost,
+        gamesWinPct: this.pct1(r.gamesWon, gamesPlayed),
+      };
+    });
 
     return rows;
+  }
+
+  private pct1(won: number, total: number): number {
+    if (total <= 0) return 0;
+    return Math.round((won / total) * 1000) / 10;
   }
 
   private perMatchMetric(value: number, played: number): number {
@@ -731,14 +755,19 @@ export class StandingsService {
             existing.played += r.played;
             existing.won += r.won;
             existing.lost += r.lost;
+            existing.winPct = this.pct1(existing.won, existing.played);
             existing.walkoverWins += r.walkoverWins;
             existing.walkoverLosses += r.walkoverLosses;
             existing.setsWon += r.setsWon;
             existing.setsLost += r.setsLost;
+            existing.setsPlayed = existing.setsWon + existing.setsLost;
             existing.setsDiff = existing.setsWon - existing.setsLost;
+            existing.setsWinPct = this.pct1(existing.setsWon, existing.setsPlayed);
             existing.gamesWon += r.gamesWon;
             existing.gamesLost += r.gamesLost;
+            existing.gamesPlayed = existing.gamesWon + existing.gamesLost;
             existing.gamesDiff = existing.gamesWon - existing.gamesLost;
+            existing.gamesWinPct = this.pct1(existing.gamesWon, existing.gamesPlayed);
             existing.points += refPoints;
             existing.rankingPosition = existing.rankingPosition ?? r.rankingPosition;
             existing.seedNumber = existing.seedNumber ?? r.seedNumber;
@@ -842,5 +871,314 @@ export class StandingsService {
     }
 
     return await this.getStageStandings(tourKey, stageKey);
+  }
+
+  async getParticipantTournamentStats(
+    tourKey: number,
+    parKey: number,
+  ): Promise<ParticipantTournamentStatsDto> {
+    const tournament = await this.dataSource.manager.findOne(Tournament, {
+      where: { tourKey },
+      relations: { tennisCategory: true },
+    });
+    if (!tournament) {
+      throw new NotFoundException(`Torneo #${tourKey} no encontrado`);
+    }
+
+    const { parMap, entityToParKey } = await this.loadParticipationsMaps(tourKey);
+    const participation = parMap.get(parKey);
+    if (!participation) {
+      throw new NotFoundException(
+        `Inscripción #${parKey} no encontrada en el torneo #${tourKey}`,
+      );
+    }
+
+    const allStages = await this.dataSource.manager.find(TournamentStage, {
+      where: { tournament_tourKey: tourKey },
+      relations: {
+        matches: {
+          sets: true,
+          playerMatches: true,
+          recordStatusMatches: { matchStatus: true },
+        },
+      },
+      order: { stageOrder: 'ASC', tournamentStageKey: 'ASC' },
+    });
+
+    const stageById = new Map(allStages.map((s) => [s.tournamentStageKey, s]));
+    const totals = {
+      played: 0,
+      won: 0,
+      lost: 0,
+      walkoverWins: 0,
+      walkoverLosses: 0,
+      retiredWins: 0,
+      retiredLosses: 0,
+      byes: 0,
+      pending: 0,
+      setsWon: 0,
+      setsLost: 0,
+      tiebreaksWon: 0,
+      tiebreaksLost: 0,
+      superTiebreaksWon: 0,
+      superTiebreaksLost: 0,
+      gamesWon: 0,
+      gamesLost: 0,
+    };
+
+    const stageStatsMap = new Map<
+      number,
+      {
+        stageKey: number;
+        stageName: string;
+        format: StageFormat;
+        played: number;
+        won: number;
+        lost: number;
+        setsWon: number;
+        setsLost: number;
+        gamesWon: number;
+        gamesLost: number;
+      }
+    >();
+    const matchHistory: ParticipantMatchHistoryItemDto[] = [];
+
+    const getEntityParKey = (pm?: { player_profileKey: number | null; double_doubleKey: number | null }) => {
+      if (!pm) return null;
+      const ek =
+        pm.player_profileKey != null
+          ? `P-${pm.player_profileKey}`
+          : `D-${pm.double_doubleKey}`;
+      return entityToParKey.get(ek) ?? null;
+    };
+
+    for (const stage of allStages) {
+      const parentStage =
+        stage.tournamentStage_tournamentStageKey != null
+          ? stageById.get(stage.tournamentStage_tournamentStageKey) ?? null
+          : null;
+      const rootStage = parentStage ?? stage;
+
+      const sortedMatches = [...(stage.matches ?? [])].sort(
+        (a, b) =>
+          a.roundNumber - b.roundNumber ||
+          a.matchOrder - b.matchOrder ||
+          a.matchKey - b.matchKey,
+      );
+
+      for (const m of sortedMatches) {
+        const pm1 = (m.playerMatches ?? []).find((x) => x.slotNumber === 1);
+        const pm2 = (m.playerMatches ?? []).find((x) => x.slotNumber === 2);
+        const p1 = getEntityParKey(pm1);
+        const p2 = getEntityParKey(pm2);
+
+        if (p1 !== parKey && p2 !== parKey) continue;
+
+        const isSlot1 = p1 === parKey;
+        const opponentParKey = isSlot1 ? p2 : p1;
+        const opponentPar =
+          opponentParKey != null ? parMap.get(opponentParKey) : undefined;
+        const status = latestMatchStatusName(m.recordStatusMatches);
+        const isBye = Boolean(m.isBye) || status === 'BYE';
+        const isWalkover = Boolean(m.isWalkover) || status === 'WALKOVER';
+        const isRetired = Boolean(m.isRetired) || status === 'RETIRED';
+        const isTerminal = TERMINAL_MATCH_STATUSES.has(status) && !isBye;
+
+        const sortedSets = [...(m.sets ?? [])].sort((a, b) => a.setNumber - b.setNumber);
+        let setsFor = 0;
+        let setsAgainst = 0;
+        let gamesFor = 0;
+        let gamesAgainst = 0;
+        const formattedSets: string[] = [];
+
+        for (const st of sortedSets) {
+          const gFor = isSlot1 ? st.gamesPlayerOne : st.gamesPlayerTwo;
+          const gAg = isSlot1 ? st.gamesPlayerTwo : st.gamesPlayerOne;
+          gamesFor += gFor;
+          gamesAgainst += gAg;
+
+          const tFor = isSlot1 ? st.tiePlayerOne : st.tiePlayerTwo;
+          const tAg = isSlot1 ? st.tiePlayerTwo : st.tiePlayerOne;
+
+          if (st.superTieBreak) {
+            if (gFor > gAg || (gFor === gAg && (tFor ?? 0) > (tAg ?? 0))) {
+              setsFor += 1;
+              totals.superTiebreaksWon += 1;
+            } else if (gAg > gFor || (gFor === gAg && (tAg ?? 0) > (tFor ?? 0))) {
+              setsAgainst += 1;
+              totals.superTiebreaksLost += 1;
+            }
+            formattedSets.push(`[${gFor}-${gAg}]`);
+          } else {
+            if (gFor > gAg) {
+              setsFor += 1;
+              if (st.tieBreak) totals.tiebreaksWon += 1;
+            } else if (gAg > gFor) {
+              setsAgainst += 1;
+              if (st.tieBreak) totals.tiebreaksLost += 1;
+            } else if (st.tieBreak) {
+              if ((tFor ?? 0) > (tAg ?? 0)) {
+                setsFor += 1;
+                totals.tiebreaksWon += 1;
+              } else if ((tAg ?? 0) > (tFor ?? 0)) {
+                setsAgainst += 1;
+                totals.tiebreaksLost += 1;
+              }
+            }
+            if (st.tieBreak && tFor != null && tAg != null) {
+              formattedSets.push(`${gFor}-${gAg}(${Math.min(tFor, tAg)})`);
+            } else {
+              formattedSets.push(`${gFor}-${gAg}`);
+            }
+          }
+        }
+
+        let outcome: 'WIN' | 'LOSS' | 'BYE' | 'PENDING' = 'PENDING';
+        if (isBye) {
+          outcome = 'BYE';
+          totals.byes += 1;
+        } else if (isTerminal && m.winnerParticipationKey != null) {
+          totals.played += 1;
+          totals.setsWon += setsFor;
+          totals.setsLost += setsAgainst;
+          totals.gamesWon += gamesFor;
+          totals.gamesLost += gamesAgainst;
+
+          const didWin = m.winnerParticipationKey === parKey;
+          outcome = didWin ? 'WIN' : 'LOSS';
+          if (didWin) {
+            totals.won += 1;
+            if (isWalkover) totals.walkoverWins += 1;
+            if (isRetired) totals.retiredWins += 1;
+          } else {
+            totals.lost += 1;
+            if (isWalkover) totals.walkoverLosses += 1;
+            if (isRetired) totals.retiredLosses += 1;
+          }
+
+          let bucket = stageStatsMap.get(rootStage.tournamentStageKey);
+          if (!bucket) {
+            bucket = {
+              stageKey: rootStage.tournamentStageKey,
+              stageName: rootStage.stageName,
+              format: rootStage.format as StageFormat,
+              played: 0,
+              won: 0,
+              lost: 0,
+              setsWon: 0,
+              setsLost: 0,
+              gamesWon: 0,
+              gamesLost: 0,
+            };
+            stageStatsMap.set(rootStage.tournamentStageKey, bucket);
+          }
+          bucket.played += 1;
+          if (didWin) bucket.won += 1;
+          else bucket.lost += 1;
+          bucket.setsWon += setsFor;
+          bucket.setsLost += setsAgainst;
+          bucket.gamesWon += gamesFor;
+          bucket.gamesLost += gamesAgainst;
+        } else {
+          totals.pending += 1;
+        }
+
+        const scoreFormatted =
+          formattedSets.length > 0
+            ? formattedSets.join(' ')
+            : isBye
+              ? 'BYE'
+              : isWalkover
+                ? 'WO'
+                : isRetired
+                  ? 'RET'
+                  : 'Pendiente';
+
+        matchHistory.push({
+          matchKey: m.matchKey,
+          stageKey: stage.tournamentStageKey,
+          stageName: stage.stageName,
+          parentStageName: parentStage?.stageName ?? null,
+          roundNumber: m.roundNumber,
+          matchOrder: m.matchOrder,
+          opponentParticipationKey: opponentParKey,
+          opponentLabel: isBye
+            ? 'BYE'
+            : opponentPar
+              ? formatParticipationLabel(opponentPar)
+              : 'Por definir',
+          status,
+          outcome,
+          scoreFormatted,
+          setsFor,
+          setsAgainst,
+          gamesFor,
+          gamesAgainst,
+          isWalkover,
+          isRetired,
+          isBye,
+        });
+      }
+    }
+
+    const playerEntities = participation.player
+      ? [participation.player]
+      : (participation.double?.playerDoubles ?? [])
+          .map((pd) => pd.player)
+          .filter((pl): pl is NonNullable<typeof pl> => Boolean(pl));
+
+    const setsPlayed = totals.setsWon + totals.setsLost;
+    const gamesPlayed = totals.gamesWon + totals.gamesLost;
+
+    const stages: ParticipantStageStatsDto[] = [...stageStatsMap.values()].map(
+      (s) => {
+        const sp = s.setsWon + s.setsLost;
+        const gp = s.gamesWon + s.gamesLost;
+        return {
+          ...s,
+          winPct: this.pct1(s.won, s.played),
+          setsPlayed: sp,
+          setsDiff: s.setsWon - s.setsLost,
+          setsWinPct: this.pct1(s.setsWon, sp),
+          gamesPlayed: gp,
+          gamesDiff: s.gamesWon - s.gamesLost,
+          gamesWinPct: this.pct1(s.gamesWon, gp),
+        };
+      },
+    );
+
+    return {
+      tourKey: tournament.tourKey,
+      tourName: tournament.tourName,
+      modality: tournament.modality as TournamentModality,
+      categoryName: tournament.tennisCategory?.categoryName ?? null,
+      participationKey: participation.partKey,
+      label: formatParticipationLabel(participation),
+      players: playerEntities.map((pl) => ({
+        profileKey: pl.profileKey,
+        fullName: formatPlayerShortName(pl),
+        docNumber: pl.identityDocument?.docNumber ?? null,
+        rankingPosition: getPlayerRankingInCategory(
+          pl,
+          tournament.tennisCategory_catKey,
+        ),
+      })),
+      totals: {
+        ...totals,
+        winPct: this.pct1(totals.won, totals.played),
+        setsPlayed,
+        setsDiff: totals.setsWon - totals.setsLost,
+        setsWinPct: this.pct1(totals.setsWon, setsPlayed),
+        gamesPlayed,
+        gamesDiff: totals.gamesWon - totals.gamesLost,
+        gamesWinPct: this.pct1(totals.gamesWon, gamesPlayed),
+        avgGamesWonPerMatch:
+          totals.played > 0 ? this.round2(totals.gamesWon / totals.played) : 0,
+        avgGamesLostPerMatch:
+          totals.played > 0 ? this.round2(totals.gamesLost / totals.played) : 0,
+      },
+      stages,
+      matches: matchHistory,
+    };
   }
 }
