@@ -1,6 +1,8 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
+import { StorageUploadService } from '../../../../shared/services/storage-upload.service';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import type {
@@ -26,6 +28,7 @@ import { getContrastTextColor } from '../../utils/tournament-theme.util';
 })
 export class MatchFlyerModal {
   private readonly toastService = inject(ToastService);
+  private readonly storageUploadService = inject(StorageUploadService);
 
   readonly open = input.required<boolean>();
   readonly match = input<MatchNode | null>(null);
@@ -97,7 +100,16 @@ export class MatchFlyerModal {
     if (!data || this.downloading()) return;
     this.downloading.set(true);
     try {
-      const { blob, hadImageFallback } = await renderMatchFlyerToPngBlob(data);
+      const { blob, hadImageFallback } = await renderMatchFlyerToPngBlob(
+        data,
+        async (url) => {
+          const key = this.storageUploadService.extractManagedObjectKey(url);
+          if (!key) return null;
+          return firstValueFrom(this.storageUploadService.getMediaBlob(key)).catch(
+            () => null,
+          );
+        },
+      );
       downloadPngBlob(blob, this.flyerFilename());
       if (hadImageFallback) {
         this.toastService.info(

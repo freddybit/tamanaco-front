@@ -25,7 +25,7 @@
                 @for (pl of f.slot1.players; track pl.fullName) {
                   <div class="av" [class.w]="f.slot1.isWinner">
                     @if (canShowImage(pl.photoUrl)) {
-                      <img [src]="pl.photoUrl" [alt]="pl.fullName" crossorigin="anonymous" (error)="markImageFailed(pl.photoUrl)" />
+                      <img [src]="pl.photoUrl" [alt]="pl.fullName" (error)="markImageFailed(pl.photoUrl)" />
                     } @else {
                       <span>{{ pl.initials }}</span>
                     }
@@ -47,7 +47,7 @@
                 @for (pl of f.slot2.players; track pl.fullName) {
                   <div class="av" [class.w]="f.slot2.isWinner">
                     @if (canShowImage(pl.photoUrl)) {
-                      <img [src]="pl.photoUrl" [alt]="pl.fullName" crossorigin="anonymous" (error)="markImageFailed(pl.photoUrl)" />
+                      <img [src]="pl.photoUrl" [alt]="pl.fullName" (error)="markImageFailed(pl.photoUrl)" />
                     } @else {
                       <span>{{ pl.initials }}</span>
                     }
@@ -91,7 +91,7 @@
               <div class="sp">
                 <small>Presentado por</small>
                 <div class="sb">
-                  <img [src]="f.sponsorImageUrl" alt="Patrocinante" crossorigin="anonymous" (error)="markImageFailed(f.sponsorImageUrl)" />
+                  <img [src]="f.sponsorImageUrl" alt="Patrocinante" (error)="markImageFailed(f.sponsorImageUrl)" />
                 </div>
               </div>
             }

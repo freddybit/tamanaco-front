@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { MatchFlyerModal } from './match-flyer-modal';
+import { StorageUploadService } from '../../../../shared/services/storage-upload.service';
 import { ToastService } from '../../../../shared/services/toast.service';
 import type { MatchNode, TournamentDetail, TournamentGraph } from '../../models/tournament.model';
 
@@ -7,6 +9,10 @@ describe('MatchFlyerModal', () => {
   let fixture: ComponentFixture<MatchFlyerModal>;
   let component: MatchFlyerModal;
   let toast: { success: ReturnType<typeof vi.fn>; info: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let storageMock: {
+    extractManagedObjectKey: ReturnType<typeof vi.fn>;
+    getMediaBlob: ReturnType<typeof vi.fn>;
+  };
 
   const tournament: TournamentDetail = {
     tourKey: 7,
@@ -113,9 +119,18 @@ describe('MatchFlyerModal', () => {
 
   beforeEach(async () => {
     toast = { success: vi.fn(), info: vi.fn(), error: vi.fn() };
+    storageMock = {
+      extractManagedObjectKey: vi.fn((url: string) =>
+        url.includes('sponsor.png') ? 'tournaments/sponsors/s1.webp' : null,
+      ),
+      getMediaBlob: vi.fn().mockReturnValue(of(new Blob(['webp'], { type: 'image/webp' }))),
+    };
     await TestBed.configureTestingModule({
       imports: [MatchFlyerModal],
-      providers: [{ provide: ToastService, useValue: toast }],
+      providers: [
+        { provide: ToastService, useValue: toast },
+        { provide: StorageUploadService, useValue: storageMock },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(MatchFlyerModal);
@@ -217,6 +232,11 @@ describe('MatchFlyerModal', () => {
 
     await component.downloadPng();
 
+    expect(storageMock.extractManagedObjectKey).toHaveBeenCalledWith(
+      'https://cdn.example.com/sponsor.png',
+    );
+    expect(storageMock.getMediaBlob).toHaveBeenCalledWith('tournaments/sponsors/s1.webp');
+    expect(fetchSpy).not.toHaveBeenCalled();
     expect(toBlobSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalled();
