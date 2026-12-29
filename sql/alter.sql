@@ -86,3 +86,4 @@ ALTER TABLE RolePermission ADD CONSTRAINT RolePermission_Role_FK FOREIGN KEY (Ro
 
 ALTER TABLE ProfileRole ADD CONSTRAINT ProfileRole_Profile_FK FOREIGN KEY (Profile_profileKey) REFERENCES Profile (profileKey) ON DELETE CASCADE;
 ALTER TABLE ProfileRole ADD CONSTRAINT ProfileRole_Role_FK FOREIGN KEY (Role_roleKey) REFERENCES Role (roleKey) ON DELETE CASCADE;
+ALTER TABLE MediaObject ADD CONSTRAINT MediaObject_Profile_FK FOREIGN KEY (uploadedByProfileKey) REFERENCES Profile (profileKey) ON DELETE SET NULL;
