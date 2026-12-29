@@ -21,6 +21,37 @@
 
 ---
 
+## 2026-12-29 — [DESIGN-035] Diseño Técnico del Constructor de Fases Personalizadas y Tabla General del Torneo (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Pendiente Gate 2**
+- **Rama / PR**: local sin commitear (para no mezclar con PR #20 de `SPEC-034`); rama objetivo `feature/SPEC-035-custom-stages-builder-ux-and-global-standings` (desde `dev` tras merge de PR #20)
+- **Spec / Diseño**:
+  - `docs/specs/SPEC-035-custom-stages-builder-ux-and-global-standings/{spec,design}.md` (`Pendiente Gate 2`)
+  - ADRs relacionados: `docs/adr/0003-tournaments-dag-engine-and-bracket-architecture.md`, `docs/adr/0007-frontend-design-system-and-inline-lucide-icons.md`
+  - Notion: https://app.notion.com/p/44539948fd44814d8372f6e124d7f816?pvs=204 (`Pendiente Gate 2`)
+- **Cambios realizados**:
+  - **BD (`sql/`)**: **0 cambios DDL ni semillas** (se mantienen **40 tablas, 57 FKs y 28 permisos RBAC**).
+  - **Diseño Backend (`api-tamanaco/`)**: nuevo endpoint `GET /tournaments/:tourKey/global-standings` (`tournaments:read`) con `GlobalStandingsQueryDto` (`stageKey?`, `normalizeByPlayed?` con `@Transform` estricto), `GlobalStandingRowDto` / `GlobalStandingsResponseDto`, y extensión retrocompatible de `StandingsService.metricValue()` y `rankRows()` (`normalizeByPlayed` con guardia `played === 0`, `strictCrossGroupH2H` para omitir `HEAD_TO_HEAD` entre grupos distintos sin alterar el orden configurado por el organizador, reutilizable en `SPEC-036`).
+  - **Diseño Frontend (`front-tamanaco/`)**: icono `'chevron-up'` en `icon-registry.ts`; utilidades `dag-cycle.util.ts` + metadatos en `tournament-labels.util.ts`; nuevos componentes `StageWizardModal` (4 pasos + modo edición + resiliencia ante fallo parcial en enlaces) y `GlobalStandingsTable` (selector de alcance, toggle `normalizeByPlayed`, desempates visibles + botón *Modificar reglas*, contraste WCAG 2.1); refactorización de `StagePipelineMap` (`<app-empty-state>` doble CTA, enlaces legibles, validación anti-ciclo), `GroupsBoard` (selector **Por grupo** | **Tabla General** | **Ambas vistas** garantizando coexistencia `RN-9`) y `TournamentWorkspace` (pestaña **Tabla General**). Objetivo CSS `< 4.00 kB` en todos los componentes nuevos y refactorizados.
+  - **Estrategia de pruebas**: matriz mapeando los 7 escenarios *Given/When/Then* a Jest (`standings.service.spec.ts`, `global-standings-rbac.integration.spec.ts`) y Vitest (`dag-cycle.util.spec.ts`, `stage-wizard-modal.spec.ts`, `global-standings-table.spec.ts`, `groups-board.spec.ts`).
+- **Decisiones tomadas**: no editar `sql/`, `api-tamanaco/` ni `front-tamanaco/` hasta recibir aprobación explícita de **Gate 2**.
+- **Pendientes / Bloqueos**: **Esperando aprobación humana de Gate 2** para iniciar Equipo 3 en `SPEC-035`.
+
+---
+
+## 2026-12-29 — [SPEC-034] Cierre Gate 3: PR #20 mergeado hacia dev, ER actualizado y migración Neon dev aplicada
+- **Equipo / Fase**: Equipo 5 — Despliegue / Gate 3 confirmado por el usuario
+- **Rama / PR**: `feature/SPEC-034-doubles-result-ux-and-tournament-visual-identity` → **PR #20 mergeado en `dev`** (https://github.com/freddybit/tamanaco-tennis-management/pull/20, merge commit `36f4725`)
+- **Commits destacados**: `36f4725` (merge PR #20), `268041c` (`docs(er): update tamanaco_er.pdf with SPEC-034 Tournament columns, RBAC and Finances`), `fb04513`, `1d960ac`, `6bad285`, `98b9937`, `dc58fd4`, `9db0fe6`
+- **Spec / Diseño**: `docs/specs/SPEC-034-doubles-result-ux-and-tournament-visual-identity/{spec,design}.md` | Notion: https://app.notion.com/p/44539948fd44811dbdb3ce6ea1301914?pvs=204 (`Completado`)
+- **Cambios realizados**:
+  - Commiteado únicamente `docs/tamanaco_er.pdf` (`268041c`), preservando `sql/.idea/workspace.xml` sin stagear.
+  - Rama pusheada a `origin`, **PR #20** abierto y **mergeado hacia `dev`** (`36f4725`) a solicitud del usuario; rama local `dev` sincronizada con `origin/dev`.
+  - Scripts aditivos e idempotentes ejecutados sobre Neon dev (`ep-purple-bread-ay505w8g`): `apply-media-object-db.js` (`MEDIA_OBJECT_UPDATE_OK`) y `apply-tournament-identity-db.js` (`TOURNAMENT_IDENTITY_UPDATE_OK`).
+  - Nota de higiene Git: `DESIGN-035` y estas entradas permanecen locales sin commitear en `dev` hasta la aprobación de **Gate 2** de `SPEC-035`.
+- **Pendientes / Bloqueos**: ninguno en `SPEC-034`. Esperando aprobación de **Gate 2** de `SPEC-035`.
+
+---
+
 ## 2026-12-28 — [SPEC-034] Implementación, Verificación Paralela y SQA en Verde (Claridad Dobles Slot 1/2, Identidad Visual NOS y Paleta de Colores)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores paralelos solo-lectura Rondas 1–2) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
 - **Rama / PR**: `feature/SPEC-034-doubles-result-ux-and-tournament-visual-identity` (creada desde `dev` sincronizado con `origin/dev`; sin push ni PR aún)
