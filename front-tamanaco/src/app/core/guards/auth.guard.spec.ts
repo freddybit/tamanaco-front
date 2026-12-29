@@ -51,6 +51,7 @@ describe('Auth, Guest, Permission & PlayerSelf Guards (SPEC-015 & SPEC-018)', ()
     expect((result as UrlTree).toString()).toBe(
       '/auth/login?returnUrl=%2Fbackoffice%2Fplayers',
     );
+    expect(mockAuthService.clearSession).not.toHaveBeenCalled();
   });
 
   it('authGuard redirects authenticated PLAYER to /my-profile without clearing session', async () => {

@@ -29,11 +29,11 @@ export class Login {
   readonly loginForm = new FormGroup({
     identifier: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required],
+      validators: [Validators.required, Validators.maxLength(255)],
     }),
     password: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required],
+      validators: [Validators.required, Validators.maxLength(72)],
     }),
   });
 
