@@ -1,4 +1,4 @@
-.gs-card { border-top: 3px solid var(--tour-primary, var(--primary-hover)); }
+.gs-card { border-top: 3px solid var(--tour-primary-line, var(--primary-hover)); }
 .gs-head {
   display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap;
   gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--border-color);
@@ -28,7 +28,7 @@
 .gs-grp-th { text-align: center; border-left: 1px solid var(--border-color); }
 .gs-name { white-space: normal; min-width: 170px; }
 .gs-name-btn { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
-.gs-name-btn:hover { color: var(--tour-primary, var(--primary)); text-decoration: underline; }
+.gs-name-btn:hover { color: var(--tour-primary-ink, var(--primary)); text-decoration: underline; }
 .gs-pos, .gs-pts, .gs-ppg { font-weight: 700; color: var(--primary-hover); }
 .gs-qualified td:first-child { box-shadow: inset 3px 0 0 var(--success); }
 .gs-tied { background: var(--warning-bg); }

@@ -5,7 +5,7 @@
 .tour-theme-scope{display:flex;flex-direction:column;gap:var(--space-4)}
 .alert-warning{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);background:var(--warning-bg);border:1px solid var(--warning-border);color:var(--warning);font-size:.86rem}
 .alert-warning>div{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2)}
-.hero{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:var(--space-4);padding:var(--space-6);border-radius:var(--radius-lg);background:linear-gradient(135deg,var(--t-p) 0%,var(--t-p-dark) 60%,var(--t-s) 100%);border-bottom:4px solid var(--t-s);color:var(--tour-contrast,#fff);box-shadow:var(--shadow-md)}
+.hero{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:var(--space-4);padding:var(--space-6);border-radius:var(--radius-lg);background:linear-gradient(135deg,var(--t-p) 0%,var(--t-p-dark) 60%,var(--tour-hero-end,var(--t-s)) 100%);border-bottom:4px solid var(--t-s-line);color:var(--tour-contrast,#fff);box-shadow:var(--shadow-md)}
 .hero.has-banner{color:#fff}
 .hero-banner-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
 .hero-banner-scrim{position:absolute;inset:0;z-index:1;background:linear-gradient(95deg,color-mix(in srgb,var(--t-p) 86%,#000) 0%,rgba(15,23,42,.62) 100%)}
@@ -15,7 +15,7 @@
 .hero-logo img{width:100%;height:100%;object-fit:contain;border-radius:calc(var(--radius-md) - 2px)}
 .hero-copy{min-width:0}
 .eyebrow{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.9}
-.hero h1{font-size:1.55rem;margin:var(--space-1) 0}
+.hero h1{font-size:var(--text-hero-title);margin:var(--space-1) 0}
 .hero-sub{font-size:.88rem;opacity:.92}
 .hero-pill{padding:4px var(--space-3);border-radius:var(--radius-pill);background:var(--tour-pill-bg,rgba(255,255,255,.18));border:1px solid var(--tour-pill-border,rgba(255,255,255,.3));font-size:.78rem;font-weight:700;color:inherit}
 .hero.has-banner .hero-pill{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.34);color:#fff}

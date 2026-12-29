@@ -746,14 +746,18 @@ textarea {
   --t-p: var(--tour-primary, var(--primary));
   --t-s: var(--tour-secondary, var(--primary));
   --t-t: var(--tour-tertiary, var(--warning));
+  --t-p-ink: var(--tour-primary-ink, var(--primary-hover));
+  --t-p-line: var(--tour-primary-line, var(--t-p));
+  --t-s-line: var(--tour-secondary-line, var(--t-s));
+  --t-t-line: var(--tour-tertiary-line, var(--t-t));
   --t-p-soft: color-mix(in srgb, var(--t-p) 10%, #ffffff);
   --t-p-dark: color-mix(in srgb, var(--t-p) 84%, #000000);
   --t-s-soft: color-mix(in srgb, var(--t-s) 12%, #ffffff);
-  --t-s-ink: color-mix(in srgb, var(--t-s) 76%, #000000);
-  --t-s-bd: color-mix(in srgb, var(--t-s) 34%, transparent);
+  --t-s-ink: var(--tour-secondary-ink, color-mix(in srgb, var(--t-s) 76%, #000000));
+  --t-s-bd: color-mix(in srgb, var(--t-s-line) 42%, transparent);
   --t-t-soft: color-mix(in srgb, var(--t-t) 18%, #ffffff);
-  --t-t-ink: color-mix(in srgb, var(--t-t) 62%, #000000);
-  --t-t-bd: color-mix(in srgb, var(--t-t) 45%, transparent);
+  --t-t-ink: var(--tour-tertiary-ink, color-mix(in srgb, var(--t-t) 62%, #000000));
+  --t-t-bd: color-mix(in srgb, var(--t-t-line) 50%, transparent);
 }
 
 .tour-btn-primary {
@@ -776,7 +780,7 @@ textarea {
 
 .tour-btn-secondary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--t-s, var(--primary)) 20%, #ffffff);
-  border-color: var(--t-s, var(--primary));
+  border-color: var(--t-s-line, var(--primary));
 }
 
 .tour-badge-secondary {
@@ -792,7 +796,7 @@ textarea {
 }
 
 .tour-theme-scope .ui-tab:hover:not(.active) {
-  border-color: var(--t-s);
+  border-color: var(--t-s-line);
   background: var(--t-s-soft);
   color: var(--text-main);
 }
@@ -804,5 +808,5 @@ textarea {
 }
 
 .tour-card.ui-card-interactive:hover {
-  border-color: var(--t-p);
+  border-color: var(--t-p-line);
 }

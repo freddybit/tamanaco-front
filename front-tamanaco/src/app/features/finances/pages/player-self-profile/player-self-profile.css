@@ -5,7 +5,7 @@
 .avatar,.tour-logo-sm{flex-shrink:0;overflow:hidden;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center}
 .avatar{width:56px;height:56px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);font-size:1.2rem;font-weight:700}
 .eyebrow{font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.85}
-.profile-hero h1{margin-top:2px;font-size:1.6rem}
+.profile-hero h1{margin-top:2px;font-size:var(--text-hero-title)}
 .doc,.tour-sub{font-size:.84rem;opacity:.88}
 .header-actions,.preset-group,.date-filter-form,.subfilter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .btn-logout{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid rgba(255,255,255,.45);border-radius:var(--radius-sm);background:rgba(255,255,255,.12);color:#fff;font-weight:600;cursor:pointer}
@@ -28,11 +28,11 @@
 .alloc-line{font-size:.78rem;color:var(--text-muted)}
 .my-tours-wrap,.tour-card{display:flex;flex-direction:column;gap:var(--space-4)}
 .tour-card{overflow:hidden;padding-top:0}
-.tour-hero{position:relative;margin:0 -20px;padding:16px 20px;background:var(--tour-primary,var(--primary-hover));color:var(--tour-contrast,#fff);overflow:hidden}
+.tour-hero{position:relative;margin:0 calc(var(--space-5)*-1);padding:16px 20px;background:linear-gradient(135deg,var(--tour-primary,var(--primary-hover)) 0%,var(--tour-hero-end,var(--tour-primary,var(--primary))) 100%);color:var(--tour-contrast,#fff);overflow:hidden}
 .tour-hero.has-banner{color:#fff}
 .tour-banner-bg,.tour-banner-scrim{position:absolute;inset:0}
 .tour-banner-bg{width:100%;height:100%;object-fit:cover}
-.tour-banner-scrim{background:rgba(4,17,98,.72)}
+.tour-banner-scrim{background:linear-gradient(95deg,color-mix(in srgb,var(--tour-primary,var(--primary-hover)) 84%,#000) 0%,rgba(15,23,42,.64) 100%)}
 .tour-hero-inner{position:relative;z-index:1}
 .tour-logo-sm{width:44px;height:44px;background:#fff;padding:2px}
 .tour-logo-sm img{width:100%;height:100%;object-fit:cover}
