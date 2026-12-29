@@ -29,8 +29,17 @@
   } @else if (player(); as p) {
     <section class="profile-hero">
       <div class="hero-main">
-        @if (p.photoOneUrl || p.photoOne) {
-          <img [src]="p.photoOneUrl || p.photoOne" [alt]="'Foto de ' + fullName()" class="hero-avatar" />
+        @if ((p.photoOneUrl || p.photoOne) && !primaryPhotoFailed()) {
+          <img
+            [src]="p.photoOneUrl || p.photoOne"
+            [alt]="'Foto de ' + fullName()"
+            class="hero-avatar"
+            width="92"
+            height="92"
+            decoding="async"
+            fetchpriority="high"
+            (error)="primaryPhotoFailed.set(true)"
+          />
         } @else {
           <div class="hero-avatar avatar-fallback" aria-label="Sin fotografía">{{ initials() }}</div>
         }
@@ -207,13 +216,20 @@
           }
         </section>
 
-        @if (p.photoTwoUrl || p.photoTwo) {
+        @if ((p.photoTwoUrl || p.photoTwo) && !secondaryPhotoFailed()) {
           <section class="ui-card detail-section">
             <header class="section-head">
               <app-icon name="eye" [size]="17" />
               <h2>Fotografía secundaria</h2>
             </header>
-            <img [src]="p.photoTwoUrl || p.photoTwo" [alt]="'Foto secundaria de ' + fullName()" class="secondary-photo" />
+            <img
+              [src]="p.photoTwoUrl || p.photoTwo"
+              [alt]="'Foto secundaria de ' + fullName()"
+              class="secondary-photo"
+              loading="lazy"
+              decoding="async"
+              (error)="secondaryPhotoFailed.set(true)"
+            />
           </section>
         }
       </div>

@@ -16,6 +16,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { AccountsService } from '../../services/accounts.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import type {
   AccountProfile,
   UnlinkedPlayer,
@@ -51,7 +52,7 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
 
 @Component({
   selector: 'app-account-action-modal',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, AppIcon],
   templateUrl: './account-action-modal.html',
   styleUrl: './account-action-modal.css',
 })

@@ -68,7 +68,7 @@ form { display: flex; flex-direction: column; gap: var(--space-4); }
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
 }
 .toggle-pw:hover { background: var(--bg-muted); color: var(--text-main); }
-.submit-btn { width: 100%; min-height: 44px; margin-top: var(--space-2); font-size: .95rem; }
+.submit-btn { width: 100%; margin-top: var(--space-2); }
 .login-hint { text-align: center; font-size: .78rem; color: var(--text-muted); }
 .login-hint a { color: var(--primary); font-weight: 600; text-decoration: none; }
 .login-hint a:hover { text-decoration: underline; }

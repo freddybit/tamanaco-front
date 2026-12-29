@@ -148,7 +148,7 @@ describe('Login (SPEC-015 & SPEC-018)', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Tamanaco Asociación Deportiva');
-    expect(el.querySelector('img')?.getAttribute('src')).toBe('/images/logos/tamanaco-logo.png');
+    expect(el.querySelector('img')?.getAttribute('src')).toBe('/images/logos/tamanaco-logo.webp');
 
     const pwInput = el.querySelector('#password') as HTMLInputElement;
     expect(pwInput.type).toBe('password');

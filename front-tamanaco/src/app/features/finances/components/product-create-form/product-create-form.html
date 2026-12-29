@@ -56,11 +56,11 @@
 
   <div class="form-actions">
     @if (showCancel()) {
-      <button type="button" class="btn-cancel" (click)="onCancel()" [disabled]="isSubmitting()">
+      <button type="button" class="ui-btn ui-btn-secondary" (click)="onCancel()" [disabled]="isSubmitting()">
         Cancelar
       </button>
     }
-    <button type="submit" class="btn-submit" [disabled]="isSubmitting()">
+    <button type="submit" class="ui-btn ui-btn-primary" [class.is-loading]="isSubmitting()" [disabled]="isSubmitting()">
       {{ isSubmitting() ? 'Guardando...' : (initialProduct() ? 'Actualizar producto' : 'Crear producto') }}
     </button>
   </div>

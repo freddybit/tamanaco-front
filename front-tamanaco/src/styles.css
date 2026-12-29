@@ -4,10 +4,10 @@
   color-scheme: light;
 
   /* Legacy aliases (compatibilidad progresiva) */
-  --main-color: #000080;
-  --btn-color: #1c47c6;
-  --deep-color: #041162;
-  --background-color: #f6f7fb;
+  --main-color: var(--brand-navy);
+  --btn-color: var(--primary);
+  --deep-color: var(--primary-hover);
+  --background-color: var(--bg-app);
 
   /* Spacing scale (strict 4px / 8px multiples) */
   --space-1: 4px;
@@ -31,12 +31,15 @@
   --primary: #1c47c6;
   --primary-hover: #041162;
   --primary-soft: #eef2ff;
+  --primary-soft-hover: #e0e7ff;
   --primary-border: #c7d2fe;
 
   --bg-app: #f6f7fb;
   --bg-surface: #ffffff;
   --bg-subtle: #f8fafc;
   --bg-muted: #f1f5f9;
+  --bg-tint: #f7f7ff;
+  --bg-row-hover: #f8faff;
 
   --text-main: #0f172a;
   --text-secondary: #334155;
@@ -51,23 +54,49 @@
 
   --danger: #dc2626;
   --danger-hover: #b91c1c;
+  --danger-ink: #991b1b;
   --danger-bg: #fef2f2;
   --danger-border: #fecaca;
 
   --warning: #b45309;
+  --warning-ink: #92400e;
   --warning-bg: #fffbeb;
   --warning-border: #fde68a;
 
   --info: #1d4ed8;
+  --info-ink: #1e40af;
   --info-bg: #eff6ff;
   --info-border: #bfdbfe;
 
-  /* Elevation & motion */
+  /* Fluid typography scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.84rem;
+  --text-base: 0.875rem;
+  --text-lg: clamp(1rem, 0.96rem + 0.25vw, 1.125rem);
+  --text-xl: clamp(1.15rem, 1.05rem + 0.5vw, 1.35rem);
+  --text-page-title: clamp(1.25rem, 1.1rem + 0.75vw, 1.55rem);
+  --text-hero-title: clamp(1.25rem, 1.05rem + 1vw, 1.65rem);
+  --text-kpi: clamp(1.15rem, 1.05rem + 0.5vw, 1.4rem);
+
+  /* Elevation (4 levels) & motion */
+  --shadow-none: none;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.07);
-  --shadow-lg: 0 16px 40px rgba(4, 17, 98, 0.14);
+  --shadow-md: 0 6px 16px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 20px 48px rgba(4, 17, 98, 0.18);
+  --shadow-primary: 0 4px 12px rgba(28, 71, 198, 0.22);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --transition-fast: 150ms ease;
+  --transition-base: 200ms var(--ease-out);
   --focus-ring: 0 0 0 3px rgba(28, 71, 198, 0.22);
+
+  /* Z-index layers & layout widths */
+  --z-sticky: 10;
+  --z-sidebar: 20;
+  --z-modal: 1000;
+  --z-modal-top: 1200;
+  --z-toast: 1400;
+  --container-max: 1280px;
+  --container-wide: 1600px;
 }
 
 * {
@@ -120,11 +149,15 @@ textarea {
 
 .ui-page {
   width: 100%;
-  max-width: 1280px;
+  max-width: var(--container-max);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+}
+
+.ui-page-wide {
+  max-width: var(--container-wide);
 }
 
 .ui-page-header {
@@ -137,7 +170,7 @@ textarea {
 
 .ui-page-header h1,
 .ui-page-title {
-  font-size: 1.5rem;
+  font-size: var(--text-page-title);
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--primary-hover);
@@ -160,7 +193,7 @@ textarea {
 .ui-sticky-bar {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: var(--z-sticky);
   background: rgba(246, 247, 251, 0.94);
   backdrop-filter: blur(8px);
   padding: var(--space-3) 0;
@@ -258,6 +291,118 @@ textarea {
   border-radius: var(--radius-sm);
 }
 
+.ui-btn-xs {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  font-size: 0.74rem;
+}
+
+.ui-btn-lg {
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  font-size: 0.94rem;
+}
+
+.ui-btn.is-loading {
+  pointer-events: none;
+}
+
+.ui-btn.is-loading::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: ui-spin 0.65s linear infinite;
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (pointer: coarse) {
+  .ui-btn-icon {
+    min-width: 36px;
+    width: 36px;
+    min-height: 36px;
+    height: 36px;
+  }
+
+  .ui-btn-sm {
+    min-height: 36px;
+  }
+}
+
+/* Unified Tabs (.ui-tabs / .ui-tab) */
+.ui-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ui-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.ui-tab:hover:not(.active) {
+  background: var(--bg-subtle);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.ui-tab.active {
+  background: var(--primary-hover);
+  color: var(--bg-surface);
+  border-color: var(--primary-hover);
+}
+
+.ui-tabs-underline {
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.ui-tabs-underline .ui-tab {
+  min-height: 40px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.ui-tabs-underline .ui-tab:hover:not(.active) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-main);
+}
+
+.ui-tabs-underline .ui-tab.active {
+  background: transparent;
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
 /* Cards & KPIs */
 .ui-card {
   background: var(--bg-surface);
@@ -267,9 +412,24 @@ textarea {
   box-shadow: var(--shadow-sm);
 }
 
+.ui-card-flat {
+  box-shadow: var(--shadow-none);
+}
+
+.ui-card-interactive {
+  transition: transform var(--transition-base), box-shadow var(--transition-base),
+    border-color var(--transition-fast);
+}
+
+.ui-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--primary-border);
+}
+
 .ui-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
   gap: var(--space-4);
 }
 
@@ -282,12 +442,20 @@ textarea {
   align-items: center;
   gap: var(--space-3);
   box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-base), box-shadow var(--transition-base),
+    border-color var(--transition-fast);
+}
+
+.ui-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--primary-border);
 }
 
 .ui-kpi-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-sm);
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -311,10 +479,11 @@ textarea {
 .ui-kpi-value {
   display: block;
   margin-top: 2px;
-  font-size: 1.35rem;
+  font-size: var(--text-kpi);
   font-weight: 800;
   color: var(--text-main);
   line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Toolbars & Inputs */
@@ -468,13 +637,17 @@ textarea {
 }
 
 .ui-table tbody tr:hover {
-  background: #f8faff;
+  background: var(--bg-row-hover);
 }
 
 .ui-money {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.ui-tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Badges */
@@ -541,6 +714,37 @@ textarea {
     color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-scale-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ==========================================================================
    Scoped Tournament Dynamic Theming Helpers (native CSS color-mix)
    Only used inside Tournament Workspace / Cards; never alters global shell.
@@ -550,14 +754,18 @@ textarea {
   --t-p: var(--tour-primary, var(--primary));
   --t-s: var(--tour-secondary, var(--primary));
   --t-t: var(--tour-tertiary, var(--warning));
+  --t-p-ink: var(--tour-primary-ink, var(--primary-hover));
+  --t-p-line: var(--tour-primary-line, var(--t-p));
+  --t-s-line: var(--tour-secondary-line, var(--t-s));
+  --t-t-line: var(--tour-tertiary-line, var(--t-t));
   --t-p-soft: color-mix(in srgb, var(--t-p) 10%, #ffffff);
   --t-p-dark: color-mix(in srgb, var(--t-p) 84%, #000000);
   --t-s-soft: color-mix(in srgb, var(--t-s) 12%, #ffffff);
-  --t-s-ink: color-mix(in srgb, var(--t-s) 76%, #000000);
-  --t-s-bd: color-mix(in srgb, var(--t-s) 34%, transparent);
+  --t-s-ink: var(--tour-secondary-ink, color-mix(in srgb, var(--t-s) 76%, #000000));
+  --t-s-bd: color-mix(in srgb, var(--t-s-line) 42%, transparent);
   --t-t-soft: color-mix(in srgb, var(--t-t) 18%, #ffffff);
-  --t-t-ink: color-mix(in srgb, var(--t-t) 62%, #000000);
-  --t-t-bd: color-mix(in srgb, var(--t-t) 45%, transparent);
+  --t-t-ink: var(--tour-tertiary-ink, color-mix(in srgb, var(--t-t) 62%, #000000));
+  --t-t-bd: color-mix(in srgb, var(--t-t-line) 50%, transparent);
 }
 
 .tour-btn-primary {
@@ -580,7 +788,7 @@ textarea {
 
 .tour-btn-secondary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--t-s, var(--primary)) 20%, #ffffff);
-  border-color: var(--t-s, var(--primary));
+  border-color: var(--t-s-line, var(--primary));
 }
 
 .tour-badge-secondary {
@@ -593,4 +801,85 @@ textarea {
   background: var(--t-t-soft, var(--warning-bg));
   color: var(--t-t-ink, var(--warning));
   border-color: var(--t-t-bd, var(--warning-border));
+}
+
+.tour-theme-scope .ui-tab:hover:not(.active) {
+  border-color: var(--t-s-line);
+  background: var(--t-s-soft);
+  color: var(--text-main);
+}
+
+.tour-theme-scope .ui-tab.active {
+  background: var(--t-p);
+  color: var(--tour-contrast, #ffffff);
+  border-color: var(--t-p);
+}
+
+.tour-card.ui-card-interactive:hover {
+  border-color: var(--t-p-line);
+}
+
+/* ==========================================================================
+   Scoped Groups Mobile (<= 480px) & Match Flyer outer layout
+   Centralized globally to keep component stylesheets under the 4 kB budget.
+   ========================================================================== */
+
+@media (max-width: 480px) {
+  app-groups-board .groups-toolbar .view-toggle,
+  app-groups-board .groups-toolbar .promote-sel {
+    width: 100%;
+    min-width: 0;
+  }
+
+  app-groups-board .view-toggle .vt-btn {
+    flex: 1;
+    justify-content: center;
+    padding: 0 6px;
+    font-size: 0.74rem;
+  }
+}
+
+/* Match Flyer Modal outer layout (keeps match-flyer-modal.css < 4 kB) */
+app-match-flyer-modal .ly {
+  display: grid;
+  grid-template-columns: minmax(0, min(330px, 46%)) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  min-width: 0;
+}
+
+app-match-flyer-modal .pv,
+app-match-flyer-modal .ctl,
+app-match-flyer-modal .mc {
+  min-width: 0;
+  max-width: 100%;
+}
+
+app-match-flyer-modal .ctl,
+app-match-flyer-modal .ov,
+app-match-flyer-modal .act,
+app-match-flyer-modal .mc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+app-match-flyer-modal .mc {
+  padding: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  gap: 6px;
+}
+
+app-match-flyer-modal .mc p {
+  margin: 0;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  app-match-flyer-modal .ly {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

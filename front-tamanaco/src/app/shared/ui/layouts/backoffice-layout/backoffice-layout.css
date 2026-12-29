@@ -28,8 +28,14 @@
   background-color: var(--bg-app, #f6f7fb);
 }
 
-@media (max-width: 800px) {
+@media (min-width: 769px) and (max-width: 1024px) {
   .content {
-    padding: 1rem 0.9rem 5rem;
+    padding: 1.25rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .content {
+    padding: calc(58px + 1rem) 0.9rem calc(58px + 1.25rem + env(safe-area-inset-bottom, 0px));
   }
 }

@@ -25,10 +25,10 @@ export interface BracketLayoutResult {
   height: number;
 }
 
-const NODE_WIDTH = 224;
-const NODE_HEIGHT = 76;
-const COL_GAP = 64;
-const BASE_ROW_GAP = 28;
+const NODE_WIDTH = 272;
+const NODE_HEIGHT = 106;
+const COL_GAP = 72;
+const BASE_ROW_GAP = 32;
 const PADDING = 24;
 
 function getRoundLabel(roundNumber: number, totalRounds: number): string {
@@ -86,14 +86,14 @@ export function computeBracketLayout(matches: MatchNode[]): BracketLayoutResult 
         y = incoming[0].y + (mIdx > 0 ? NODE_HEIGHT + 44 : 0);
       } else {
         const offset = rIdx === 0 ? 0 : (slotStep - (NODE_HEIGHT + BASE_ROW_GAP)) / 2;
-        y = PADDING + 36 + mIdx * slotStep + offset;
+        y = PADDING + 42 + mIdx * slotStep + offset;
       }
 
       // Prevent vertical collisions in the same round column
       const sameCol = nodes.filter((n) => n.roundIndex === rIdx);
       for (const prev of sameCol) {
-        if (Math.abs(prev.y - y) < NODE_HEIGHT + 16) {
-          y = prev.y + NODE_HEIGHT + 24;
+        if (Math.abs(prev.y - y) < NODE_HEIGHT + 18) {
+          y = prev.y + NODE_HEIGHT + 26;
         }
       }
 

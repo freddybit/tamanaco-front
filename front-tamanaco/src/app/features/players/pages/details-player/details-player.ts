@@ -23,6 +23,8 @@ export class DetailsPlayer implements OnInit {
   readonly player = signal<Player | null>(null);
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly primaryPhotoFailed = signal<boolean>(false);
+  readonly secondaryPhotoFailed = signal<boolean>(false);
 
   readonly fullName = computed(() => {
     const p = this.player();
@@ -82,6 +84,8 @@ export class DetailsPlayer implements OnInit {
 
     this.isLoading.set(true);
     this.errorMessage.set(null);
+    this.primaryPhotoFailed.set(false);
+    this.secondaryPhotoFailed.set(false);
 
     this.playerService.findById(playerId).subscribe({
       next: (data) => {

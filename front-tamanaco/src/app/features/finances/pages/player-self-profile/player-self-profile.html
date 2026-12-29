@@ -109,7 +109,7 @@
         <button type="submit" class="ui-btn ui-btn-secondary ui-btn-sm">Aplicar</button>
         <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="clearDateFilters()">Limpiar</button>
       </form>
-      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="isExporting()" (click)="downloadStatement()">
+      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [class.is-loading]="isExporting()" [disabled]="isExporting()" (click)="downloadStatement()">
         <app-icon name="download" [size]="15" />
         <span>{{ isExporting() ? 'Generando PDF...' : 'Descargar PDF' }}</span>
       </button>
@@ -124,17 +124,17 @@
       </section>
     }
 
-    <div class="tabs" role="tablist">
-      <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'movements'" (click)="activeTab.set('movements')">
+    <div class="ui-tabs" role="tablist">
+      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'movements'" (click)="activeTab.set('movements')">
         Movimientos ({{ data.movements.length }})
       </button>
-      <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'charges'" (click)="activeTab.set('charges')">
+      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'charges'" (click)="activeTab.set('charges')">
         Cargos ({{ data.charges.length }})
       </button>
-      <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
+      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
         Pagos aplicados ({{ data.payments.length }})
       </button>
-      <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'tournaments'" (click)="openTournamentsTab()">
+      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'tournaments'" (click)="openTournamentsTab()">
         Mis Torneos
       </button>
     </div>
@@ -273,12 +273,12 @@
             <article class="ui-card tour-card" [style]="buildThemeVars(tour)">
               <header class="tour-hero" [class.has-banner]="!!tour.bannerUrl">
                 @if (tour.bannerUrl) {
-                  <img class="tour-banner-bg" [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" />
+                  <img class="tour-banner-bg" [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" loading="lazy" decoding="async" appImgFallback="hide" />
                   <div class="tour-banner-scrim" aria-hidden="true"></div>
                 }
                 <div class="tour-hero-inner">
                   <div class="tour-logo-sm">
-                    <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" />
+                    <img [src]="resolveLogoUrl(tour.logoUrl, tour.logo)" [alt]="'Logo de ' + tour.tourName" width="40" height="40" loading="lazy" decoding="async" appImgFallback />
                   </div>
                   <div>
                     <h2>{{ tour.tourName }}</h2>
@@ -297,7 +297,7 @@
               @if (tour.sponsorImageUrl) {
                 <div class="tour-sponsor">
                   <span>Patrocinado por</span>
-                  <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" />
+                  <img [src]="tour.sponsorImageUrl" [alt]="'Patrocinante de ' + tour.tourName" loading="lazy" decoding="async" appImgFallback="hide" />
                 </div>
               }
               @for (st of tour.standings; track st.stageKey) {
