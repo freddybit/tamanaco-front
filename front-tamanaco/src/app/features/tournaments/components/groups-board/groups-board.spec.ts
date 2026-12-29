@@ -6,9 +6,11 @@ import { TournamentsService } from '../../services/tournaments.service';
 import { ToastService } from '../../../../shared/services/toast.service';
 import type { TournamentGraph } from '../../models/tournament.model';
 
-describe('GroupsBoard (SPEC-035)', () => {
+describe('GroupsBoard (SPEC-035 & SPEC-036)', () => {
   let fixture: ComponentFixture<GroupsBoard>;
   let component: GroupsBoard;
+  let updateStageSpy: ReturnType<typeof vi.fn>;
+  let getParticipantStatsSpy: ReturnType<typeof vi.fn>;
 
   const graph: TournamentGraph = {
     stages: [
@@ -20,7 +22,13 @@ describe('GroupsBoard (SPEC-035)', () => {
         format: 'ROUND_ROBIN',
         controlMode: 'SEMI_MANUAL',
         status: 'IN_PROGRESS',
-        stageConfig: { advanceCount: 1, tiebreakers: ['POINTS', 'GAMES_DIFF'] },
+        stageConfig: {
+          advanceCount: 1,
+          tiebreakers: ['POINTS', 'GAMES_DIFF'],
+          pointsPerWin: 3,
+          pointsPerWalkoverLoss: 0,
+          swissRounds: 4,
+        } as unknown as Record<string, never>,
         tournament_tourKey: 7,
         parentStageKey: null,
         topologicalLevel: 0,
@@ -47,6 +55,8 @@ describe('GroupsBoard (SPEC-035)', () => {
   };
 
   beforeEach(async () => {
+    updateStageSpy = vi.fn().mockReturnValue(of({}));
+    getParticipantStatsSpy = vi.fn().mockReturnValue(of(null));
     await TestBed.configureTestingModule({
       imports: [GroupsBoard],
       providers: [
@@ -74,14 +84,19 @@ describe('GroupsBoard (SPEC-035)', () => {
                         played: 1,
                         won: 1,
                         lost: 0,
+                        winPct: 100,
                         walkoverWins: 0,
                         walkoverLosses: 0,
+                        setsPlayed: 2,
                         setsWon: 2,
                         setsLost: 0,
                         setsDiff: 2,
+                        setsWinPct: 100,
+                        gamesPlayed: 16,
                         gamesWon: 12,
                         gamesLost: 4,
                         gamesDiff: 8,
+                        gamesWinPct: 75,
                         points: 3,
                         rankingPosition: 1,
                         manualTiebreakRank: null,
@@ -118,14 +133,19 @@ describe('GroupsBoard (SPEC-035)', () => {
                     played: 1,
                     won: 1,
                     lost: 0,
+                    winPct: 100,
                     walkoverWins: 0,
                     walkoverLosses: 0,
+                    setsPlayed: 2,
                     setsWon: 2,
                     setsLost: 0,
                     setsDiff: 2,
+                    setsWinPct: 100,
+                    gamesPlayed: 16,
                     gamesWon: 12,
                     gamesLost: 4,
                     gamesDiff: 8,
+                    gamesWinPct: 75,
                     points: 3,
                     pointsPerMatch: 3,
                     setsDiffPerMatch: 2,
@@ -144,7 +164,8 @@ describe('GroupsBoard (SPEC-035)', () => {
                 ],
               }),
             ),
-            updateStage: vi.fn().mockReturnValue(of({})),
+            updateStage: updateStageSpy,
+            getParticipantStats: getParticipantStatsSpy,
             exportStageStandingsPdf: vi.fn().mockReturnValue(
               of(
                 new HttpResponse({
@@ -212,5 +233,43 @@ describe('GroupsBoard (SPEC-035)', () => {
     createSpy.mockRestore();
     revokeSpy.mockRestore();
     clickSpy.mockRestore();
+  });
+
+  it('sends only whitelisted stageConfig keys in saveConfig() stripping legacy JSONB keys', () => {
+    component.openConfig();
+    component.cfgForm.patchValue({ pointsWin: 4, advanceCount: 2 });
+    component.saveConfig();
+
+    expect(updateStageSpy).toHaveBeenCalledTimes(1);
+    const payload = updateStageSpy.mock.calls[0][2];
+    expect(payload.stageConfig).toEqual({
+      pointsWin: 4,
+      pointsLoss: 1,
+      pointsWalkoverWin: 3,
+      pointsWalkoverLoss: 0,
+      advanceCount: 2,
+      bestRunnersUpCount: 0,
+      tiebreakers: ['POINTS', 'GAMES_DIFF'],
+    });
+    expect(payload.stageConfig).not.toHaveProperty('pointsPerWin');
+    expect(payload.stageConfig).not.toHaveProperty('pointsPerWalkoverLoss');
+    expect(payload.stageConfig).not.toHaveProperty('swissRounds');
+  });
+
+  it('renders effectiveness columns and opens participant stats modal from table', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const text = el.textContent ?? '';
+    expect(text).toContain('Partidos');
+    expect(text).toContain('Sets');
+    expect(text).toContain('Games');
+    expect(text).toContain('100.0%');
+    expect(text).toContain('75.0%');
+
+    const nameBtn = el.querySelector('.name-link') as HTMLButtonElement | null;
+    expect(nameBtn).toBeTruthy();
+    nameBtn?.click();
+    fixture.detectChanges();
+    expect(component.statsParKey()).toBe(1);
+    expect(getParticipantStatsSpy).toHaveBeenCalledWith(7, 1);
   });
 });

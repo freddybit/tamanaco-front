@@ -33,14 +33,19 @@ describe('GlobalStandingsTable (SPEC-035)', () => {
         played: 3,
         won: 2,
         lost: 1,
+        winPct: 66.7,
         walkoverWins: 0,
         walkoverLosses: 0,
+        setsPlayed: 7,
         setsWon: 5,
         setsLost: 2,
         setsDiff: 3,
+        setsWinPct: 71.4,
+        gamesPlayed: 60,
         gamesWon: 36,
         gamesLost: 24,
         gamesDiff: 12,
+        gamesWinPct: 60,
         points: 7,
         pointsPerMatch: 2.33,
         setsDiffPerMatch: 1,
@@ -64,14 +69,19 @@ describe('GlobalStandingsTable (SPEC-035)', () => {
         played: 2,
         won: 2,
         lost: 0,
+        winPct: 100,
         walkoverWins: 0,
         walkoverLosses: 0,
+        setsPlayed: 4,
         setsWon: 4,
         setsLost: 0,
         setsDiff: 4,
+        setsWinPct: 100,
+        gamesPlayed: 32,
         gamesWon: 24,
         gamesLost: 8,
         gamesDiff: 16,
+        gamesWinPct: 75,
         points: 6,
         pointsPerMatch: 3,
         setsDiffPerMatch: 2,
@@ -103,7 +113,14 @@ describe('GlobalStandingsTable (SPEC-035)', () => {
     await TestBed.configureTestingModule({
       imports: [GlobalStandingsTable],
       providers: [
-        { provide: TournamentsService, useValue: { getGlobalStandings, exportGlobalStandingsPdf } },
+        {
+          provide: TournamentsService,
+          useValue: {
+            getGlobalStandings,
+            exportGlobalStandingsPdf,
+            getParticipantStats: vi.fn().mockReturnValue(of(null)),
+          },
+        },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
@@ -165,5 +182,21 @@ describe('GlobalStandingsTable (SPEC-035)', () => {
     createSpy.mockRestore();
     revokeSpy.mockRestore();
     clickSpy.mockRestore();
+  });
+
+  it('renders grouped effectiveness columns and opens participant stats modal', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const text = el.textContent ?? '';
+    expect(text).toContain('Partidos');
+    expect(text).toContain('Sets');
+    expect(text).toContain('Games');
+    expect(text).toContain('66.7%');
+    expect(text).toContain('75.0%');
+
+    const nameBtn = el.querySelector('.gs-name-btn') as HTMLButtonElement | null;
+    expect(nameBtn).toBeTruthy();
+    nameBtn?.click();
+    fixture.detectChanges();
+    expect(component.statsParKey()).toBe(1);
   });
 });

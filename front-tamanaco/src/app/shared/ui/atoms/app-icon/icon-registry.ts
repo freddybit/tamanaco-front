@@ -214,6 +214,11 @@ export const ICON_REGISTRY = {
     { tag: 'polyline', points: '17 8 12 3 7 8' },
     { tag: 'line', x1: 12, y1: 3, x2: 12, y2: 15 },
   ],
+  'bar-chart': [
+    { tag: 'line', x1: 12, y1: 20, x2: 12, y2: 10 },
+    { tag: 'line', x1: 18, y1: 20, x2: 18, y2: 4 },
+    { tag: 'line', x1: 6, y1: 20, x2: 6, y2: 16 },
+  ],
 } as const satisfies Record<string, readonly IconPrimitive[]>;
 
 export type IconName = keyof typeof ICON_REGISTRY;

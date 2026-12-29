@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
@@ -30,15 +31,18 @@ import {
   TIEBREAKER_LABELS,
 } from '../../utils/tournament-labels.util';
 import { GlobalStandingsTable } from '../global-standings-table/global-standings-table';
+import { ParticipantStatsModal } from '../participant-stats-modal/participant-stats-modal';
 import { ReplaceParticipantModal } from '../replace-participant-modal/replace-participant-modal';
 
 @Component({
   selector: 'app-groups-board',
   imports: [
+    DecimalPipe,
     FormsModule,
     ReactiveFormsModule,
     FinanceModal,
     GlobalStandingsTable,
+    ParticipantStatsModal,
     ReplaceParticipantModal,
     AppIcon,
     AppSkeleton,
@@ -72,6 +76,8 @@ export class GroupsBoard {
   readonly localReload = signal<number>(0);
 
   readonly configModalOpen = signal<boolean>(false);
+  readonly configModalError = signal<string | null>(null);
+  readonly statsParKey = signal<number | null>(null);
   readonly tiebreakModalGroup = signal<GroupStandings | null>(null);
   readonly manualRanks = signal<Record<number, number>>({});
   readonly promoteTargetKey = signal<number | null>(null);
@@ -234,6 +240,7 @@ export class GroupsBoard {
         : ['POINTS', 'HEAD_TO_HEAD', 'SETS_DIFF', 'GAMES_DIFF', 'RANKING', 'MANUAL'],
     );
     this.addTbChoice.set('');
+    this.configModalError.set(null);
     this.configModalOpen.set(true);
   }
 
@@ -261,27 +268,33 @@ export class GroupsBoard {
     const stage = this.currentStage();
     if (!stage || this.cfgForm.invalid) return;
     const v = this.cfgForm.getRawValue();
+    this.configModalError.set(null);
     this.tournamentsService
       .updateStage(this.tourKey(), stage.tournamentStageKey, {
         stageConfig: {
-          ...stage.stageConfig,
           pointsWin: v.pointsWin,
           pointsLoss: v.pointsLoss,
           pointsWalkoverWin: v.pointsWoWin,
           pointsWalkoverLoss: v.pointsWoLoss,
           advanceCount: v.advanceCount,
           bestRunnersUpCount: v.bestRunnersUpCount,
-          tiebreakers: this.tiebreakers(),
+          tiebreakers: [...this.tiebreakers()],
         },
       })
       .subscribe({
         next: () => {
           this.configModalOpen.set(false);
+          this.configModalError.set(null);
           this.localReload.update((n) => n + 1);
           this.toastService.success('Reglas y desempates actualizados.');
           this.changed.emit();
         },
-        error: (err) => this.errorMessage.set(err?.error?.message || 'Error al guardar reglas.'),
+        error: (err) => {
+          const msg = err?.error?.message || 'Error al guardar reglas.';
+          const normalized = Array.isArray(msg) ? msg.join(' · ') : String(msg);
+          this.configModalError.set(normalized);
+          this.toastService.error(normalized);
+        },
       });
   }
 

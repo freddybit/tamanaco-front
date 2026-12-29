@@ -197,14 +197,19 @@ export interface StandingRow {
   played: number;
   won: number;
   lost: number;
+  winPct?: number;
   walkoverWins: number;
   walkoverLosses: number;
+  setsPlayed?: number;
   setsWon: number;
   setsLost: number;
   setsDiff: number;
+  setsWinPct?: number;
+  gamesPlayed?: number;
   gamesWon: number;
   gamesLost: number;
   gamesDiff: number;
+  gamesWinPct?: number;
   points: number;
   rankingPosition: number | null;
   manualTiebreakRank: number | null;
@@ -364,4 +369,90 @@ export interface ReplaceParticipantResponse {
   incomingParticipationKey: number;
   updatedMatches: number;
   resetMatchesCount: number;
+}
+
+export interface ParticipantMatchHistoryItem {
+  matchKey: number;
+  stageKey: number;
+  stageName: string;
+  parentStageName: string | null;
+  roundNumber: number;
+  matchOrder: number;
+  opponentParticipationKey: number | null;
+  opponentLabel: string;
+  status: string;
+  outcome: 'WIN' | 'LOSS' | 'BYE' | 'PENDING';
+  scoreFormatted: string;
+  setsFor: number;
+  setsAgainst: number;
+  gamesFor: number;
+  gamesAgainst: number;
+  isWalkover: boolean;
+  isRetired: boolean;
+  isBye: boolean;
+}
+
+export interface ParticipantStageStats {
+  stageKey: number;
+  stageName: string;
+  format: StageFormat;
+  played: number;
+  won: number;
+  lost: number;
+  winPct: number;
+  setsPlayed: number;
+  setsWon: number;
+  setsLost: number;
+  setsDiff: number;
+  setsWinPct: number;
+  gamesPlayed: number;
+  gamesWon: number;
+  gamesLost: number;
+  gamesDiff: number;
+  gamesWinPct: number;
+}
+
+export interface ParticipantTournamentStats {
+  tourKey: number;
+  tourName: string;
+  modality: TournamentModality;
+  categoryName: string | null;
+  participationKey: number;
+  label: string;
+  players: Array<{
+    profileKey: number;
+    fullName: string;
+    docNumber: string | null;
+    rankingPosition: number | null;
+  }>;
+  totals: {
+    played: number;
+    won: number;
+    lost: number;
+    winPct: number;
+    walkoverWins: number;
+    walkoverLosses: number;
+    retiredWins: number;
+    retiredLosses: number;
+    byes: number;
+    pending: number;
+    setsPlayed: number;
+    setsWon: number;
+    setsLost: number;
+    setsDiff: number;
+    setsWinPct: number;
+    tiebreaksWon: number;
+    tiebreaksLost: number;
+    superTiebreaksWon: number;
+    superTiebreaksLost: number;
+    gamesPlayed: number;
+    gamesWon: number;
+    gamesLost: number;
+    gamesDiff: number;
+    gamesWinPct: number;
+    avgGamesWonPerMatch: number;
+    avgGamesLostPerMatch: number;
+  };
+  stages: ParticipantStageStats[];
+  matches: ParticipantMatchHistoryItem[];
 }

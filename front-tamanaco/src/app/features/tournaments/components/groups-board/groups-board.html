@@ -95,14 +95,18 @@
                   <table class="ui-table ui-table-compact gb-table">
                     <thead>
                       <tr>
-                        <th class="ui-num">#</th>
-                        <th>Participante</th>
-                        <th class="ui-num">PJ</th>
-                        <th class="ui-num">G-P</th>
-                        <th class="ui-num">Sets</th>
-                        <th class="ui-num">Gms</th>
-                        <th class="ui-num">Pts</th>
-                        <th></th>
+                        <th rowspan="2" class="ui-num">#</th>
+                        <th rowspan="2">Participante</th>
+                        <th colspan="4" class="grp-th">Partidos</th>
+                        <th colspan="4" class="grp-th">Sets</th>
+                        <th colspan="4" class="grp-th">Games</th>
+                        <th rowspan="2" class="ui-num">Pts</th>
+                        <th rowspan="2"></th>
+                      </tr>
+                      <tr>
+                        <th class="ui-num">PJ</th><th class="ui-num">PG</th><th class="ui-num">PP</th><th class="ui-num">%</th>
+                        <th class="ui-num">SJ</th><th class="ui-num">SG</th><th class="ui-num">SP</th><th class="ui-num">%</th>
+                        <th class="ui-num">GJ</th><th class="ui-num">GG</th><th class="ui-num">GP</th><th class="ui-num">%</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -111,17 +115,34 @@
                           <td class="ui-num">{{ r.position }}</td>
                           <td>
                             <div class="name-cell">
-                              <span>{{ r.label }}</span>
+                              <button type="button" class="name-link" (click)="statsParKey.set(r.participationKey)">{{ r.label }}</button>
                               @if (r.qualifiedVia === 'BEST_RUNNER_UP') { <span class="ui-badge ui-badge-info">M2°</span> }
                               @if (r.isTied) { <span class="ui-badge ui-badge-warning">Emp</span> }
                             </div>
                           </td>
                           <td class="ui-num">{{ r.played }}</td>
-                          <td class="ui-num">{{ r.won }}-{{ r.lost }}</td>
-                          <td class="ui-num">{{ r.setsDiff >= 0 ? '+' : '' }}{{ r.setsDiff }}</td>
-                          <td class="ui-num">{{ r.gamesDiff >= 0 ? '+' : '' }}{{ r.gamesDiff }}</td>
+                          <td class="ui-num">{{ r.won }}</td>
+                          <td class="ui-num">{{ r.lost }}</td>
+                          <td class="ui-num">{{ (r.winPct ?? 0) | number: '1.1-1' }}%</td>
+                          <td class="ui-num">{{ r.setsPlayed ?? (r.setsWon + r.setsLost) }}</td>
+                          <td class="ui-num">{{ r.setsWon }}</td>
+                          <td class="ui-num">{{ r.setsLost }}</td>
+                          <td class="ui-num">{{ (r.setsWinPct ?? 0) | number: '1.1-1' }}%</td>
+                          <td class="ui-num">{{ r.gamesPlayed ?? (r.gamesWon + r.gamesLost) }}</td>
+                          <td class="ui-num">{{ r.gamesWon }}</td>
+                          <td class="ui-num">{{ r.gamesLost }}</td>
+                          <td class="ui-num">{{ (r.gamesWinPct ?? 0) | number: '1.1-1' }}%</td>
                           <td class="ui-num pts">{{ r.points }}</td>
                           <td class="gb-act">
+                            <button
+                              type="button"
+                              class="ui-btn ui-btn-ghost ui-btn-icon btn-xs"
+                              title="Ver estadísticas detalladas"
+                              aria-label="Ver estadísticas detalladas"
+                              (click)="statsParKey.set(r.participationKey)"
+                            >
+                              <app-icon name="bar-chart" [size]="14" />
+                            </button>
                             <button
                               type="button"
                               class="ui-btn ui-btn-secondary ui-btn-sm btn-xs"
@@ -186,6 +207,9 @@
 
   <app-finance-modal [open]="configModalOpen()" title="Reglas y desempates" size="md" (closed)="configModalOpen.set(false)">
     <form class="cfg-form" [formGroup]="cfgForm" (ngSubmit)="saveConfig()">
+      @if (configModalError(); as cfgErr) {
+        <app-error-state [message]="cfgErr" [compact]="true" />
+      }
       <div class="row-4">
         <label class="ui-field"><span class="ui-label">Victoria</span><input class="ui-input" type="number" min="0" formControlName="pointsWin" /></label>
         <label class="ui-field"><span class="ui-label">Derrota</span><input class="ui-input" type="number" min="0" formControlName="pointsLoss" /></label>
@@ -255,5 +279,12 @@
     [matchesByGroup]="matchesByGroup()"
     (closed)="replacingCtx.set(null)"
     (completed)="onReplaceCompleted($event)"
+  />
+
+  <app-participant-stats-modal
+    [open]="statsParKey() !== null"
+    [tourKey]="tourKey()"
+    [participationKey]="statsParKey()"
+    (closed)="statsParKey.set(null)"
   />
 </section>

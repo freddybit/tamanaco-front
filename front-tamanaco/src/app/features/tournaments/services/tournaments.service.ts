@@ -10,6 +10,7 @@ import type {
   GlobalStandingsResponse,
   MatchSetScore,
   ParticipationDetail,
+  ParticipantTournamentStats,
   PlayerDetailsApiItem,
   PlayerTournamentView,
   ReplaceParticipantResponse,
@@ -311,6 +312,21 @@ export class TournamentsService {
     return this.http.get<GlobalStandingsResponse>(
       `${this.apiUrl}/${tourKey}/global-standings`,
       { params },
+    );
+  }
+
+  getParticipantStats(
+    tourKey: number,
+    parKey: number,
+  ): Observable<ParticipantTournamentStats> {
+    return this.http.get<ParticipantTournamentStats>(
+      `${this.apiUrl}/${tourKey}/participants/${parKey}/stats`,
+    );
+  }
+
+  getMyTournamentStats(tourKey: number): Observable<ParticipantTournamentStats> {
+    return this.http.get<ParticipantTournamentStats>(
+      `${this.apiUrl}/my-tournaments/${tourKey}/my-stats`,
     );
   }
 

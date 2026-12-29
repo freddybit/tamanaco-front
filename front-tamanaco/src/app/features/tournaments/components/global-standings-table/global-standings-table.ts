@@ -15,10 +15,11 @@ import type { GlobalStandingsResponse, TournamentDetail } from '../../models/tou
 import { TournamentsService } from '../../services/tournaments.service';
 import { TIEBREAKER_LABELS } from '../../utils/tournament-labels.util';
 import { buildTournamentThemeVars } from '../../utils/tournament-theme.util';
+import { ParticipantStatsModal } from '../participant-stats-modal/participant-stats-modal';
 
 @Component({
   selector: 'app-global-standings-table',
-  imports: [DecimalPipe, FormsModule, AppIcon, AppSkeleton, EmptyState, ErrorState],
+  imports: [DecimalPipe, FormsModule, ParticipantStatsModal, AppIcon, AppSkeleton, EmptyState, ErrorState],
   templateUrl: './global-standings-table.html',
   styleUrl: './global-standings-table.css',
 })
@@ -41,6 +42,7 @@ export class GlobalStandingsTable {
   readonly loading = signal<boolean>(false);
   readonly exporting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly statsParKey = signal<number | null>(null);
 
   readonly tiebreakerLabels = TIEBREAKER_LABELS;
   readonly themeVars = computed(() => {

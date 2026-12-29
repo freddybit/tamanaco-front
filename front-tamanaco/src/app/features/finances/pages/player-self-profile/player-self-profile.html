@@ -284,6 +284,14 @@
                     <h2>{{ tour.tourName }}</h2>
                     <p class="tour-sub">{{ tour.modality }} · {{ tour.categoryName || 'Categoría' }} · {{ tour.myLabel }}</p>
                   </div>
+                  <button
+                    type="button"
+                    class="ui-btn ui-btn-secondary ui-btn-sm"
+                    (click)="statsTourKey.set(tour.tourKey)"
+                  >
+                    <app-icon name="bar-chart" [size]="14" />
+                    <span>Mis estadísticas</span>
+                  </button>
                 </div>
               </header>
               @if (tour.sponsorImageUrl) {
@@ -309,11 +317,41 @@
                   <div>
                     <h3>{{ g.groupName }}</h3>
                     <div class="ui-table-scroll">
-                      <table class="ui-table">
-                        <thead><tr><th>#</th><th>Participante</th><th>PJ</th><th>G-P</th><th>Pts</th></tr></thead>
+                      <table class="ui-table ui-table-compact">
+                        <thead>
+                          <tr>
+                            <th rowspan="2" class="ui-num">#</th>
+                            <th rowspan="2">Participante</th>
+                            <th colspan="4" class="ui-num">Partidos</th>
+                            <th colspan="4" class="ui-num">Sets</th>
+                            <th colspan="4" class="ui-num">Games</th>
+                            <th rowspan="2" class="ui-num">Pts</th>
+                          </tr>
+                          <tr>
+                            <th class="ui-num">PJ</th><th class="ui-num">PG</th><th class="ui-num">PP</th><th class="ui-num">%</th>
+                            <th class="ui-num">SJ</th><th class="ui-num">SG</th><th class="ui-num">SP</th><th class="ui-num">%</th>
+                            <th class="ui-num">GJ</th><th class="ui-num">GG</th><th class="ui-num">GP</th><th class="ui-num">%</th>
+                          </tr>
+                        </thead>
                         <tbody>
                           @for (r of g.rows; track r.participationKey) {
-                            <tr><td>{{ r.position }}</td><td>{{ r.label }}</td><td>{{ r.played }}</td><td>{{ r.won }}-{{ r.lost }}</td><td><strong>{{ r.points }}</strong></td></tr>
+                            <tr>
+                              <td class="ui-num">{{ r.position }}</td>
+                              <td>{{ r.label }}</td>
+                              <td class="ui-num">{{ r.played }}</td>
+                              <td class="ui-num">{{ r.won }}</td>
+                              <td class="ui-num">{{ r.lost }}</td>
+                              <td class="ui-num">{{ (r.winPct ?? 0) | number: '1.1-1' }}%</td>
+                              <td class="ui-num">{{ r.setsPlayed ?? (r.setsWon + r.setsLost) }}</td>
+                              <td class="ui-num">{{ r.setsWon }}</td>
+                              <td class="ui-num">{{ r.setsLost }}</td>
+                              <td class="ui-num">{{ (r.setsWinPct ?? 0) | number: '1.1-1' }}%</td>
+                              <td class="ui-num">{{ r.gamesPlayed ?? (r.gamesWon + r.gamesLost) }}</td>
+                              <td class="ui-num">{{ r.gamesWon }}</td>
+                              <td class="ui-num">{{ r.gamesLost }}</td>
+                              <td class="ui-num">{{ (r.gamesWinPct ?? 0) | number: '1.1-1' }}%</td>
+                              <td class="ui-num"><strong>{{ r.points }}</strong></td>
+                            </tr>
                           }
                         </tbody>
                       </table>
@@ -338,6 +376,13 @@
           }
         }
       </section>
+
+      <app-participant-stats-modal
+        [open]="statsTourKey() !== null"
+        [tourKey]="statsTourKey() ?? 0"
+        [selfMode]="true"
+        (closed)="statsTourKey.set(null)"
+      />
     }
   }
 </main>

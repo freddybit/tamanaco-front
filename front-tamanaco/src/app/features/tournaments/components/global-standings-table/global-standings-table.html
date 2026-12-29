@@ -100,27 +100,34 @@
         <table class="ui-table ui-table-compact gs-table">
           <thead>
             <tr>
-              <th class="ui-num">#</th>
-              <th>Participante</th>
-              <th>Grupo</th>
-              <th class="ui-num">Pos. Grp</th>
-              <th class="ui-num">PJ</th>
-              <th class="ui-num">G-P</th>
-              <th class="ui-num">Sets (G-P / Dif)</th>
-              <th class="ui-num">Games (G-P / Dif)</th>
-              <th class="ui-num">Pts</th>
+              <th rowspan="2" class="ui-num">#</th>
+              <th rowspan="2">Participante</th>
+              <th rowspan="2">Grupo</th>
+              <th rowspan="2" class="ui-num">Pos. Grp</th>
+              <th colspan="4" class="gs-grp-th">Partidos</th>
+              <th colspan="4" class="gs-grp-th">Sets</th>
+              <th colspan="4" class="gs-grp-th">Games</th>
+              <th rowspan="2" class="ui-num">Pts</th>
               @if (normalizeByPlayed()) {
-                <th class="ui-num">Pts/PJ</th>
+                <th rowspan="2" class="ui-num">Pts/PJ</th>
               }
-              <th class="ui-num">Ranking</th>
-              <th>Estado</th>
+              <th rowspan="2" class="ui-num">Ranking</th>
+              <th rowspan="2">Estado</th>
+              <th rowspan="2">Stats</th>
+            </tr>
+            <tr>
+              <th class="ui-num">PJ</th><th class="ui-num">PG</th><th class="ui-num">PP</th><th class="ui-num">%</th>
+              <th class="ui-num">SJ</th><th class="ui-num">SG</th><th class="ui-num">SP</th><th class="ui-num">%</th>
+              <th class="ui-num">GJ</th><th class="ui-num">GG</th><th class="ui-num">GP</th><th class="ui-num">%</th>
             </tr>
           </thead>
           <tbody>
             @for (r of gs.rows; track r.participationKey) {
               <tr [class.gs-qualified]="r.qualified" [class.gs-tied]="r.isTied">
                 <td class="ui-num gs-pos">{{ r.position }}</td>
-                <td class="gs-name"><strong>{{ r.label }}</strong></td>
+                <td class="gs-name">
+                  <button type="button" class="gs-name-btn" (click)="statsParKey.set(r.participationKey)">{{ r.label }}</button>
+                </td>
                 <td>
                   <span class="ui-badge ui-badge-neutral" [title]="groupSummaryTitle(r.groupsSummary)">
                     {{ r.groupName }}
@@ -129,9 +136,17 @@
                 </td>
                 <td class="ui-num">#{{ r.groupPosition }}</td>
                 <td class="ui-num">{{ r.played }}</td>
-                <td class="ui-num">{{ r.won }}-{{ r.lost }}</td>
-                <td class="ui-num">{{ r.setsWon }}-{{ r.setsLost }} ({{ r.setsDiff >= 0 ? '+' : '' }}{{ r.setsDiff }})</td>
-                <td class="ui-num">{{ r.gamesWon }}-{{ r.gamesLost }} ({{ r.gamesDiff >= 0 ? '+' : '' }}{{ r.gamesDiff }})</td>
+                <td class="ui-num">{{ r.won }}</td>
+                <td class="ui-num">{{ r.lost }}</td>
+                <td class="ui-num">{{ (r.winPct ?? 0) | number: '1.1-1' }}%</td>
+                <td class="ui-num">{{ r.setsPlayed ?? (r.setsWon + r.setsLost) }}</td>
+                <td class="ui-num">{{ r.setsWon }}</td>
+                <td class="ui-num">{{ r.setsLost }}</td>
+                <td class="ui-num">{{ (r.setsWinPct ?? 0) | number: '1.1-1' }}%</td>
+                <td class="ui-num">{{ r.gamesPlayed ?? (r.gamesWon + r.gamesLost) }}</td>
+                <td class="ui-num">{{ r.gamesWon }}</td>
+                <td class="ui-num">{{ r.gamesLost }}</td>
+                <td class="ui-num">{{ (r.gamesWinPct ?? 0) | number: '1.1-1' }}%</td>
                 <td class="ui-num gs-pts">{{ r.points }}</td>
                 @if (normalizeByPlayed()) {
                   <td class="ui-num gs-ppg">{{ r.pointsPerMatch | number: '1.2-2' }}</td>
@@ -152,6 +167,17 @@
                     }
                   </div>
                 </td>
+                <td>
+                  <button
+                    type="button"
+                    class="ui-btn ui-btn-ghost ui-btn-icon"
+                    title="Ver estadísticas detalladas"
+                    aria-label="Ver estadísticas detalladas"
+                    (click)="statsParKey.set(r.participationKey)"
+                  >
+                    <app-icon name="bar-chart" [size]="14" />
+                  </button>
+                </td>
               </tr>
             }
           </tbody>
@@ -159,4 +185,11 @@
       </div>
     }
   }
+
+  <app-participant-stats-modal
+    [open]="statsParKey() !== null"
+    [tourKey]="tourKey()"
+    [participationKey]="statsParKey()"
+    (closed)="statsParKey.set(null)"
+  />
 </section>

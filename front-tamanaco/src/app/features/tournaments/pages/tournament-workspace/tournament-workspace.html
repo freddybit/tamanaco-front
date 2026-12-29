@@ -120,12 +120,18 @@
                     </div>
                   </td>
                   <td>
-                    @if (authService.hasPermission('tournaments:delete')) {
-                      <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-sm" (click)="removeParticipation(p.partKey)">
-                        <app-icon name="trash-2" [size]="14" />
-                        <span>Retirar</span>
+                    <div class="cell-badges">
+                      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="statsParKey.set(p.partKey)">
+                        <app-icon name="bar-chart" [size]="14" />
+                        <span>Estadísticas</span>
                       </button>
-                    }
+                      @if (authService.hasPermission('tournaments:delete')) {
+                        <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-sm" (click)="removeParticipation(p.partKey)">
+                          <app-icon name="trash-2" [size]="14" />
+                          <span>Retirar</span>
+                        </button>
+                      }
+                    </div>
                   </td>
                 </tr>
               } @empty {
@@ -234,6 +240,13 @@
       [tourName]="tour.tourName"
       (closed)="deleteModalOpen.set(false)"
       (deleted)="onTournamentDeleted($event)"
+    />
+
+    <app-participant-stats-modal
+      [open]="statsParKey() !== null"
+      [tourKey]="tour.tourKey"
+      [participationKey]="statsParKey()"
+      (closed)="statsParKey.set(null)"
     />
   }
 </article>

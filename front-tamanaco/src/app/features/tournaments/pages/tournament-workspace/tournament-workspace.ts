@@ -36,6 +36,7 @@ import { GroupsBoard } from '../../components/groups-board/groups-board';
 import { GlobalStandingsTable } from '../../components/global-standings-table/global-standings-table';
 import { BracketTreeSvg } from '../../components/bracket-tree-svg/bracket-tree-svg';
 import { MatchResultModal } from '../../components/match-result-modal/match-result-modal';
+import { ParticipantStatsModal } from '../../components/participant-stats-modal/participant-stats-modal';
 import { DeleteTournamentModal } from '../../components/delete-tournament-modal/delete-tournament-modal';
 
 @Component({
@@ -50,6 +51,7 @@ import { DeleteTournamentModal } from '../../components/delete-tournament-modal/
     GlobalStandingsTable,
     BracketTreeSvg,
     MatchResultModal,
+    ParticipantStatsModal,
     DeleteTournamentModal,
     AppIcon,
     AppSkeleton,
@@ -85,6 +87,7 @@ export class TournamentWorkspace implements OnInit {
   readonly deleteModalOpen = signal<boolean>(false);
   readonly exportingBracket = signal<boolean>(false);
   readonly activeMatch = signal<MatchNode | null>(null);
+  readonly statsParKey = signal<number | null>(null);
 
   readonly statusLabels = TOURNAMENT_STATUS_LABELS;
   readonly modalityLabels = MODALITY_LABELS;
