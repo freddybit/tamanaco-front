@@ -10,7 +10,7 @@
       <button type="button" class="wiz-step" [class.active]="step() === 1" [class.done]="step() > 1" (click)="goToStep(1)"><span>1</span> Datos y formato</button>
       <button type="button" class="wiz-step" [class.active]="step() === 2" [class.done]="step() > 2" (click)="goToStep(2)"><span>2</span> Reglas</button>
       <button type="button" class="wiz-step" [class.active]="step() === 3" [class.done]="step() > 3" (click)="goToStep(3)"><span>3</span> Participantes</button>
-      <button type="button" class="wiz-step" [class.active]="step() === 4" (click)="goToStep(4)"><span>4</span> Conexiones DAG</button>
+      <button type="button" class="wiz-step" [class.active]="step() === 4" (click)="goToStep(4)"><span>4</span> Conexiones entre fases</button>
     </nav>
 
     @if (errorMessage(); as err) {
@@ -135,6 +135,7 @@
         <p class="ui-muted wiz-note">
           @if (mode() === 'edit') { Selecciona participantes adicionales si deseas incorporarlos a esta fase. }
           @else { Paso opcional: {{ selectedParKeys().size }} seleccionado(s). Puedes asignar el resto después. }
+          · <b>Cabeza de serie (posición inicial):</b> opcional (1, 2, 3…) para ubicar favoritos y evitar que se crucen en primeras rondas.
         </p>
         <div class="par-list">
           @for (p of filteredParticipations(); track p.partKey) {
@@ -144,7 +145,16 @@
                 <span>{{ p.label }}</span>
               </label>
               @if (selectedParKeys().has(p.partKey)) {
-                <input class="ui-input seed-in" type="number" min="1" placeholder="Seed" [ngModel]="seedMap()[p.partKey] ?? null" (ngModelChange)="setSeed(p.partKey, $event)" />
+                <input
+                  class="ui-input seed-in"
+                  type="number"
+                  min="1"
+                  placeholder="Cabeza de serie"
+                  title="Cabeza de serie (posición inicial): 1, 2, 3… para ubicar favoritos"
+                  aria-label="Cabeza de serie (posición inicial)"
+                  [ngModel]="seedMap()[p.partKey] ?? null"
+                  (ngModelChange)="setSeed(p.partKey, $event)"
+                />
               }
             </div>
           } @empty { <p class="ui-muted">No hay inscritos que coincidan con la búsqueda.</p> }

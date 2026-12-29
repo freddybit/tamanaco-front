@@ -38,6 +38,12 @@ export const CONTROL_MODE_LABELS: Record<StageControlMode, string> = {
   MANUAL: 'Manual',
 };
 
+export const CONTROL_MODE_SHORT_HELP: Record<StageControlMode, string> = {
+  AUTO: 'El sistema arma y avanza los cruces.',
+  SEMI_MANUAL: 'Genera base y permite ajustar cruces.',
+  MANUAL: 'Control total manual de cada partido.',
+};
+
 export const STAGE_STATUS_LABELS: Record<StageStatus, string> = {
   DRAFT: 'Borrador',
   READY: 'Listo',

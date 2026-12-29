@@ -1,9 +1,9 @@
 <section class="pipeline-wrap">
   <header class="pipeline-bar">
     <div>
-      <h2>Mapa de Fases (Pipeline DAG)</h2>
+      <h2>Mapa de Fases del Torneo</h2>
       <p class="ui-muted">
-        Usa una plantilla rápida o crea fases personalizadas paso a paso en modo <b>Automático</b>, <b>Semi-manual</b> o <b>Manual</b>.
+        Elige una plantilla rápida o crea fases paso a paso. Cada fase controla cómo se arman sus cruces (<b>Automático</b>, <b>Semi-manual</b> o <b>Manual</b>).
       </p>
     </div>
     <div class="bar-actions">
@@ -93,27 +93,30 @@
             </header>
 
             <div class="node-meta">
-              <span><b>{{ n.stage.participants.length }}</b> inscritos</span>
-              <select class="ui-select node-select" [value]="n.stage.controlMode" (change)="changeMode(n.stage, $event)" aria-label="Modo de control">
-                <option value="AUTO">{{ modeLabels.AUTO }}</option>
-                <option value="SEMI_MANUAL">{{ modeLabels.SEMI_MANUAL }}</option>
-                <option value="MANUAL">{{ modeLabels.MANUAL }}</option>
-              </select>
+              <div class="node-mode">
+                <select class="ui-select node-select" [value]="n.stage.controlMode" (change)="changeMode(n.stage, $event)" aria-label="Modo de control de la fase" title="Define si el sistema arma los cruces o si los controlas manualmente">
+                  <option value="AUTO">{{ modeLabels.AUTO }}</option>
+                  <option value="SEMI_MANUAL">{{ modeLabels.SEMI_MANUAL }}</option>
+                  <option value="MANUAL">{{ modeLabels.MANUAL }}</option>
+                </select>
+                <small class="node-help">{{ modeShortHelp[n.stage.controlMode] }}</small>
+              </div>
+              <span class="node-count"><b>{{ n.stage.participants.length }}</b> {{ modality() === 'DOUBLES' ? 'parejas' : 'inscritos' }}</span>
             </div>
 
             <div class="node-actions">
               @if (n.stage.controlMode !== 'MANUAL' && n.stage.format !== 'CUSTOM') {
-                <button type="button" class="ui-btn tour-btn-primary ui-btn-sm btn-xs" [disabled]="busy()" (click)="generate(n.stage)">Generar</button>
+                <button type="button" class="ui-btn tour-btn-primary ui-btn-sm btn-xs" [disabled]="busy()" title="Crea automáticamente los grupos, cruces y partidos de esta fase" (click)="generate(n.stage)">{{ generateButtonLabel(n.stage) }}</button>
               }
               @if (n.stage.status === 'DRAFT') {
-                <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm btn-xs" (click)="confirm(n.stage)">Confirmar</button>
+                <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm btn-xs" title="Deja la fase lista para comenzar a registrar resultados" (click)="confirm(n.stage)">Confirmar fase</button>
               }
-              <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm btn-xs" (click)="directEntryStage.set(n.stage)">+ Pase</button>
-              <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm btn-xs" (click)="openStageTab.emit(n.stage)">Ver</button>
-              <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Editar fase" title="Editar fase" (click)="openEditWizard(n.stage)">
+              <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm btn-xs" title="Inscribe manualmente un jugador o pareja directamente en esta fase" (click)="directEntryStage.set(n.stage)">{{ addParticipantLabel() }}</button>
+              <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm btn-xs" title="Abre la vista de grupos, tabla o llaves de esta fase" (click)="openStageTab.emit(n.stage)">Ir a la fase</button>
+              <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Editar fase" title="Editar nombre, formato y reglas de esta fase" (click)="openEditWizard(n.stage)">
                 <app-icon name="pencil" [size]="14" />
               </button>
-              <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-icon" aria-label="Eliminar fase" title="Eliminar fase" (click)="deleteStage(n.stage)">
+              <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-icon" aria-label="Eliminar fase" title="Eliminar esta fase y todos sus partidos" (click)="requestDeleteStage(n.stage)">
                 <app-icon name="trash-2" [size]="14" />
               </button>
             </div>
@@ -176,7 +179,7 @@
     (saved)="changed.emit()"
   />
 
-  <app-finance-modal [open]="linkModalOpen()" title="Conectar fases (DAG)" size="sm" (closed)="linkModalOpen.set(false)">
+  <app-finance-modal [open]="linkModalOpen()" title="Conectar fases" subtitle="Define cómo avanzan los participantes de una fase a la siguiente." size="sm" (closed)="linkModalOpen.set(false)">
     <form class="modal-form" [formGroup]="linkForm" (ngSubmit)="createLink()">
       <label class="ui-field">
         <span class="ui-label">Origen</span>
@@ -217,23 +220,63 @@
     </form>
   </app-finance-modal>
 
-  <app-finance-modal [open]="directEntryStage() !== null" title="Pase directo a fase" [subtitle]="directEntryStage()?.stageName || ''" size="sm" (closed)="directEntryStage.set(null)">
+  <app-finance-modal [open]="directEntryStage() !== null" [title]="addParticipantLabel() + ' en la fase'" [subtitle]="directEntryStage()?.stageName || ''" size="sm" (closed)="directEntryStage.set(null)">
     <form class="modal-form" [formGroup]="directForm" (ngSubmit)="assignDirectParticipant()">
       <label class="ui-field">
-        <span class="ui-label">Participante</span>
+        <span class="ui-label">{{ modality() === 'DOUBLES' ? 'Pareja inscrita' : 'Jugador inscrito' }}</span>
         <select class="ui-select" formControlName="participationKey">
           <option [ngValue]="null">Selecciona...</option>
           @for (p of participations(); track p.partKey) { <option [ngValue]="p.partKey">{{ p.label }}</option> }
         </select>
       </label>
       <div class="row-2">
-        <label class="ui-field"><span class="ui-label">Tipo</span><select class="ui-select" formControlName="entryType"><option value="RANKING_BYE">Ranking</option><option value="WILDCARD">Wildcard</option><option value="MANUAL">Manual</option></select></label>
-        <label class="ui-field"><span class="ui-label">Seed</span><input class="ui-input" type="number" min="1" formControlName="seedNumber" /></label>
+        <label class="ui-field">
+          <span class="ui-label">Tipo de ingreso</span>
+          <select class="ui-select" formControlName="entryType">
+            <option value="RANKING_BYE">Pase directo por ranking</option>
+            <option value="WILDCARD">Invitación (Wildcard)</option>
+            <option value="MANUAL">Asignación manual</option>
+          </select>
+        </label>
+        <label class="ui-field">
+          <span class="ui-label" title="Número opcional (1, 2, 3...) para ubicar favoritos y evitar que se crucen en las primeras rondas.">Cabeza de serie (posición inicial)</span>
+          <input class="ui-input" type="number" min="1" placeholder="Opcional (ej. 1)" formControlName="seedNumber" />
+        </label>
       </div>
+      <p class="node-help">La <b>cabeza de serie</b> es opcional: asigna 1 al favorito, 2 al siguiente, etc., para distribuirlos equilibradamente en grupos o llaves.</p>
       <footer class="actions">
         <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="directEntryStage.set(null)">Cancelar</button>
-        <button type="submit" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="busy() || directForm.invalid">Asignar</button>
+        <button type="submit" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="busy() || directForm.invalid">Inscribir en fase</button>
       </footer>
     </form>
+  </app-finance-modal>
+
+  <app-finance-modal [open]="deletingStage() !== null" title="Eliminar fase" [subtitle]="deletingStage()?.stageName || ''" size="sm" (closed)="deletingStage.set(null)">
+    @if (deletingStage(); as st) {
+      <div class="modal-form">
+        <div class="pipe-alert" role="alert">
+          <app-icon name="alert-triangle" [size]="16" />
+          <div>
+            <strong>Acción irreversible</strong>
+            <p class="del-copy">
+              Se eliminará la fase <b>{{ st.stageName }}</b> junto con
+              <b>{{ deleteStageImpact().subStagesCount }}</b> sub-grupo(s),
+              <b>{{ deleteStageImpact().matchesCount }}</b> partido(s)
+              @if (deleteStageImpact().playedMatchesCount > 0) {
+                (incluyendo <b>{{ deleteStageImpact().playedMatchesCount }}</b> finalizado(s))
+              }
+              y <b>{{ deleteStageImpact().linksCount }}</b> conexión(es) entre fases.
+            </p>
+          </div>
+        </div>
+        <footer class="actions">
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="busy()" (click)="deletingStage.set(null)">Cancelar</button>
+          <button type="button" class="ui-btn ui-btn-danger ui-btn-sm" [disabled]="busy()" (click)="confirmDeleteStage()">
+            <app-icon name="trash-2" [size]="14" />
+            <span>{{ busy() ? 'Eliminando...' : 'Sí, eliminar fase' }}</span>
+          </button>
+        </footer>
+      </div>
+    }
   </app-finance-modal>
 </section>

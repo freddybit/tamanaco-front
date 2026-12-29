@@ -8,6 +8,7 @@ import type {
   StageControlMode,
   StageLinkType,
   TournamentGraph,
+  TournamentModality,
   TournamentStageNode,
   TournamentTemplateType,
 } from '../../models/tournament.model';
@@ -19,6 +20,7 @@ import {
 } from '../../utils/dag-cycle.util';
 import {
   CONTROL_MODE_LABELS,
+  CONTROL_MODE_SHORT_HELP,
   LINK_TYPE_LABELS,
   STAGE_FORMAT_LABELS,
   STAGE_STATUS_LABELS,
@@ -43,6 +45,7 @@ export class StagePipelineMap {
   private readonly toastService = inject(ToastService);
 
   readonly tourKey = input.required<number>();
+  readonly modality = input<TournamentModality>('SINGLES');
   readonly graph = input.required<TournamentGraph>();
   readonly participations = input<ParticipationDetail[]>([]);
   readonly changed = output<void>();
@@ -51,17 +54,60 @@ export class StagePipelineMap {
   readonly templates = TEMPLATE_OPTIONS;
   readonly formatLabels = STAGE_FORMAT_LABELS;
   readonly modeLabels = CONTROL_MODE_LABELS;
+  readonly modeShortHelp = CONTROL_MODE_SHORT_HELP;
   readonly statusLabels = STAGE_STATUS_LABELS;
   readonly linkTypeLabels = LINK_TYPE_LABELS;
+
+  readonly addParticipantLabel = computed(() =>
+    this.modality() === 'DOUBLES' ? 'Agregar pareja' : 'Agregar jugador',
+  );
 
   readonly templateModalOpen = signal(false);
   readonly wizardOpen = signal(false);
   readonly wizardMode = signal<'create' | 'edit'>('create');
   readonly editingStage = signal<TournamentStageNode | null>(null);
+  readonly deletingStage = signal<TournamentStageNode | null>(null);
   readonly linkModalOpen = signal(false);
   readonly directEntryStage = signal<TournamentStageNode | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly busy = signal(false);
+
+  readonly deleteStageImpact = computed(() => {
+    const target = this.deletingStage();
+    if (!target) {
+      return { subStagesCount: 0, matchesCount: 0, playedMatchesCount: 0, linksCount: 0 };
+    }
+    const allStages = this.graph().stages;
+    const idSet = new Set<number>([target.tournamentStageKey]);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const s of allStages) {
+        if (s.parentStageKey != null && idSet.has(s.parentStageKey) && !idSet.has(s.tournamentStageKey)) {
+          idSet.add(s.tournamentStageKey);
+          added = true;
+        }
+      }
+    }
+    const playedStatuses = new Set(['COMPLETED', 'WALKOVER', 'RETIRED']);
+    let matchesCount = 0;
+    let playedMatchesCount = 0;
+    for (const s of allStages) {
+      if (!idSet.has(s.tournamentStageKey)) continue;
+      matchesCount += s.matches.length;
+      playedMatchesCount += s.matches.filter((m) => playedStatuses.has(m.status)).length;
+    }
+    const linksCount = this.graph().links.filter(
+      (l) => idSet.has(l.sourceStageKey) || idSet.has(l.targetStageKey),
+    ).length;
+
+    return {
+      subStagesCount: Math.max(0, idSet.size - 1),
+      matchesCount,
+      playedMatchesCount,
+      linksCount,
+    };
+  });
 
   readonly selectedTemplate = signal<TournamentTemplateType>('GROUPS_TO_KNOCKOUT');
 
@@ -126,8 +172,8 @@ export class StagePipelineMap {
   });
 
   readonly dagLayout = computed(() => {
-    const W = 304;
-    const H = 188;
+    const W = 324;
+    const H = 216;
     const X_GAP = 72;
     const Y_GAP = 26;
     const PAD = 18;
@@ -326,18 +372,38 @@ export class StagePipelineMap {
       });
   }
 
-  deleteStage(stage: TournamentStageNode): void {
+  requestDeleteStage(stage: TournamentStageNode): void {
+    this.deletingStage.set(stage);
+  }
+
+  confirmDeleteStage(): void {
+    const stage = this.deletingStage();
+    if (!stage || this.busy()) return;
+    this.busy.set(true);
+    this.errorMessage.set(null);
     this.tournamentsService.deleteStage(this.tourKey(), stage.tournamentStageKey).subscribe({
-      next: () => {
-        this.toastService.success(`Fase "${stage.stageName}" eliminada.`);
+      next: (res) => {
+        this.busy.set(false);
+        this.deletingStage.set(null);
+        const detail =
+          res?.deletedMatchesCount > 0
+            ? ` (${res.deletedMatchesCount} partido(s) eliminado(s))`
+            : '';
+        this.toastService.success(`Fase "${stage.stageName}" eliminada${detail}.`);
         this.changed.emit();
       },
-      error: (err) =>
-        this.errorMessage.set(
-          err?.error?.message ||
-            'No se pudo eliminar la fase. Verifica si ya tiene partidos jugados o enlaces activos.',
-        ),
+      error: (err) => {
+        this.busy.set(false);
+        this.deletingStage.set(null);
+        this.errorMessage.set(err?.error?.message || 'No se pudo eliminar la fase.');
+      },
     });
+  }
+
+  generateButtonLabel(stage: TournamentStageNode): string {
+    return stage.format === 'ROUND_ROBIN' || stage.format === 'SWISS'
+      ? 'Generar partidos'
+      : 'Generar cuadro';
   }
 
   assignDirectParticipant(): void {
