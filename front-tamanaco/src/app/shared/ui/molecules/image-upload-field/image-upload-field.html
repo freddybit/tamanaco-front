@@ -4,36 +4,74 @@
   <div
     class="dropzone"
     [class.is-dragging]="isDragging()"
+    [class.is-disabled]="disabled() || isBusy()"
+    [class.has-error]="!!displayedError()"
     (dragover)="onDragOver($event)"
     (dragleave)="onDragLeave($event)"
     (drop)="onDrop($event)"
-    (click)="fileInput.click()"
+    (click)="openPicker(fileInput)"
   >
     <input
       #fileInput
       type="file"
       [id]="id()"
-      accept=".png, .jpg, .jpeg"
+      [accept]="accept()"
+      [disabled]="disabled() || isBusy()"
       class="hidden-input"
       (change)="onFileChange($event)"
     />
 
-    @if (previewUrl() || initialPreview()) {
+    @if (displayedPreview()) {
       <div class="preview-box">
-        <img [src]="previewUrl() || initialPreview()" alt="Foto previa" />
-        <button type="button" class="btn-remove" (click)="removeImage($event)" title="Eliminar foto">
-          ✕
-        </button>
+        <img [src]="displayedPreview()" alt="Foto previa" />
+        @if (!isBusy()) {
+          <button
+            type="button"
+            class="btn-remove"
+            (click)="removeImage($event)"
+            title="Eliminar foto"
+            aria-label="Eliminar foto"
+          >
+            <app-icon name="trash-2" [size]="13" />
+          </button>
+        }
       </div>
     } @else {
       <div class="empty-state">
+        <app-icon name="upload" [size]="22" class="upload-icon" />
         <p class="primary-text">Arrastra tu imagen aquí o <span>haz clic para buscar</span></p>
-        <span class="support-text">Formatos permitidos: .PNG o .JPEG (Máx. 5MB)</span>
+        <span class="support-text">JPG, PNG o WebP (se optimiza a WebP, máx. 10 MB)</span>
+      </div>
+    }
+
+    @if (isBusy()) {
+      <div class="progress-overlay" aria-live="polite">
+        <span class="progress-label">{{ statusLabel() }}</span>
+        <div
+          class="progress-track"
+          role="progressbar"
+          [attr.aria-valuenow]="progress()"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-label]="statusLabel()"
+        >
+          <div class="progress-fill" [style.width.%]="status() === 'compressing' ? 20 : progress()"></div>
+        </div>
       </div>
     }
   </div>
 
-  @if (errorMessage()) {
-    <span class="error-text">{{ errorMessage() }}</span>
+  @if (status() === 'done' && !displayedError()) {
+    <span class="status-ok">
+      <app-icon name="check-circle" [size]="13" />
+      <span>{{ statusLabel() }}</span>
+    </span>
+  }
+
+  @if (displayedError()) {
+    <span class="error-text" role="alert">
+      <app-icon name="alert-circle" [size]="13" />
+      <span>{{ displayedError() }}</span>
+    </span>
   }
 </div>

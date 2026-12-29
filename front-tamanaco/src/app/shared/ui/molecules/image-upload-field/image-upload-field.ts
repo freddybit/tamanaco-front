@@ -1,28 +1,62 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { AppIcon } from '../../atoms/app-icon/app-icon';
+
+export type ImageUploadStatus = 'idle' | 'compressing' | 'uploading' | 'done' | 'error';
 
 @Component({
   selector: 'image-upload-field',
-  imports: [],
+  standalone: true,
+  imports: [AppIcon],
   templateUrl: './image-upload-field.html',
   styleUrl: './image-upload-field.css',
 })
 export class ImageUploadField {
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly id = input.required<string>();
   readonly label = input.required<string>();
   readonly initialPreview = input<string | null>(null);
+  readonly status = input<ImageUploadStatus>('idle');
+  readonly progress = input<number>(0);
+  readonly externalError = input<string | null>(null);
+  readonly disabled = input<boolean>(false);
+  readonly accept = input<string>('image/jpeg,image/png,image/webp');
 
   readonly fileSelected = output<File>();
   readonly fileRemoved = output<void>();
 
-  readonly previewUrl = signal<string | null>(null);
+  readonly localPreviewUrl = signal<string | null>(null);
   readonly isDragging = signal<boolean>(false);
-  readonly errorMessage = signal<string | null>(null);
+  readonly localError = signal<string | null>(null);
 
-  private readonly allowedTypes = ['image/png', 'image/jpeg', 'image/jpg'];
+  private readonly allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.revokeLocalPreview());
+  }
+
+  readonly displayedPreview = computed(() => this.localPreviewUrl() || this.initialPreview());
+  readonly displayedError = computed(() => this.externalError() || this.localError());
+  readonly isBusy = computed(
+    () => this.status() === 'compressing' || this.status() === 'uploading',
+  );
+  readonly statusLabel = computed(() => {
+    switch (this.status()) {
+      case 'compressing':
+        return 'Optimizando imagen a WebP...';
+      case 'uploading':
+        return `Subiendo imagen... ${this.progress()}%`;
+      case 'done':
+        return 'Imagen lista (WebP)';
+      default:
+        return '';
+    }
+  });
 
   onDragOver(event: DragEvent): void {
     event.preventDefault();
     event.stopPropagation();
+    if (this.disabled() || this.isBusy()) return;
     this.isDragging.set(true);
   }
 
@@ -36,6 +70,7 @@ export class ImageUploadField {
     event.preventDefault();
     event.stopPropagation();
     this.isDragging.set(false);
+    if (this.disabled() || this.isBusy()) return;
 
     if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
       this.processFile(event.dataTransfer.files[0]);
@@ -43,33 +78,55 @@ export class ImageUploadField {
   }
 
   onFileChange(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    if (input.files && input.files.length > 0) {
-      this.processFile(input.files[0]);
+    const inputEl = event.target as HTMLInputElement;
+    if (inputEl.files && inputEl.files.length > 0) {
+      this.processFile(inputEl.files[0]);
     }
+    inputEl.value = '';
+  }
+
+  openPicker(fileInput: HTMLInputElement): void {
+    if (this.disabled() || this.isBusy()) return;
+    fileInput.click();
   }
 
   removeImage(event: Event): void {
     event.stopPropagation();
-    this.previewUrl.set(null);
-    this.errorMessage.set(null);
+    if (this.disabled() || this.isBusy()) return;
+    this.revokeLocalPreview();
+    this.localError.set(null);
     this.fileRemoved.emit();
   }
 
   private processFile(file: File): void {
-    if (!this.allowedTypes.includes(file.type)) {
-      this.errorMessage.set('Solo se permiten archivos en formato .png o .jpeg/.jpg');
+    const normalizedType = (file.type || '').toLowerCase();
+    if (!this.allowedTypes.includes(normalizedType)) {
+      this.localError.set(
+        'Formato no permitido. Usa únicamente imágenes .JPG, .PNG o .WebP.',
+      );
       return;
     }
 
-    this.errorMessage.set(null);
+    if (file.size > 10 * 1024 * 1024) {
+      this.localError.set('La imagen supera el peso máximo de origen (10 MB).');
+      return;
+    }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      this.previewUrl.set(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+    this.localError.set(null);
+
+    if (typeof window !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+      this.revokeLocalPreview();
+      this.localPreviewUrl.set(URL.createObjectURL(file));
+    }
 
     this.fileSelected.emit(file);
+  }
+
+  private revokeLocalPreview(): void {
+    const current = this.localPreviewUrl();
+    if (current && typeof URL !== 'undefined' && current.startsWith('blob:')) {
+      URL.revokeObjectURL(current);
+    }
+    this.localPreviewUrl.set(null);
   }
 }
