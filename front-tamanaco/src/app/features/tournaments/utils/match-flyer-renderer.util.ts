@@ -699,32 +699,25 @@ export async function renderMatchFlyerToPngBlob(
   ctx.fillStyle = glow;
   ctx.fillRect(0, 320, FLYER_WIDTH, 1080);
 
-  // 2. Header: Tournament logo, title, and skewed phase ribbon
+  // 2. Header: Tournament logo (transparent, prominent), title, and skewed phase ribbon
   const tourLogo = imgMap.get(data.tournamentLogoUrl) ?? imgMap.get(data.tamanacoLogoUrl) ?? null;
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.45)';
-  ctx.shadowBlur = 24;
-  drawRoundedRectPath(ctx, 470, 78, 140, 140, 28);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fill();
-  ctx.restore();
   if (tourLogo) {
     ctx.save();
-    drawRoundedRectPath(ctx, 478, 86, 124, 124, 22);
-    ctx.clip();
-    drawImageContain(ctx, tourLogo, 484, 92, 112, 112);
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 24;
+    drawImageContain(ctx, tourLogo, 340, 44, 400, 236);
     ctx.restore();
   }
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#FFFFFF';
-  drawFittedText(ctx, data.tournamentName.toUpperCase(), 540, 294, 920, 62, 34, '900', 2);
+  drawFittedText(ctx, data.tournamentName.toUpperCase(), 540, 336, 920, 62, 34, '900', 2);
 
   // Skewed phase band
   ctx.save();
-  drawSkewedPlate(ctx, 540, 378, 860, 74, 20);
-  const bandGrad = ctx.createLinearGradient(110, 378, 970, 452);
+  drawSkewedPlate(ctx, 540, 412, 860, 72, 20);
+  const bandGrad = ctx.createLinearGradient(110, 412, 970, 484);
   bandGrad.addColorStop(0, t);
   bandGrad.addColorStop(1, s);
   ctx.fillStyle = bandGrad;
@@ -732,12 +725,12 @@ export async function renderMatchFlyerToPngBlob(
   ctx.restore();
 
   ctx.fillStyle = getContrastTextColor(t);
-  drawFittedText(ctx, data.phaseSubtitle, 540, 415, 800, 28, 18, '800', 1);
+  drawFittedText(ctx, data.phaseSubtitle, 540, 448, 800, 28, 18, '800', 1);
 
   // 3. Matchup Center (Player 1, VS medallion, Player 2)
   const leftCx = 278;
   const rightCx = 802;
-  const avatarCy = 768;
+  const avatarCy = 788;
 
   drawSlotAvatars(ctx, leftCx, avatarCy, data.slot1.players, imgMap, p, s, t, data.slot1.isWinner);
   drawSlotAvatars(ctx, rightCx, avatarCy, data.slot2.players, imgMap, p, s, t, data.slot2.isWinner);
@@ -746,7 +739,7 @@ export async function renderMatchFlyerToPngBlob(
   ctx.save();
   ctx.shadowColor = rgba(t, 0.55);
   ctx.shadowBlur = 28;
-  drawSkewedPlate(ctx, 540, 718, 128, 98, 18);
+  drawSkewedPlate(ctx, 540, 738, 128, 98, 18);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
   ctx.lineWidth = 6;
@@ -756,12 +749,12 @@ export async function renderMatchFlyerToPngBlob(
 
   ctx.fillStyle = '#0B132B';
   ctx.font = "900 46px 'Inter', 'Segoe UI', system-ui, sans-serif";
-  ctx.fillText('VS', 540, 769);
+  ctx.fillText('VS', 540, 789);
 
   // Skewed nameplates
   const drawNamePlate = (cx: number, slot: MatchFlyerSlot, accent: string) => {
     ctx.save();
-    drawSkewedPlate(ctx, cx, 962, 430, 124, 18);
+    drawSkewedPlate(ctx, cx, 976, 430, 124, 18);
     ctx.fillStyle = 'rgba(11, 19, 43, 0.88)';
     ctx.fill();
     ctx.lineWidth = 4;
@@ -771,16 +764,16 @@ export async function renderMatchFlyerToPngBlob(
 
     const plateTitle = slot.seedNumber ? `[${slot.seedNumber}] ${slot.label}` : slot.label;
     ctx.fillStyle = '#FFFFFF';
-    drawFittedText(ctx, plateTitle.toUpperCase(), cx, 1024, 384, 34, 20, '800', 2);
+    drawFittedText(ctx, plateTitle.toUpperCase(), cx, 1038, 384, 34, 20, '800', 2);
 
     if (slot.isWinner) {
       ctx.save();
-      drawSkewedPlate(ctx, cx, 1098, 196, 36, 10);
+      drawSkewedPlate(ctx, cx, 1110, 196, 36, 10);
       ctx.fillStyle = t;
       ctx.fill();
       ctx.fillStyle = getContrastTextColor(t);
       ctx.font = "800 18px 'Inter', 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText('GANADOR', cx, 1117);
+      ctx.fillText('GANADOR', cx, 1129);
       ctx.restore();
     }
   };
@@ -789,8 +782,8 @@ export async function renderMatchFlyerToPngBlob(
   drawNamePlate(rightCx, data.slot2, s);
 
   // 4. Scoreboard or Upcoming Match Panel
-  const panelY = 1192;
-  const panelH = 310;
+  const panelY = 1188;
+  const panelH = 296;
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.48)';
   ctx.shadowBlur = 36;
@@ -841,20 +834,20 @@ export async function renderMatchFlyerToPngBlob(
     : t;
   const badgeInk = data.isFinished ? '#FFFFFF' : getContrastTextColor(t);
   ctx.save();
-  drawSkewedPlate(ctx, 540, panelY + 236, 360, 54, 14);
+  drawSkewedPlate(ctx, 540, panelY + 224, 360, 54, 14);
   ctx.fillStyle = badgeBg;
   ctx.fill();
   ctx.fillStyle = badgeInk;
   ctx.font = "900 24px 'Inter', 'Segoe UI', system-ui, sans-serif";
-  ctx.fillText(data.statusBadgeText, 540, panelY + 264);
+  ctx.fillText(data.statusBadgeText, 540, panelY + 252);
   ctx.restore();
 
-  // 5. Footer: Tamanaco brand + optional Sponsor
+  // 5. Footer: Tamanaco brand (transparent, prominent) + optional Sponsor
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(140, 1598);
-  ctx.lineTo(940, 1598);
+  ctx.moveTo(140, 1544);
+  ctx.lineTo(940, 1544);
   ctx.stroke();
 
   const tamLogo = imgMap.get(data.tamanacoLogoUrl) ?? null;
@@ -864,46 +857,44 @@ export async function renderMatchFlyerToPngBlob(
     // Side-by-side footer
     if (tamLogo) {
       ctx.save();
-      drawRoundedRectPath(ctx, 180, 1654, 112, 112, 20);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      drawImageContain(ctx, tamLogo, 188, 1662, 96, 96);
+      ctx.shadowColor = 'rgba(0,0,0,0.4)';
+      ctx.shadowBlur = 18;
+      drawImageContain(ctx, tamLogo, 110, 1582, 220, 180);
       ctx.restore();
     }
     ctx.textAlign = 'left';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = "900 26px 'Inter', 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText('TAMANACO', 316, 1696);
+    ctx.fillText('TAMANACO', 344, 1658);
     ctx.fillStyle = 'rgba(255,255,255,0.78)';
     ctx.font = "700 18px 'Inter', 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText('ASOCIACIÓN DEPORTIVA', 316, 1730);
+    ctx.fillText('ASOCIACIÓN DEPORTIVA', 344, 1694);
 
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.font = "700 16px 'Inter', 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText('PRESENTADO POR', 764, 1652);
+    ctx.fillText('PRESENTADO POR', 764, 1642);
     ctx.save();
-    drawRoundedRectPath(ctx, 646, 1674, 236, 96, 16);
+    drawRoundedRectPath(ctx, 646, 1664, 236, 96, 16);
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.fill();
-    drawImageContain(ctx, sponsorLogo, 662, 1684, 204, 76);
+    drawImageContain(ctx, sponsorLogo, 662, 1674, 204, 76);
     ctx.restore();
   } else {
     if (tamLogo) {
       ctx.save();
-      drawRoundedRectPath(ctx, 482, 1636, 116, 116, 22);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      drawImageContain(ctx, tamLogo, 490, 1644, 100, 100);
+      ctx.shadowColor = 'rgba(0,0,0,0.4)';
+      ctx.shadowBlur = 18;
+      drawImageContain(ctx, tamLogo, 390, 1572, 300, 186);
       ctx.restore();
     }
     ctx.textAlign = 'center';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = "900 32px 'Inter', 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText('TAMANACO', 540, 1790);
+    ctx.fillText('TAMANACO', 540, 1802);
     ctx.fillStyle = 'rgba(255,255,255,0.78)';
     ctx.font = "700 20px 'Inter', 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText('ASOCIACIÓN DEPORTIVA', 540, 1824);
+    ctx.fillText('ASOCIACIÓN DEPORTIVA', 540, 1838);
   }
 
   const blob = await new Promise<Blob>((resolve, reject) => {
