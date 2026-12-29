@@ -78,6 +78,7 @@ export interface ParticipationPlayerInfo {
   docNumber: string | null;
   delinquencyStatus: string;
   rankingPosition: number | null;
+  photoUrl?: string | null;
 }
 
 export interface ParticipationChargeInfo {
@@ -141,6 +142,8 @@ export interface MatchNode {
   isWalkover: boolean;
   isRetired: boolean;
   status: string;
+  scheduledAt?: string | null;
+  pitchName?: string | null;
   nextWinnerMatchKey: number | null;
   nextWinnerSlot: 1 | 2 | null;
   nextLoserMatchKey: number | null;

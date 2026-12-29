@@ -188,14 +188,27 @@
               <div class="group-matches">
                 <h4>Partidos ({{ matchesForGroup(g.groupStageKey).length }})</h4>
                 @for (m of matchesForGroup(g.groupStageKey); track m.matchKey) {
-                  <button type="button" class="match-pill" [class.is-live]="m.status === 'IN_PROGRESS'" (click)="matchSelected.emit(m)">
-                    <span>{{ m.slots[0].label }} vs {{ m.slots[1].label }}</span>
-                    @if (m.status === 'IN_PROGRESS') {
-                      <span class="ui-badge tour-badge-tertiary">En vivo</span>
-                    } @else {
-                      <strong>{{ m.sets.length > 0 ? formatSetSummary(m.sets) : (statusLabels[m.status] || m.status) }}</strong>
+                  <div class="m-row">
+                    <button type="button" class="match-pill" [class.is-live]="m.status === 'IN_PROGRESS'" (click)="matchSelected.emit(m)">
+                      <span>{{ m.slots[0].label }} vs {{ m.slots[1].label }}</span>
+                      @if (m.status === 'IN_PROGRESS') {
+                        <span class="ui-badge tour-badge-tertiary">En vivo</span>
+                      } @else {
+                        <strong>{{ m.sets.length > 0 ? formatSetSummary(m.sets) : (statusLabels[m.status] || m.status) }}</strong>
+                      }
+                    </button>
+                    @if (!m.isBye) {
+                      <button
+                        type="button"
+                        class="ui-btn ui-btn-ghost ui-btn-icon btn-xs"
+                        title="Compartir Flyer"
+                        aria-label="Compartir Flyer"
+                        (click)="flyerSelected.emit(m)"
+                      >
+                        <app-icon name="camera" [size]="14" />
+                      </button>
                     }
-                  </button>
+                  </div>
                 } @empty { <p class="ui-muted">Sin partidos generados aún.</p> }
               </div>
             </article>

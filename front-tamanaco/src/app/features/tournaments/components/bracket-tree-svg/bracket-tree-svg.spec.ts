@@ -63,4 +63,39 @@ describe('BracketTreeSvg (SPEC-022)', () => {
     btn?.click();
     expect(exportSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('emits flyerRequested on non-BYE match without triggering matchSelected', () => {
+    fixture.componentRef.setInput('matches', [
+      {
+        matchKey: 2,
+        stageKey: 1,
+        roundNumber: 1,
+        matchOrder: 2,
+        isBye: false,
+        isWalkover: false,
+        isRetired: false,
+        status: 'COMPLETED',
+        nextWinnerMatchKey: null,
+        nextWinnerSlot: null,
+        nextLoserMatchKey: null,
+        nextLoserSlot: null,
+        winnerParticipationKey: 10,
+        slots: [
+          { slotNumber: 1, participationKey: 10, label: 'Carlos M.', seedNumber: 1, entryType: 'MANUAL' },
+          { slotNumber: 2, participationKey: 20, label: 'Mateo B.', seedNumber: 2, entryType: 'MANUAL' },
+        ],
+        sets: [{ setNumber: 1, gamesPlayerOne: 6, gamesPlayerTwo: 3 }],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const flyerSpy = vi.spyOn(component.flyerRequested, 'emit');
+    const selectSpy = vi.spyOn(component.matchSelected, 'emit');
+    const btn = (fixture.nativeElement as HTMLElement).querySelector('.btn-flyer') as HTMLButtonElement | null;
+    expect(btn).toBeTruthy();
+    btn?.click();
+
+    expect(flyerSpy).toHaveBeenCalledTimes(1);
+    expect(selectSpy).not.toHaveBeenCalled();
+  });
 });

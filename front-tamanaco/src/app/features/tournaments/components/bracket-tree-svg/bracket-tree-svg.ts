@@ -18,6 +18,7 @@ export class BracketTreeSvg {
   readonly exporting = input<boolean>(false);
   readonly highlightParticipationKey = input<number | null>(null);
   readonly matchSelected = output<MatchNode>();
+  readonly flyerRequested = output<MatchNode>();
   readonly exportPdf = output<void>();
 
   readonly zoom = signal<number>(1);
@@ -40,6 +41,11 @@ export class BracketTreeSvg {
   onMatchClick(match: MatchNode): void {
     if (this.readOnly()) return;
     this.matchSelected.emit(match);
+  }
+
+  onFlyerClick(event: Event, match: MatchNode): void {
+    event.stopPropagation();
+    this.flyerRequested.emit(match);
   }
 
   isWinner(match: MatchNode, participationKey: number | null): boolean {

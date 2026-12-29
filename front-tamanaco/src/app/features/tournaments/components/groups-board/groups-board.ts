@@ -66,6 +66,7 @@ export class GroupsBoard {
 
   readonly changed = output<void>();
   readonly matchSelected = output<MatchNode>();
+  readonly flyerSelected = output<MatchNode>();
 
   readonly selectedStageKey = signal<number | null>(null);
   readonly standingsViewMode = signal<'groups' | 'global' | 'both'>('groups');

@@ -48,7 +48,28 @@ describe('GroupsBoard (SPEC-035 & SPEC-036)', () => {
         parentStageKey: 10,
         topologicalLevel: 0,
         participants: [],
-        matches: [],
+        matches: [
+          {
+            matchKey: 90,
+            stageKey: 11,
+            roundNumber: 1,
+            matchOrder: 1,
+            isBye: false,
+            isWalkover: false,
+            isRetired: false,
+            status: 'COMPLETED',
+            nextWinnerMatchKey: null,
+            nextWinnerSlot: null,
+            nextLoserMatchKey: null,
+            nextLoserSlot: null,
+            winnerParticipationKey: 1,
+            slots: [
+              { slotNumber: 1, participationKey: 1, label: 'Carlos Mendoza', seedNumber: 1, entryType: 'MANUAL' },
+              { slotNumber: 2, participationKey: 2, label: 'Mateo Briceño', seedNumber: 2, entryType: 'MANUAL' },
+            ],
+            sets: [{ setNumber: 1, gamesPlayerOne: 6, gamesPlayerTwo: 2 }],
+          },
+        ],
       },
     ],
     links: [],
@@ -271,5 +292,19 @@ describe('GroupsBoard (SPEC-035 & SPEC-036)', () => {
     fixture.detectChanges();
     expect(component.statsParKey()).toBe(1);
     expect(getParticipantStatsSpy).toHaveBeenCalledWith(7, 1);
+  });
+
+  it('emits flyerSelected from group match row without triggering matchSelected', () => {
+    const flyerSpy = vi.spyOn(component.flyerSelected, 'emit');
+    const selectSpy = vi.spyOn(component.matchSelected, 'emit');
+    const btn = (fixture.nativeElement as HTMLElement).querySelector(
+      'button[aria-label="Compartir Flyer"]',
+    ) as HTMLButtonElement | null;
+    expect(btn).toBeTruthy();
+    btn?.click();
+
+    expect(flyerSpy).toHaveBeenCalledTimes(1);
+    expect(flyerSpy.mock.calls[0][0].matchKey).toBe(90);
+    expect(selectSpy).not.toHaveBeenCalled();
   });
 });

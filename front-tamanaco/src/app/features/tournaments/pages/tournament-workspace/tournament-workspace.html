@@ -173,6 +173,7 @@
         [openRulesRequest]="openRulesRequest()"
         (changed)="reloadAll()"
         (matchSelected)="activeMatch.set($event)"
+        (flyerSelected)="flyerMatch.set($event)"
       />
     } @else if (activeTab() === 'global-standings') {
       <app-global-standings-table
@@ -205,6 +206,7 @@
         [exporting]="exportingBracket()"
         (exportPdf)="downloadActiveBracketPdf()"
         (matchSelected)="activeMatch.set($event)"
+        (flyerRequested)="flyerMatch.set($event)"
       />
     }
 
@@ -232,6 +234,15 @@
       [allowManualSlots]="canEditActiveMatch()"
       (closed)="activeMatch.set(null)"
       (saved)="reloadAll()"
+      (flyerRequested)="activeMatch.set(null); flyerMatch.set($event)"
+    />
+
+    <app-match-flyer-modal
+      [open]="flyerMatch() !== null"
+      [match]="flyerMatch()"
+      [tournament]="tour"
+      [graph]="graph()"
+      (closed)="flyerMatch.set(null)"
     />
 
     <app-delete-tournament-modal

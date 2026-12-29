@@ -32,6 +32,7 @@
 .mx-table th,.mx-table td{border:1px solid var(--border-color);padding:5px}
 .mx-table td.diag{background:var(--bg-subtle);color:var(--text-muted)}
 .mx-btn{border:0;background:transparent;color:var(--primary);font-weight:600;cursor:pointer;font-size:.74rem}
+.m-row{display:flex;align-items:center;gap:6px}.m-row .match-pill{flex:1;min-width:0}
 .match-pill{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:7px 10px;border:1px solid var(--border-color);border-left:3px solid var(--t-p);border-radius:var(--radius-sm);background:var(--bg-subtle);font-size:.8rem;cursor:pointer;text-align:left}
 .match-pill.is-live{border-left-color:var(--t-t)}
 .match-pill:hover{border-color:var(--t-p);background:var(--t-p-soft)}

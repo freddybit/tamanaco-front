@@ -90,9 +90,22 @@
               <span class="status-chip" [class.is-live]="node.match.status === 'IN_PROGRESS'">
                 {{ statusLabels[node.match.status] || node.match.status }}
               </span>
-              @if (node.match.sets.length > 0) {
-                <span class="score-text">{{ formatSetSummary(node.match.sets) }}</span>
-              }
+              <span class="meta-right">
+                @if (node.match.sets.length > 0) {
+                  <span class="score-text">{{ formatSetSummary(node.match.sets) }}</span>
+                }
+                @if (!node.match.isBye) {
+                  <button
+                    type="button"
+                    class="btn-flyer"
+                    title="Compartir Flyer"
+                    aria-label="Compartir Flyer"
+                    (click)="onFlyerClick($event, node.match)"
+                  >
+                    <app-icon name="camera" [size]="12" />
+                  </button>
+                }
+              </span>
             </footer>
           </div>
         }

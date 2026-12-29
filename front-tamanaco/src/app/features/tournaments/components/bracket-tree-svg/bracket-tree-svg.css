@@ -28,7 +28,10 @@
 .bye-text{color:#94a3b8;font-style:italic}
 .entry-pill{font-size:.62rem;font-weight:700;padding:.05rem .32rem;border-radius:9999px;background:#fef3c7;color:#92400e;flex-shrink:0}
 .champ-pill{font-size:.6rem;padding:0 5px;flex-shrink:0}
-.match-meta{display:flex;justify-content:space-between;align-items:center;padding:.16rem .5rem;background:var(--bg-subtle);font-size:.66rem;color:var(--text-muted)}
+.match-meta{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:.14rem .4rem .14rem .5rem;background:var(--bg-subtle);font-size:.66rem;color:var(--text-muted)}
+.meta-right{display:inline-flex;align-items:center;gap:4px}
+.btn-flyer{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--text-secondary);cursor:pointer}
+.btn-flyer:hover{background:var(--t-s-soft);color:var(--t-p)}
 .status-chip.is-live{color:var(--t-t-ink);font-weight:800}
 .status-chip.is-live::before{content:'● ';color:var(--t-t)}
 .score-text{font-weight:700;color:var(--primary-hover);font-variant-numeric:tabular-nums}
