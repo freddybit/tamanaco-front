@@ -21,6 +21,37 @@
 
 ---
 
+## 2026-12-29 — [SPEC-039] Implementación, Verificación Paralela y SQA en Verde (Portal del Jugador — Core)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura Ronda 1) y Equipo 4 (SQA Estático y Dinámico Ronda 1) — **Pendiente Gate 3**
+- **Rama / Commits**: `feature/SPEC-039-player-portal-core` (`3a9e665` Gate 2 + `ADR-0009`, `8ffa4eb` SQL + Backend, `f958fab` Frontend)
+- **Spec / Diseño**: `docs/specs/SPEC-039-player-portal-core/{spec,design}.md` · [ADR-0009](adr/0009-player-portal-soft-delete-and-directory-isolation.md)
+- **Notion**: https://app.notion.com/p/44639948fd4481d9b16ff578df2224e1?pvs=204 (`Listo para Despliegue`)
+- **Cambios realizados**:
+  - **BD (`sql/` — `8ffa4eb`)**: columnas aditivas `isActive BOOLEAN NOT NULL DEFAULT TRUE` y `deletedAt TIMESTAMP NULL` en `Player` y `Profile` + índice parcial `Player_Active_IDX`; ampliación RBAC (`28 → 32` permisos: `players:update_self`, `players:delete_self`, `players:read_directory`, `tournaments:read_portal`; rol `PLAYER` recibe **8 permisos** incl. `storage:upload` acotado a `player-photo`); script aditivo idempotente `sql/apply-player-portal-update.sql` para Neon dev/prod (sin `drop.sql`, **40 tablas y 57 FKs** intactas).
+  - **Backend (`api-tamanaco/` — `8ffa4eb`)**:
+    - Entidades `Player` y `Profile` sincronizadas 1:1 (`isactive`, `deletedat`).
+    - `auth/`: `PATCH /auth/me/email` y `PATCH /auth/me/password` (validan contraseña actual, `@Throttle` `8/min`, `BCRYPT_SALT_ROUNDS = 12`), bloqueo de login y **revocación inmediata de JWT** en `JwtAuthGuard` si `isActive === false`, y filtro `player.isActive = true` en `findUnlinkedPlayers()`.
+    - `players/`: `GET/PATCH/DELETE /players/me` (autoservicio Anti-IDOR + `UpdateMyPlayerProfileDto` estricto sin categorías/ranking/roles/emails + **baja lógica transaccional** preservando `Account`/`Charge`/`Payment`/`Participation`/`Match`/`Stats`), `GET /players/directory` y `/players/directory/:id` (proyección pública sanitizada: `identityDocument`, `age` calculada en UTC, nombre, fotos, sexo, clubes, categorías/ranking y estadísticas; **sin** correo/teléfono/finanzas/RBAC).
+    - `shared/` & `storage/`: acceso de lectura en `clubs`/`place` para `players:update_self`/`players:read_directory`; `StorageService` permite a `PLAYER` firmar exclusivamente `player-photo`.
+    - **Bloqueos PDF para `PLAYER`**: `GET /finances/my-account/statement/export` restringido a `payments:read` y los 3 endpoints `/tournaments/my-tournaments/.../export` restringidos a `tournaments:read`.
+    - `tournaments/`: `GET /tournaments/portal/my`, `/portal/explore`, `/portal/:tourKey` (detalle sanitizado sin morosidad/cargos/contacto + `myMatches`) y `/portal/:tourKey/participants/:parKey/stats` (enmascarando `docNumber` de terceros).
+    - **Tests**: nueva suite `player-portal-rbac-anti-idor.integration.spec.ts` + actualización de `auth.service.spec.ts`, `tournaments-pdf-export-rbac.integration.spec.ts` y `payments-anti-idor.integration.spec.ts`.
+  - **Frontend (`front-tamanaco/` — `f958fab`)**:
+    - Nuevo icono `'compass'` en `icon-registry.ts`, modelos en `shared/models/player-portal.model.ts`, `PlayerLayout` y `PlayerSidebar` (desktop colapsable + móvil `.mob-header`/drawer + barra inferior de **4 iconos**: *Mis Torneos*, *Explorar Torneos*, *Directorio*, *Mi Estado de Cuenta*).
+    - Feature `features/player-portal/`: `PlayerPortalService`, `portal-tournaments` (`my`/`explore`), `portal-tournament-detail` (reutiliza `BracketTreeSvg` y `ParticipantStatsModal` `[portalMode]="true"`, **0 botones PDF**), `portal-directory`, `portal-player-detail`, `portal-account` (solo lectura, **0 botones PDF**, **0 mutaciones**) y `portal-profile` (datos deportivos + clubes + fotos WebP NOS + categorías/ranking solo lectura + cambio correo/contraseña + modal *bottom-sheet* baja lógica).
+    - Rutas `/portal/**` (`RenderMode.Client`), redirect `/my-profile` → `/portal/my-tournaments`, `Disallow: /portal/` en `robots.txt`, redirect de `login.ts`/`guest.guard.ts` para `PLAYER`, `AuthService.applyAuthResponse()`.
+    - **Tests Vitest**: nuevos `player-sidebar.spec.ts`, `portal-account.spec.ts`, `portal-directory.spec.ts`, `portal-tournaments.spec.ts`, `portal-profile.spec.ts` + actualización de `login.spec.ts` y `auth.guard.spec.ts`.
+- **Verificación y SQA**:
+  - `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (`40/40` tablas, `40` drop tables, `57/57` FKs, `0` errores).
+  - `nest build`: exit `0` | Jest Backend: **`44/44` suites, `253/253` tests PASSED**.
+  - `tsc --noEmit`: exit `0` | `ng build --configuration production`: exit `0` (**`794.67 kB`** inicial, **`0` warnings `anyComponentStyle`**, lazy chunks portal).
+  - Vitest Frontend: **`67/69` suites, `179/181` tests PASSED** (solo los 2 fallos preexistentes `app.spec.ts` y `players-table.spec.ts`; **`0` regresiones**).
+  - **Equipo 3 (`verify_implementation.py`) — Ronda 1**: **`PASS`** (`db: PASS`, `backend: PASS`, `frontend: PASS`, **`0` bloqueantes**).
+  - **Equipo 4 (`run_sqa_pipeline.py`) — Ronda 1**: **`PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**; E2E live-DB omitido porque `DATABASE_URL_TEST`/Docker están offline).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 3 (`SPEC-039`)** para ejecutar `sql/apply-player-portal-update.sql` en Neon (si aplica), `git push` y abrir PR hacia `dev`. Advertencias no bloqueantes registradas en `PROJECT_CONTEXT.md`.
+
+---
+
 ## 2026-12-29 — [DESIGN-039] Diseño Técnico: Portal del Jugador (Core) (Pendiente Gate 2)
 - **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Detenido en Gate 2**
 - **Rama**: `dev` (sin cambios de código ni commit aún; rama objetivo `feature/SPEC-039-player-portal-core`)
