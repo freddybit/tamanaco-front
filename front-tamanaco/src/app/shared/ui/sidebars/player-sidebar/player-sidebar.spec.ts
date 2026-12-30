@@ -8,9 +8,11 @@ import { PlayerSidebar } from './player-sidebar';
 describe('PlayerSidebar (SPEC-039)', () => {
   let fixture: ComponentFixture<PlayerSidebar>;
   let component: PlayerSidebar;
+  let canBackoffice: ReturnType<typeof signal<boolean>>;
   let logoutSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    canBackoffice = signal(false);
     logoutSpy = vi.fn();
     await TestBed.configureTestingModule({
       imports: [PlayerSidebar],
@@ -22,6 +24,7 @@ describe('PlayerSidebar (SPEC-039)', () => {
             currentUser: signal({ playerKey: 101 }),
             displayName: signal('Carlos Mendoza'),
             primaryRole: signal('Jugador'),
+            canAccessBackoffice: canBackoffice,
             hasPermission: () => true,
             logout: logoutSpy,
           },
@@ -80,5 +83,16 @@ describe('PlayerSidebar (SPEC-039)', () => {
 
     (el.querySelector('.logout-btn') as HTMLButtonElement).click();
     expect(logoutSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows Vista administrador link only when canAccessBackoffice is true', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('a[href="/backoffice/tournaments"]')).toBeNull();
+
+    canBackoffice.set(true);
+    fixture.detectChanges();
+    const backLink = el.querySelector('a[href="/backoffice/tournaments"]');
+    expect(backLink).toBeTruthy();
+    expect(backLink?.textContent).toContain('Vista administrador');
   });
 });

@@ -8,15 +8,18 @@ describe('BackofficeSidebar (SPEC-015 & SPEC-018)', () => {
   let component: BackofficeSidebar;
   let fixture: ComponentFixture<BackofficeSidebar>;
   let permissions: string[];
+  let canSelfProfile: ReturnType<typeof signal<boolean>>;
   let logoutSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     permissions = ['backoffice:access', 'players:read', 'players:create', 'payments:read'];
+    canSelfProfile = signal(false);
     logoutSpy = vi.fn();
 
     const mockAuthService = {
       displayName: signal('Staff Club'),
       primaryRole: signal('Staff'),
+      canAccessSelfProfile: canSelfProfile,
       hasPermission: (slug: string) => permissions.includes(slug),
       logout: logoutSpy,
     };
@@ -133,5 +136,20 @@ describe('BackofficeSidebar (SPEC-015 & SPEC-018)', () => {
     ]);
     expect(bottomLinks.every((a) => (a.textContent?.trim() ?? '') === '')).toBe(true);
     expect(el.querySelector('.mob-bottom-nav a[href="/backoffice/accounts"]')).toBeNull();
+  });
+
+  it('shows Vista de jugador right above Desconectarse only when canAccessSelfProfile is true', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('a[href="/portal/my-tournaments"]')).toBeNull();
+
+    canSelfProfile.set(true);
+    fixture.detectChanges();
+
+    const profileSubmenu = el.querySelector('.sub-menu div') as HTMLElement;
+    const items = Array.from(profileSubmenu.querySelectorAll('li'));
+    expect(items.length).toBe(2);
+    expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/portal/my-tournaments');
+    expect(items[0].textContent).toContain('Vista de jugador');
+    expect(items[1].textContent).toContain('Desconectarse');
   });
 });

@@ -120,6 +120,15 @@
       </a>
     </li>
 
+    @if (authService.canAccessBackoffice()) {
+      <li>
+        <a routerLink="/backoffice/tournaments" title="Volver a vista de administrador" (click)="closeMobileMenu()">
+          <app-icon name="layout-grid" [size]="20" />
+          <span>Vista administrador</span>
+        </a>
+      </li>
+    }
+
     <li class="logout-item">
       <button type="button" class="logout-btn" title="Cerrar sesión" (click)="onLogout()">
         <app-icon name="log-out" [size]="20" />

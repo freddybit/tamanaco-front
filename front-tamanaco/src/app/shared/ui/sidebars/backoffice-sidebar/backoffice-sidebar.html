@@ -76,6 +76,14 @@
       </button>
       <ul #submenuhome class="sub-menu" routerLinkActive #rlc="routerLinkActive">
         <div>
+          @if (authService.canAccessSelfProfile()) {
+            <li>
+              <a routerLink="/portal/my-tournaments" title="Cambiar a vista de jugador" (click)="closeMobileMenu()">
+                <app-icon name="user" [size]="16" />
+                <span>Vista de jugador</span>
+              </a>
+            </li>
+          }
           <li>
             <button type="button" class="logout-btn" title="Cerrar sesión" (click)="onLogout()">
               <app-icon name="log-out" [size]="16" />

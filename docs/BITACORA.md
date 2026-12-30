@@ -21,6 +21,17 @@
 
 ---
 
+## 2026-12-29 — [SPEC-040] Selector bidireccional Vista de jugador ↔ Vista administrador en sidebars
+- **Equipo / Fase**: Mejora rápida Frontend (`front-tamanaco/`, sin cambios DDL ni Backend)
+- **Rama**: `feature/SPEC-040-match-result-self-reporting`
+- **Cambios realizados**:
+  - `backoffice-sidebar.html`: agregado enlace **`Vista de jugador`** (`→ /portal/my-tournaments`) dentro del menú desplegable del perfil, justo encima de **`Desconectarse`**, visible únicamente cuando `authService.canAccessSelfProfile()` es `true`.
+  - `player-sidebar.html`: agregado enlace de retorno **`Vista administrador`** (`→ /backoffice/tournaments`) justo encima de **`Desconectarse`**, visible únicamente cuando `authService.canAccessBackoffice()` es `true` (la barra inferior móvil mantiene sus 4 iconos intactos).
+  - Specs actualizadas: `backoffice-sidebar.spec.ts` y `player-sidebar.spec.ts`.
+- **Verificación**: `tsc --noEmit`, `ng build --configuration production` (`0` warnings `anyComponentStyle`) y Vitest en verde para ambos sidebars.
+
+---
+
 ## 2026-12-29 — [SPEC-040] Implementación, Verificación Paralela y SQA en Verde (Autorregistro de Resultados, Doble Confirmación y Disputas)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
 - **Rama / Commits**: `feature/SPEC-040-match-result-self-reporting` (`3729b82` Gate 2 + `ADR-0010`, `32b0ba3` SQL + Backend, `7de8e65` Frontend)
