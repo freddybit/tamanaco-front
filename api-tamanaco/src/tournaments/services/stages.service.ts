@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { Tournament } from '../entities/tournament.entity';
@@ -14,6 +15,7 @@ import { Match } from '../entities/match.entity';
 import { PlayerMatch } from '../entities/player-match.entity';
 import { RecordStatusMatch } from '../entities/record-status-match.entity';
 import { StageEngineService } from './stage-engine.service';
+import { PlayerStatsSyncService } from '../../shared/services/player-stats-sync.service';
 import { computeTopologicalLevels, wouldCreateCycle } from '../utils/dag-validator.util';
 import {
   DEFAULT_STAGE_CONFIG,
@@ -70,6 +72,8 @@ export class StagesService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly stageEngineService: StageEngineService,
+    @Optional()
+    private readonly playerStatsSyncService?: PlayerStatsSyncService,
   ) {}
 
   async getTournamentGraph(tourKey: number) {
@@ -387,7 +391,23 @@ export class StagesService {
       const deletedMatchesCount = (matches ?? []).length;
       const deletedLinksCount = new Set((links ?? []).map((l) => l.stageLinkKey)).size;
 
+      const affectedPlayerKeys =
+        this.playerStatsSyncService && deletedMatchesCount > 0
+          ? await this.playerStatsSyncService.extractMatchPlayerKeys(
+              queryRunner.manager,
+              (matches ?? []).map((m) => m.matchKey),
+            )
+          : [];
+
       await queryRunner.manager.delete(TournamentStage, { tournamentStageKey: stageKey });
+
+      if (this.playerStatsSyncService && affectedPlayerKeys.length > 0) {
+        await this.playerStatsSyncService.syncPlayersStatsWithManager(
+          queryRunner.manager,
+          affectedPlayerKeys,
+        );
+      }
+
       await queryRunner.commitTransaction();
 
       return {
