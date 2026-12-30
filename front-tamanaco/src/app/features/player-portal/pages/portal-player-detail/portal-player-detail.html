@@ -1,0 +1,94 @@
+<article class="ui-page">
+  <div class="topbar">
+    <a routerLink="/portal/players" class="ui-btn ui-btn-secondary ui-btn-sm">
+      <app-icon name="arrow-left" [size]="15" />
+      <span>Volver al directorio</span>
+    </a>
+  </div>
+
+  @if (isLoading()) {
+    <app-skeleton variant="detail" />
+  } @else if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadPlayer()" />
+  } @else if (player(); as p) {
+    <section class="profile-hero">
+      <div class="hero-main">
+        @if (p.photoOneUrl) {
+          <img class="hero-avatar" [src]="p.photoOneUrl" [alt]="p.fullName" decoding="async" fetchpriority="high" appImgFallback="hide" />
+        } @else {
+          <div class="hero-avatar avatar-fallback">{{ getInitials(p.fullName) }}</div>
+        }
+        <div class="hero-meta">
+          <p class="ui-eyebrow">Ficha deportiva pública</p>
+          <h1>{{ p.fullName }}</h1>
+          <div class="hero-tags">
+            <span class="hero-tag">{{ p.sex }}</span>
+            @if (p.age != null) {
+              <span class="hero-tag">{{ p.age }} años</span>
+            }
+            @if (p.identityDocument) {
+              <span class="hero-tag">{{ p.identityDocument.type }}-{{ p.identityDocument.docNumber }}</span>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="detail-grid">
+      <section class="ui-card detail-sec">
+        <h2 class="ui-section-title">Categorías y Ranking</h2>
+        @if (p.tennisCategories.length > 0) {
+          <ul class="cat-list">
+            @for (cat of p.tennisCategories; track cat.catKey) {
+              <li class="cat-item">
+                <div>
+                  <strong>{{ cat.categoryName }}</strong>
+                  @if (cat.rankingName) { <span class="ui-muted">{{ cat.rankingName }}</span> }
+                </div>
+                <span class="ui-badge ui-badge-info">#{{ cat.rankingPosition || 0 }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="ui-muted">Sin categorías registradas.</p>
+        }
+      </section>
+
+      <section class="ui-card detail-sec">
+        <h2 class="ui-section-title">Clubes afiliados</h2>
+        @if (p.clubs.length > 0) {
+          <div class="chips">
+            @for (club of p.clubs; track club.clubKey) {
+              <span class="ui-badge ui-badge-neutral club-chip">
+                <app-icon name="building" [size]="13" />
+                {{ club.clubName }}
+              </span>
+            }
+          </div>
+        } @else {
+          <p class="ui-muted">Sin clubes afiliados registrados.</p>
+        }
+      </section>
+
+      @if (p.stats; as s) {
+        <section class="ui-card detail-sec span-all">
+          <h2 class="ui-section-title">Estadísticas deportivas</h2>
+          <div class="stats-grid">
+            <div class="stat-tile"><strong>{{ s.matchesPlayed }}</strong><span>Partidos jugados</span></div>
+            <div class="stat-tile is-win"><strong>{{ s.matchesWon }}</strong><span>Victorias</span></div>
+            <div class="stat-tile is-loss"><strong>{{ s.matchesLost }}</strong><span>Derrotas</span></div>
+            <div class="stat-tile"><strong>{{ s.setsWon }}-{{ s.setsLost }}</strong><span>Sets (G-P)</span></div>
+            <div class="stat-tile"><strong>{{ s.gamesWon }}-{{ s.gamesLost }}</strong><span>Games (G-P)</span></div>
+          </div>
+        </section>
+      }
+
+      @if (p.photoTwoUrl) {
+        <section class="ui-card detail-sec span-all">
+          <h2 class="ui-section-title">Fotografía secundaria</h2>
+          <img class="secondary-photo" [src]="p.photoTwoUrl" [alt]="'Fotografía secundaria de ' + p.fullName" loading="lazy" decoding="async" appImgFallback="hide" />
+        </section>
+      }
+    </div>
+  }
+</article>

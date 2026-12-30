@@ -23,7 +23,7 @@ export const guestGuard: CanActivateFn = () => {
         return router.createUrlTree(['/backoffice/players']);
       }
       if (authenticated && authService.canAccessSelfProfile()) {
-        return router.createUrlTree(['/my-profile']);
+        return router.createUrlTree(['/portal/my-tournaments']);
       }
       return true;
     }),

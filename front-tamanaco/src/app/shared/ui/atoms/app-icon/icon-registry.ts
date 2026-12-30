@@ -228,6 +228,10 @@ export const ICON_REGISTRY = {
     { tag: 'line', x1: 4, y1: 12, x2: 20, y2: 12 },
     { tag: 'line', x1: 4, y1: 18, x2: 20, y2: 18 },
   ],
+  compass: [
+    { tag: 'circle', cx: 12, cy: 12, r: 10 },
+    { tag: 'polygon', points: '16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76' },
+  ],
 } as const satisfies Record<string, readonly IconPrimitive[]>;
 
 export type IconName = keyof typeof ICON_REGISTRY;

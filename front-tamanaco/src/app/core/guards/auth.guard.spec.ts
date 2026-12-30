@@ -124,7 +124,7 @@ describe('Auth, Guest, Permission & PlayerSelf Guards (SPEC-015 & SPEC-018)', ()
       guestGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
     );
     const selfResult = isObservable(rawSelf) ? await firstValueFrom(rawSelf) : rawSelf;
-    expect((selfResult as UrlTree).toString()).toBe('/my-profile');
+    expect((selfResult as UrlTree).toString()).toBe('/portal/my-tournaments');
   });
 
   it('permissionGuard blocks navigation when user lacks required route permissions', () => {

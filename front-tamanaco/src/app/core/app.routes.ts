@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { Login } from '../features/auth/pages/login/login';
 import { AuthLayout } from '../shared/ui/layouts/auth-layout/auth-layout';
 import { BackofficeLayout } from '../shared/ui/layouts/backoffice-layout/backoffice-layout';
+import { PlayerLayout } from '../shared/ui/layouts/player-layout/player-layout';
 import { ManagePlayers } from '../features/players/pages/manage-players/manage-players';
 import { CreatePlayers } from '../features/players/pages/create-players/create-players';
 import { DetailsPlayer } from '../features/players/pages/details-player/details-player';
@@ -56,12 +57,74 @@ export const routes: Routes = [
   },
   {
     path: 'my-profile',
-    title: 'Mi Perfil',
-    loadComponent: () =>
-      import('../features/finances/pages/player-self-profile/player-self-profile').then(
-        (m) => m.PlayerSelfProfile,
-      ),
+    redirectTo: 'portal/my-tournaments',
+    pathMatch: 'full',
+  },
+  {
+    path: 'portal',
+    component: PlayerLayout,
     canActivate: [playerSelfGuard],
+    children: [
+      { path: '', redirectTo: 'my-tournaments', pathMatch: 'full' },
+      {
+        path: 'my-tournaments',
+        title: 'Mis Torneos',
+        data: { mode: 'my' },
+        loadComponent: () =>
+          import('../features/player-portal/pages/portal-tournaments/portal-tournaments').then(
+            (m) => m.PortalTournaments,
+          ),
+      },
+      {
+        path: 'tournaments',
+        title: 'Explorar Torneos',
+        data: { mode: 'explore' },
+        loadComponent: () =>
+          import('../features/player-portal/pages/portal-tournaments/portal-tournaments').then(
+            (m) => m.PortalTournaments,
+          ),
+      },
+      {
+        path: 'tournaments/:tourKey',
+        title: 'Detalle de Torneo',
+        loadComponent: () =>
+          import(
+            '../features/player-portal/pages/portal-tournament-detail/portal-tournament-detail'
+          ).then((m) => m.PortalTournamentDetail),
+      },
+      {
+        path: 'players',
+        title: 'Directorio de Jugadores',
+        loadComponent: () =>
+          import('../features/player-portal/pages/portal-directory/portal-directory').then(
+            (m) => m.PortalDirectory,
+          ),
+      },
+      {
+        path: 'players/:id',
+        title: 'Ficha Deportiva',
+        loadComponent: () =>
+          import(
+            '../features/player-portal/pages/portal-player-detail/portal-player-detail'
+          ).then((m) => m.PortalPlayerDetail),
+      },
+      {
+        path: 'account',
+        title: 'Mi Estado de Cuenta',
+        loadComponent: () =>
+          import('../features/player-portal/pages/portal-account/portal-account').then(
+            (m) => m.PortalAccount,
+          ),
+      },
+      {
+        path: 'profile',
+        title: 'Mi Perfil y Seguridad',
+        loadComponent: () =>
+          import('../features/player-portal/pages/portal-profile/portal-profile').then(
+            (m) => m.PortalProfile,
+          ),
+      },
+    ],
   },
   {
     path: 'backoffice',

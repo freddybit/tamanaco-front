@@ -1,0 +1,67 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { AuthService } from '../../../../features/auth/services/auth.service';
+import { PlayerSidebar } from './player-sidebar';
+
+describe('PlayerSidebar (SPEC-039)', () => {
+  let fixture: ComponentFixture<PlayerSidebar>;
+  let component: PlayerSidebar;
+  let logoutSpy: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    logoutSpy = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [PlayerSidebar],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            displayName: signal('Carlos Mendoza'),
+            primaryRole: signal('Jugador'),
+            logout: logoutSpy,
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(PlayerSidebar);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('renders user info, portal navigation links, and 4 icon-only mobile quick links', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Carlos Mendoza');
+    expect(el.textContent).toContain('Mis Torneos');
+    expect(el.textContent).toContain('Explorar Torneos');
+    expect(el.textContent).toContain('Directorio');
+    expect(el.textContent).toContain('Mi Estado de Cuenta');
+    expect(el.textContent).toContain('Mi Perfil y Seguridad');
+
+    const bottomLinks = Array.from(el.querySelectorAll('.mob-bottom-nav a')) as HTMLAnchorElement[];
+    expect(bottomLinks.map((a) => a.getAttribute('href'))).toEqual([
+      '/portal/my-tournaments',
+      '/portal/tournaments',
+      '/portal/players',
+      '/portal/account',
+    ]);
+    expect(bottomLinks.every((a) => (a.textContent?.trim() ?? '') === '')).toBe(true);
+  });
+
+  it('opens/closes mobile drawer and calls logout', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const menuBtn = el.querySelector('.mob-menu-btn') as HTMLButtonElement;
+    menuBtn.click();
+    fixture.detectChanges();
+    expect(component.mobileMenuOpen()).toBe(true);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(component.mobileMenuOpen()).toBe(false);
+
+    (el.querySelector('.logout-btn') as HTMLButtonElement).click();
+    expect(logoutSpy).toHaveBeenCalledTimes(1);
+  });
+});
