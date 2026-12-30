@@ -21,6 +21,38 @@
 
 ---
 
+## 2026-12-29 — [DESIGN-041] Diseño Técnico y ADR-0011: Flyers Propios, Rachas, Estadísticas Generales y Resumen de Torneo (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Detenido en Gate 2**
+- **Rama**: `main` / `dev` sincronizadas tras PR #36 (`179fbd5`); rama objetivo `feature/SPEC-041-player-flyers-streaks-stats-summary` (sin cambios de código aún)
+- **Spec / Diseño**: `docs/specs/SPEC-041-player-flyers-streaks-stats-summary/{spec,design}.md` (`Gate 1 Aprobado` / `Pendiente Gate 2`)
+- **ADR**: `docs/adr/0011-player-stats-recomputation-streaks-and-tournament-summary.md` (`Propuesto`)
+- **Notion**: https://app.notion.com/p/44639948fd448132876ac781a8bdbc4f?pvs=204 (`Pendiente Gate 2`)
+- **Cambios realizados**:
+  - Diseñado `PlayerStatsSyncService` en `SharedModule` para recálculo batch idempotente de `Stats` (Singles + Dobles, excluye `BYE`) con sincronización transaccional en `MatchesService`, `StageEngineService`, `StagesService` y `TournamentsService` + enriquecimiento de lecturas con `currentWinStreak`, `bestWinStreak` y `averageMatchesWon`.
+  - Confirmados **0 cambios DDL** (`41` tablas, `61` FKs, `33` permisos RBAC intactos); especificado script DML idempotente `sql/backfill-player-stats.sql` para alinear filas históricas en Neon.
+  - Diseñado `TournamentSummaryService` + `GET /tournaments/:tourKey/summary` (`tournaments:read`) con algoritmo determinista de podio (`ELIMINATION_FINAL` → `STANDINGS` → `PENDING`) y partido más cerrado.
+  - Diseñadas mejoras Frontend: descarga directa de flyer propio en `PortalTournamentDetail` y `MatchDetailModal` (reutilizando `match-flyer-renderer.util.ts`), icono `'flame'` y utilidades globales `.ui-streak-*` en `styles.css` (protegiendo el presupuesto `4.00 kB`), y `TournamentSummaryModal` + `tournament-summary-renderer.util.ts` (`1080×1920` Canvas nativo).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 2 (`SPEC-041`)** antes de crear la rama e iniciar Equipo 3 (`team-3-implement`).
+
+---
+
+## 2026-12-29 — [SPEC-041] Análisis de Requisitos: Flyers Propios, Rachas, Estadísticas Generales y Resumen de Torneo (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`) — **Detenido en Gate 1**
+- **Rama**: `main` / `dev` sincronizadas tras PR #36 (`179fbd5`); rama objetivo `feature/SPEC-041-player-flyers-streaks-stats-summary` (sin cambios de código aún)
+- **Spec / Diseño**: `docs/specs/SPEC-041-player-flyers-streaks-stats-summary/spec.md` (`Pendiente Gate 1`)
+- **Notion**: https://app.notion.com/p/44639948fd448132876ac781a8bdbc4f?pvs=204 (`Pendiente Gate 1`)
+- **Cambios realizados**:
+  - **Auditoría**: confirmada causa raíz de estadísticas generales en `0` (`Stats` solo se inicializa en `PlayersService.create()` y ningún flujo de partidos/torneos la actualiza). Auditados `match-flyer-renderer.util.ts`, `MatchFlyerModal`, `details-player`, `portal-player-detail`, `player-match-history`, `PortalTournamentDetail`, `TournamentsSelfService`, `MatchesService` y `TournamentWorkspace`.
+  - **Requisitos**: creado `spec.md` con 6 historias de usuario, 10 reglas de negocio (`RN-1..RN-10`) y 8 escenarios Given/When/Then; sincronizado en la base de datos de requisitos en Notion (`Pendiente Gate 1`).
+- **Decisiones tomadas (Product Owner)**:
+  - Racha actual + mejor racha histórica (Singles + Dobles, excluye `BYE`; `WALKOVER` y `RETIRED` cuentan como victoria/derrota).
+  - Estadísticas generales unificadas (Singles + Dobles, excluye `BYE`) sincronizadas retroactivamente con todo el historial real ya jugado.
+  - Flyers para jugadores solo en partidos propios (`Mis Partidos` y `MatchDetailModal`), con descarga directa sin campos editables de fecha/cancha (excluye `BYE` y slots sin rival).
+  - Resumen automático del torneo exclusivo `ADMIN`/`STAFF` (`tournaments:read`), PNG `9:16` (`1080×1920`), con vista previa habilitada antes de marcar `COMPLETED`.
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 1 (`SPEC-041`)** antes de pasar a Equipo 2 (`team-2-design`).
+
+---
+
 ## 2026-12-29 — [SPEC-040] Selector bidireccional Vista de jugador ↔ Vista administrador en sidebars
 - **Equipo / Fase**: Mejora rápida Frontend (`front-tamanaco/`, sin cambios DDL ni Backend)
 - **Rama**: `feature/SPEC-040-match-result-self-reporting`
