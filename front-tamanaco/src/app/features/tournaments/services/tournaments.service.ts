@@ -330,6 +330,15 @@ export class TournamentsService {
     );
   }
 
+  getPortalParticipantStats(
+    tourKey: number,
+    parKey: number,
+  ): Observable<ParticipantTournamentStats> {
+    return this.http.get<ParticipantTournamentStats>(
+      `${this.apiUrl}/portal/${tourKey}/participants/${parKey}/stats`,
+    );
+  }
+
   exportStageStandingsPdf(
     tourKey: number,
     stageKey: number,

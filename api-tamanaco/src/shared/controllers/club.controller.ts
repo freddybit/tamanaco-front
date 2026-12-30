@@ -1,7 +1,10 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { CreateClubDto } from '../dto/create-club.dto';
 import { ClubService } from '../services/club.service';
-import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
+import {
+  RequireAnyPermission,
+  RequirePermissions,
+} from '../../auth/decorators/require-permissions.decorator';
 
 @Controller('clubs')
 export class ClubController {
@@ -13,13 +16,13 @@ export class ClubController {
     return await this.clubService.create(createClubDto);
   }
 
-  @RequirePermissions('backoffice:access')
+  @RequireAnyPermission('backoffice:access', 'players:update_self', 'players:read_directory')
   @Get()
   async findAll() {
     return await this.clubService.findAll();
   }
 
-  @RequirePermissions('backoffice:access')
+  @RequireAnyPermission('backoffice:access', 'players:update_self', 'players:read_directory')
   @Get(':clubKey')
   async findById(@Param('clubKey', ParseIntPipe) clubKey: number) {
     return await this.clubService.findById(clubKey);

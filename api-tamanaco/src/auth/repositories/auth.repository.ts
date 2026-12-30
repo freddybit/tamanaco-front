@@ -39,6 +39,13 @@ export class AuthRepository {
       .getOne();
   }
 
+  async findProfileByIdWithPassword(profileKey: number): Promise<Profile | null> {
+    return this.baseProfileQuery()
+      .addSelect('profile.hashPassword')
+      .where('profile.profileKey = :profileKey', { profileKey })
+      .getOne();
+  }
+
   async findProfileByEmail(normalizedEmail: string): Promise<Profile | null> {
     return this.baseProfileQuery()
       .addSelect('profile.hashPassword')
@@ -109,6 +116,7 @@ export class AuthRepository {
       .leftJoinAndSelect('player.emails', 'email')
       .leftJoinAndSelect('player.identityDocument', 'identityDocument')
       .where('profile.profileKey IS NULL')
+      .andWhere('player.isActive = true')
       .orderBy('player.firstLastname', 'ASC')
       .addOrderBy('player.firstName', 'ASC')
       .getMany();

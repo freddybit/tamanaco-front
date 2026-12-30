@@ -89,7 +89,7 @@ export class Login {
             response.user.playerKey != null &&
             SELF_PROFILE_PERMISSIONS.some((slug) => response.user.permissions.includes(slug));
           if (canAccessSelfProfile) {
-            void this.router.navigateByUrl('/my-profile');
+            void this.router.navigateByUrl('/portal/my-tournaments');
             return;
           }
 

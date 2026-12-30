@@ -1,0 +1,380 @@
+<article class="ui-page ui-page-wide">
+  <div class="topbar">
+    <a [routerLink]="backLink()" class="ui-btn ui-btn-secondary ui-btn-sm">
+      <app-icon name="arrow-left" [size]="15" />
+      <span>Volver a torneos</span>
+    </a>
+  </div>
+
+  @if (isLoading()) {
+    <app-skeleton variant="detail" />
+  } @else if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadDetail()" />
+  } @else if (detail(); as d) {
+    <div class="tour-theme-scope" [style]="themeVars()">
+      <header class="hero" [class.has-banner]="!!d.tournament.bannerUrl">
+        @if (d.tournament.bannerUrl) {
+          <img class="hero-banner-img" [src]="d.tournament.bannerUrl" [alt]="'Portada de ' + d.tournament.tourName" decoding="async" fetchpriority="high" appImgFallback="hide" />
+          <div class="hero-banner-scrim" aria-hidden="true"></div>
+        }
+        <div class="hero-left">
+          <div class="hero-logo">
+            <img [src]="logoSrc()" [alt]="'Logo de ' + d.tournament.tourName" width="58" height="58" decoding="async" fetchpriority="high" appImgFallback />
+          </div>
+          <div class="hero-copy">
+            <p class="ui-eyebrow">{{ modalityLabels[d.tournament.modality] }} · {{ d.tournament.categoryName || 'Categoría' }}</p>
+            <h1>{{ d.tournament.tourName }}</h1>
+            <p class="hero-sub">
+              {{ d.tournament.tourDescription || 'Torneo oficial de Tamanaco Asociación Deportiva.' }}
+              @if (d.tournament.startDate) { · {{ d.tournament.startDate | date: 'dd/MM/yyyy' : 'UTC' }} }
+              @if (d.tournament.endDate) { — {{ d.tournament.endDate | date: 'dd/MM/yyyy' : 'UTC' }} }
+            </p>
+          </div>
+        </div>
+        <div class="hero-badges">
+          <span class="hero-pill">{{ statusLabels[d.tournament.status] || d.tournament.status }}</span>
+          <span class="hero-pill">{{ d.participations.length }} inscritos</span>
+          @if (d.isEnrolled) {
+            <span class="hero-pill">Inscrito</span>
+          }
+        </div>
+      </header>
+
+      <nav class="ui-tabs" role="tablist">
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
+          Inscritos ({{ d.participations.length }})
+        </button>
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
+          Grupos
+        </button>
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'global'" (click)="activeTab.set('global')">
+          Tabla General
+        </button>
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'brackets'" (click)="activeTab.set('brackets')">
+          Llaves
+        </button>
+        @if (d.isEnrolled) {
+          <button type="button" class="ui-tab" [class.active]="activeTab() === 'my-matches'" (click)="activeTab.set('my-matches')">
+            Mis Partidos ({{ d.myMatches.length }})
+          </button>
+        }
+      </nav>
+
+      @if (activeTab() === 'inscriptions') {
+        <section class="ui-table-card tour-themed-card">
+          <header class="tour-card-head">
+            <h2>Participantes inscritos</h2>
+            <span class="ui-badge tour-badge-secondary">{{ d.participations.length }}</span>
+          </header>
+          <div class="ui-table-scroll">
+            <table class="ui-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Participante</th>
+                  <th>Estadísticas</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of d.participations; track p.partKey) {
+                  <tr [class.is-me]="p.partKey === d.myParticipationKey">
+                    <td>{{ p.partKey }}</td>
+                    <td><strong>{{ p.label }}</strong></td>
+                    <td>
+                      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="statsParKey.set(p.partKey)">
+                        <app-icon name="bar-chart" [size]="14" />
+                        <span>Ver estadísticas</span>
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="3"><app-empty-state icon="users" title="Sin inscritos todavía" [compact]="true" /></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      } @else if (activeTab() === 'groups') {
+        @if (d.standingsByStage.length === 0) {
+          <app-empty-state icon="layout-grid" title="Sin fases de grupos" description="Este torneo aún no tiene grupos publicados." />
+        } @else {
+          <div class="stages-stack">
+            @for (st of d.standingsByStage; track st.stageKey) {
+              <section class="stage-wrap">
+                <h2 class="ui-section-title stage-heading">{{ st.stageName }}</h2>
+                @for (g of st.groups; track g.groupStageKey) {
+                  <article class="ui-table-card tour-themed-card group-card">
+                    <header class="tour-card-head">
+                      <h3>{{ g.groupName }}</h3>
+                      <span class="ui-badge tour-badge-secondary">{{ g.rows.length }} participantes</span>
+                    </header>
+
+                    <div class="ui-table-scroll">
+                      <table class="ui-table ui-table-compact">
+                        <thead>
+                          <tr>
+                            <th class="ui-num">#</th>
+                            <th>Participante</th>
+                            <th class="ui-num">PJ</th>
+                            <th class="ui-num">PG</th>
+                            <th class="ui-num">PP</th>
+                            <th class="ui-num">%</th>
+                            <th class="ui-num">Sets</th>
+                            <th class="ui-num">Games</th>
+                            <th class="ui-num">Pts</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (r of g.rows; track r.participationKey) {
+                            <tr
+                              [class.is-qualified]="r.qualified"
+                              [class.is-tied]="r.isTied"
+                              [class.is-me]="r.participationKey === d.myParticipationKey"
+                            >
+                              <td class="ui-num">{{ r.position }}</td>
+                              <td>
+                                <div class="name-cell">
+                                  <button type="button" class="name-link" (click)="statsParKey.set(r.participationKey)">
+                                    {{ r.label }}
+                                  </button>
+                                  @if (r.qualifiedVia === 'BEST_RUNNER_UP') { <span class="ui-badge ui-badge-info">M2°</span> }
+                                  @if (r.isTied) { <span class="ui-badge ui-badge-warning">Emp</span> }
+                                </div>
+                              </td>
+                              <td class="ui-num">{{ r.played }}</td>
+                              <td class="ui-num">{{ r.won }}</td>
+                              <td class="ui-num">{{ r.lost }}</td>
+                              <td class="ui-num">{{ (r.winPct ?? 0) | number: '1.1-1' }}%</td>
+                              <td class="ui-num">{{ r.setsWon }}-{{ r.setsLost }}</td>
+                              <td class="ui-num">{{ r.gamesWon }}-{{ r.gamesLost }}</td>
+                              <td class="ui-num pts-cell"><strong>{{ r.points }}</strong></td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div class="group-extras">
+                      @if (stageFormatFor(st.stageKey) === 'ROUND_ROBIN' && g.rows.length >= 2) {
+                        <section class="group-sub">
+                          <h4 class="ui-subhead">Matriz cruzada</h4>
+                          <div class="ui-table-scroll">
+                            <table class="tour-mx-table">
+                              <thead>
+                                <tr>
+                                  <th>#</th>
+                                  @for (c of g.rows; track c.participationKey) {
+                                    <th [title]="c.position + '. ' + c.label">{{ c.position }}</th>
+                                  }
+                                </tr>
+                              </thead>
+                              <tbody>
+                                @for (r of g.rows; track r.participationKey) {
+                                  <tr>
+                                    <th [title]="r.position + '. ' + r.label">{{ r.position }}</th>
+                                    @for (c of g.rows; track c.participationKey) {
+                                      <td
+                                        [class.diag]="r.participationKey === c.participationKey"
+                                        [class]="r.participationKey === c.participationKey ? '' : matrixOutcomeClass(matrixMatch(g.groupStageKey, r.participationKey, c.participationKey), r.participationKey)"
+                                      >
+                                        @if (r.participationKey === c.participationKey) {
+                                          ·
+                                        } @else if (matrixMatch(g.groupStageKey, r.participationKey, c.participationKey); as mm) {
+                                          <button
+                                            type="button"
+                                            class="tour-mx-btn"
+                                            [attr.aria-label]="'Ver detalle del partido ' + (mm.slots[0]?.label || 'TBD') + ' vs ' + (mm.slots[1]?.label || 'TBD')"
+                                            (click)="openMatchDetail(mm, st.stageName, g.groupName)"
+                                          >
+                                            {{ matrixLabel(mm, r.participationKey) }}
+                                          </button>
+                                        } @else {
+                                          —
+                                        }
+                                      </td>
+                                    }
+                                  </tr>
+                                }
+                              </tbody>
+                            </table>
+                          </div>
+                        </section>
+                      }
+
+                      <section class="group-sub">
+                        <h4 class="ui-subhead">Partidos ({{ matchesForGroup(g.groupStageKey).length }})</h4>
+                        @if (matchesForGroup(g.groupStageKey).length > 0) {
+                          <div class="ui-table-scroll mx-matches-wrap">
+                            <table class="ui-table ui-table-compact tour-matches-table">
+                              <thead>
+                                <tr>
+                                  <th class="ui-num">R</th>
+                                  <th>Participante 1</th>
+                                  <th>Participante 2</th>
+                                  <th>Estado</th>
+                                  <th class="ui-num">Marcador</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                @for (m of matchesForGroup(g.groupStageKey); track m.matchKey) {
+                                  <tr
+                                    class="match-tr"
+                                    tabindex="0"
+                                    role="button"
+                                    [attr.aria-label]="'Ver detalle: ' + (m.slots[0]?.label || 'TBD') + ' vs ' + (m.slots[1]?.label || 'TBD')"
+                                    (click)="openMatchDetail(m, st.stageName, g.groupName)"
+                                    (keydown.enter)="openMatchDetail(m, st.stageName, g.groupName)"
+                                    (keydown.space)="$event.preventDefault(); openMatchDetail(m, st.stageName, g.groupName)"
+                                  >
+                                    <td class="ui-num">{{ m.roundNumber }}</td>
+                                    <td [class.m-winner]="isSlotWinner(m, 0)">{{ m.slots[0]?.label || 'Por definir' }}</td>
+                                    <td [class.m-winner]="isSlotWinner(m, 1)">{{ m.slots[1]?.label || 'Por definir' }}</td>
+                                    <td>
+                                      <span
+                                        class="ui-badge"
+                                        [class.ui-badge-success]="m.status === 'COMPLETED'"
+                                        [class.ui-badge-warning]="m.status === 'IN_PROGRESS' || m.status === 'PENDING' || m.status === 'SCHEDULED'"
+                                        [class.ui-badge-danger]="m.status === 'WALKOVER' || m.status === 'RETIRED'"
+                                        [class.ui-badge-neutral]="m.status === 'BYE'"
+                                      >
+                                        {{ matchStatusLabels[m.status] || m.status }}
+                                      </span>
+                                    </td>
+                                    <td class="ui-num pts-cell">
+                                      {{ m.sets.length > 0 ? formatSetSummary(m.sets) : (m.isBye ? 'BYE' : (m.status === 'WALKOVER' ? 'W.O.' : '—')) }}
+                                    </td>
+                                  </tr>
+                                }
+                              </tbody>
+                            </table>
+                          </div>
+                        } @else {
+                          <p class="ui-muted">Sin partidos generados aún.</p>
+                        }
+                      </section>
+                    </div>
+                  </article>
+                }
+              </section>
+            }
+          </div>
+        }
+      } @else if (activeTab() === 'global') {
+        <section class="ui-table-card tour-themed-card">
+          <header class="tour-card-head">
+            <h2>Tabla General</h2>
+            @if (d.globalStandings && d.globalStandings.rows.length > 0) {
+              <span class="ui-badge tour-badge-secondary">{{ d.globalStandings.rows.length }} participantes</span>
+            }
+          </header>
+          @if (d.globalStandings && d.globalStandings.rows.length > 0) {
+            <div class="ui-table-scroll">
+              <table class="ui-table ui-table-compact">
+                <thead>
+                  <tr>
+                    <th class="ui-num">#</th>
+                    <th>Participante</th>
+                    <th>Grupo</th>
+                    <th class="ui-num">PJ</th>
+                    <th class="ui-num">PG-PP</th>
+                    <th class="ui-num">% P</th>
+                    <th class="ui-num">Sets</th>
+                    <th class="ui-num">Games</th>
+                    <th class="ui-num">Pts</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of d.globalStandings.rows; track row.participationKey) {
+                    <tr
+                      [class.is-qualified]="row.qualified"
+                      [class.is-tied]="row.isTied"
+                      [class.is-me]="row.participationKey === d.myParticipationKey"
+                    >
+                      <td class="ui-num">{{ row.position }}</td>
+                      <td>
+                        <button type="button" class="name-link" (click)="statsParKey.set(row.participationKey)">
+                          {{ row.label }}
+                        </button>
+                      </td>
+                      <td>{{ row.groupName || row.stageName }}</td>
+                      <td class="ui-num">{{ row.played }}</td>
+                      <td class="ui-num">{{ row.won }}-{{ row.lost }}</td>
+                      <td class="ui-num">{{ (row.winPct ?? 0) | number: '1.1-1' }}%</td>
+                      <td class="ui-num">{{ row.setsWon }}-{{ row.setsLost }}</td>
+                      <td class="ui-num">{{ row.gamesWon }}-{{ row.gamesLost }}</td>
+                      <td class="ui-num pts-cell"><strong>{{ row.points }}</strong></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <app-empty-state icon="bar-chart" title="Sin Tabla General todavía" description="Aún no hay resultados suficientes para mostrar posiciones." [compact]="true" />
+          }
+        </section>
+      } @else if (activeTab() === 'brackets') {
+        @if (bracketStages().length === 0) {
+          <app-empty-state icon="trophy" title="Sin llaves eliminatorias" description="Este torneo aún no tiene fases de eliminación directa publicadas." />
+        } @else {
+          <div class="stages-stack">
+            @for (bs of bracketStages(); track bs.tournamentStageKey) {
+              <app-bracket-tree-svg
+                [title]="bs.stageName"
+                headingLevel="h2"
+                [matches]="bs.matches"
+                [readOnly]="true"
+                [allowInspect]="true"
+                [showExport]="false"
+                [highlightParticipationKey]="d.myParticipationKey"
+                (matchSelected)="openMatchDetail($event, bs.stageName)"
+              />
+            }
+          </div>
+        }
+      } @else {
+        <section class="ui-card stages-stack">
+          <h2 class="ui-section-title">Mis partidos en este torneo</h2>
+          @for (m of d.myMatches; track m.matchKey) {
+            <button type="button" class="match-card-row" (click)="openMatchDetail(m, m.stageName)">
+              <div>
+                <p class="ui-subhead">{{ m.stageName }} · Ronda {{ m.roundNumber }}</p>
+                <strong>{{ m.slots[0]?.label || 'TBD' }} vs {{ m.slots[1]?.label || 'TBD' }}</strong>
+              </div>
+              <div class="match-right">
+                <span class="ui-badge ui-badge-neutral">{{ matchStatusLabels[m.status] || m.status }}</span>
+                @if (m.sets.length > 0) {
+                  <strong class="score">{{ formatSetSummary(m.sets) }}</strong>
+                }
+              </div>
+            </button>
+          } @empty {
+            <app-empty-state icon="trophy" title="Sin partidos asignados" description="Aún no tienes partidos programados en este torneo." [compact]="true" />
+          }
+        </section>
+      }
+
+      @if (d.tournament.sponsorImageUrl) {
+        <footer class="sponsor-footer">
+          <span class="ui-eyebrow ui-muted">Patrocinado por</span>
+          <img [src]="d.tournament.sponsorImageUrl" [alt]="'Patrocinante de ' + d.tournament.tourName" loading="lazy" decoding="async" appImgFallback="hide" />
+        </footer>
+      }
+
+      <app-match-detail-modal
+        [open]="selectedMatchCtx() !== null"
+        [match]="selectedMatchCtx()?.match ?? null"
+        [stageName]="selectedMatchCtx()?.stageName ?? ''"
+        [groupName]="selectedMatchCtx()?.groupName ?? ''"
+        (closed)="closeMatchDetail()"
+      />
+    </div>
+
+    <app-participant-stats-modal
+      [open]="statsParKey() !== null"
+      [tourKey]="d.tournament.tourKey"
+      [participationKey]="statsParKey()"
+      [portalMode]="true"
+      (closed)="statsParKey.set(null)"
+    />
+  }
+</article>

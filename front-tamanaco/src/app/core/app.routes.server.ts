@@ -6,6 +6,10 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Client,
   },
   {
+    path: 'portal/**',
+    renderMode: RenderMode.Client,
+  },
+  {
     path: 'backoffice/**',
     renderMode: RenderMode.Client,
   },

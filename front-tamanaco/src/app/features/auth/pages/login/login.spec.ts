@@ -70,7 +70,7 @@ describe('Login (SPEC-015 & SPEC-018)', () => {
     expect(component.errorMessage()).toBeNull();
   });
 
-  it('should redirect PLAYER with self-profile permissions to /my-profile', () => {
+  it('should redirect PLAYER with self-profile permissions to /portal/my-tournaments', () => {
     const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     component.loginForm.setValue({
       identifier: '28123456',
@@ -94,7 +94,7 @@ describe('Login (SPEC-015 & SPEC-018)', () => {
       },
     });
 
-    expect(navSpy).toHaveBeenCalledWith('/my-profile');
+    expect(navSpy).toHaveBeenCalledWith('/portal/my-tournaments');
     expect(component.errorMessage()).toBeNull();
   });
 

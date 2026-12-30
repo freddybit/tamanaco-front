@@ -1,0 +1,160 @@
+<header class="mob-header">
+  <a
+    class="mob-brand"
+    routerLink="/portal/my-tournaments"
+    aria-label="Tamanaco Asociación Deportiva"
+    (click)="closeMobileMenu()"
+  >
+    <img
+      src="/images/logos/tamanaco-logo.webp"
+      alt="Logo Tamanaco Asociación Deportiva"
+      width="32"
+      height="26"
+      decoding="async"
+      fetchpriority="high"
+    />
+    <strong>Tamanaco</strong>
+  </a>
+  <button
+    type="button"
+    class="mob-menu-btn"
+    aria-controls="player-sidebar"
+    [attr.aria-expanded]="mobileMenuOpen()"
+    [attr.aria-label]="mobileMenuOpen() ? 'Cerrar menú' : 'Abrir menú'"
+    (click)="toggleMobileMenu()"
+  >
+    <app-icon [name]="mobileMenuOpen() ? 'x' : 'menu'" [size]="22" />
+  </button>
+</header>
+
+@if (mobileMenuOpen()) {
+  <div class="mob-backdrop" aria-hidden="true" (click)="closeMobileMenu()"></div>
+}
+
+<aside id="player-sidebar" #sidebar class="close" [class.mob-open]="mobileMenuOpen()" aria-label="Menú del portal del jugador">
+  <ul>
+    <li class="sidebar-top">
+      <a
+        class="sidebar-brand"
+        routerLink="/portal/my-tournaments"
+        title="Tamanaco Asociación Deportiva"
+        aria-label="Tamanaco Asociación Deportiva"
+      >
+        <img
+          class="brand-logo"
+          src="/images/logos/tamanaco-logo.webp"
+          alt="Logo Tamanaco Asociación Deportiva"
+          width="34"
+          height="28"
+          decoding="async"
+          fetchpriority="high"
+        />
+        <div class="brand-text">
+          <strong>Tamanaco</strong>
+          <small>Portal del Jugador</small>
+        </div>
+      </a>
+      <button
+        #btnrow
+        id="player-toggle-btn"
+        type="button"
+        aria-label="Expandir o contraer menú"
+        (click)="toggleSideBar(sidebar, btnrow)"
+      >
+        <app-icon class="toggle-chevron" name="chevron-right" [size]="18" />
+      </button>
+    </li>
+
+    <li class="user-card">
+      <a [routerLink]="myProfileViewRoute()" routerLinkActive="active-link" [routerLinkActiveOptions]="{ exact: true }" title="Ver mi ficha deportiva" (click)="closeMobileMenu()">
+        <app-icon name="user-circle" [size]="20" />
+        <div class="user-btn">
+          <strong>{{ authService.displayName() }}</strong>
+          <p>{{ authService.primaryRole() }}</p>
+        </div>
+      </a>
+    </li>
+
+    <li>
+      <a routerLink="/portal/my-tournaments" routerLinkActive="active-link" title="Mis Torneos" (click)="closeMobileMenu()">
+        <app-icon name="trophy" [size]="20" />
+        <span>Mis Torneos</span>
+      </a>
+    </li>
+
+    <li>
+      <a routerLink="/portal/tournaments" routerLinkActive="active-link" [routerLinkActiveOptions]="{ exact: true }" title="Explorar Torneos" (click)="closeMobileMenu()">
+        <app-icon name="compass" [size]="20" />
+        <span>Explorar Torneos</span>
+      </a>
+    </li>
+
+    <li>
+      <a routerLink="/portal/players" routerLinkActive="active-link" [routerLinkActiveOptions]="{ exact: true }" title="Directorio de Jugadores" (click)="closeMobileMenu()">
+        <app-icon name="users" [size]="20" />
+        <span>Directorio</span>
+      </a>
+    </li>
+
+    <li>
+      <a routerLink="/portal/account" routerLinkActive="active-link" title="Mi Estado de Cuenta" (click)="closeMobileMenu()">
+        <app-icon name="wallet" [size]="20" />
+        <span>Mi Estado de Cuenta</span>
+      </a>
+    </li>
+
+    <li>
+      <a routerLink="/portal/profile" routerLinkActive="active-link" title="Mi Perfil y Seguridad" (click)="closeMobileMenu()">
+        <app-icon name="shield" [size]="20" />
+        <span>Mi Perfil y Seguridad</span>
+      </a>
+    </li>
+
+    <li class="logout-item">
+      <button type="button" class="logout-btn" title="Cerrar sesión" (click)="onLogout()">
+        <app-icon name="log-out" [size]="20" />
+        <span>Desconectarse</span>
+      </button>
+    </li>
+  </ul>
+</aside>
+
+<nav class="mob-bottom-nav" aria-label="Accesos rápidos del jugador">
+  <a
+    routerLink="/portal/my-tournaments"
+    routerLinkActive="mob-active"
+    aria-label="Mis Torneos"
+    title="Mis Torneos"
+    (click)="closeMobileMenu()"
+  >
+    <app-icon name="trophy" [size]="22" />
+  </a>
+  <a
+    routerLink="/portal/tournaments"
+    routerLinkActive="mob-active"
+    [routerLinkActiveOptions]="{ exact: true }"
+    aria-label="Explorar Torneos"
+    title="Explorar Torneos"
+    (click)="closeMobileMenu()"
+  >
+    <app-icon name="compass" [size]="22" />
+  </a>
+  <a
+    routerLink="/portal/players"
+    routerLinkActive="mob-active"
+    aria-label="Directorio de Jugadores"
+    title="Directorio de Jugadores"
+    (click)="closeMobileMenu()"
+  >
+    <app-icon name="users" [size]="22" />
+  </a>
+  <a
+    routerLink="/portal/account"
+    routerLinkActive="mob-active"
+    aria-label="Mi Estado de Cuenta"
+    title="Mi Estado de Cuenta"
+    (click)="closeMobileMenu()"
+  >
+    <app-icon name="wallet" [size]="22" />
+  </a>
+</nav>

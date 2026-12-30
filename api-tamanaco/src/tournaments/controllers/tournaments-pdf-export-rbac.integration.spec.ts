@@ -188,32 +188,32 @@ describe('SPEC-036 PDF Exports RBAC & Anti-IDOR (Esc. 5 & 7)', () => {
       .expect(200);
   });
 
-  it('allows PLAYER on enrolled T1 and blocks unenrolled T2 (403) and injected playerKey (400) (Esc. 5)', async () => {
+  it('SPEC-039: blocks PLAYER from all tournament PDF exports (403) while allowing ADMIN', async () => {
     await request(app.getHttpServer())
       .get('/tournaments/my-tournaments/1/stages/10/standings/export')
       .set('x-test-user', 'player')
-      .expect(200);
+      .expect(403);
 
     await request(app.getHttpServer())
       .get('/tournaments/my-tournaments/1/stages/20/bracket/export')
       .set('x-test-user', 'player')
-      .expect(200);
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .get('/tournaments/my-tournaments/1/global-standings/export')
+      .set('x-test-user', 'player')
+      .expect(403);
 
     await request(app.getHttpServer())
       .get('/tournaments/my-tournaments/2/stages/20/bracket/export')
       .set('x-test-user', 'player')
       .expect(403);
 
+    // ADMIN still retains export access via backoffice endpoint
     await request(app.getHttpServer())
-      .get('/tournaments/my-tournaments/2/global-standings/export')
-      .set('x-test-user', 'player')
-      .expect(403);
-
-    // Anti-IDOR ValidationPipe check: extra query parameter rejected with 400
-    await request(app.getHttpServer())
-      .get('/tournaments/my-tournaments/1/stages/20/bracket/export?playerKey=999')
-      .set('x-test-user', 'player')
-      .expect(400);
+      .get('/tournaments/1/stages/10/standings/export')
+      .set('x-test-user', 'admin')
+      .expect(200);
   });
 
   it('protects participant stats (backoffice vs my-stats Anti-IDOR)', async () => {

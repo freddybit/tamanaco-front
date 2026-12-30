@@ -1,0 +1,231 @@
+<article class="ui-page">
+  <header class="ui-page-header">
+    <div>
+      <h1>Mi Perfil y Seguridad</h1>
+      <p class="ui-page-subtitle">Actualiza tus datos deportivos, clubes, correo y contraseña de acceso.</p>
+    </div>
+  </header>
+
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadData()" />
+  }
+
+  @if (isLoading()) {
+    <app-skeleton variant="form" [rows]="6" />
+  } @else if (profile(); as p) {
+    <nav class="ui-tabs" role="tablist">
+      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'sports'" (click)="selectTab('sports')">
+        Datos deportivos
+      </button>
+      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'history'" (click)="selectTab('history')">
+        Historial de partidos
+      </button>
+      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'security'" (click)="selectTab('security')">
+        Seguridad y baja
+      </button>
+    </nav>
+
+    @if (activeTab() === 'sports') {
+      <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="prof-stack">
+        <section class="ui-card prof-sec">
+          <h2 class="ui-section-title">Información personal</h2>
+          <div class="grid-2">
+            <label class="ui-field"><span class="ui-label">Primer nombre *</span><input class="ui-input" type="text" formControlName="firstName" /></label>
+            <label class="ui-field"><span class="ui-label">Segundo nombre</span><input class="ui-input" type="text" formControlName="secondName" /></label>
+            <label class="ui-field"><span class="ui-label">Primer apellido *</span><input class="ui-input" type="text" formControlName="firstLastname" /></label>
+            <label class="ui-field"><span class="ui-label">Segundo apellido</span><input class="ui-input" type="text" formControlName="secondLastname" /></label>
+            <label class="ui-field"><span class="ui-label">Fecha de nacimiento</span><input class="ui-input" type="date" formControlName="birthday" /></label>
+            <label class="ui-field">
+              <span class="ui-label">Sexo *</span>
+              <select class="ui-select" formControlName="sex">
+                <option value="Masculino">Masculino</option>
+                <option value="Femenino">Femenino</option>
+              </select>
+            </label>
+            <label class="ui-field">
+              <span class="ui-label">Tipo de documento *</span>
+              <select class="ui-select" formControlName="docType">
+                <option value="V">V</option>
+                <option value="E">E</option>
+                <option value="P">P</option>
+              </select>
+            </label>
+            <label class="ui-field"><span class="ui-label">Número de documento *</span><input class="ui-input" type="text" formControlName="docNumber" /></label>
+            <label class="ui-field span-2">
+              <span class="ui-label">Ubicación (Ciudad / Estado)</span>
+              <select class="ui-select" formControlName="place_placeKey">
+                <option [ngValue]="null">Sin especificar</option>
+                @for (pl of places(); track pl.placeKey) {
+                  <option [ngValue]="pl.placeKey">{{ pl.name }} ({{ pl.type }})</option>
+                }
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="ui-card prof-sec">
+          <div class="sec-head">
+            <h2 class="ui-section-title">Teléfonos de contacto</h2>
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="addPhone()">
+              <app-icon name="plus" [size]="14" />
+              <span>Agregar teléfono</span>
+            </button>
+          </div>
+          <div formArrayName="phones" class="phones-list">
+            @for (grp of profileForm.controls.phones.controls; track $index; let i = $index) {
+              <div class="phone-row" [formGroupName]="i">
+                <input class="ui-input" type="text" placeholder="+58" formControlName="areaCode" aria-label="Código de país" />
+                <input class="ui-input" type="text" placeholder="412" formControlName="operatorCode" aria-label="Código de operadora" />
+                <input class="ui-input" type="text" placeholder="1234567" formControlName="phoneNumber" aria-label="Número de teléfono" />
+                <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-icon" aria-label="Quitar teléfono" (click)="removePhone(i)">
+                  <app-icon name="trash-2" [size]="15" />
+                </button>
+              </div>
+            } @empty {
+              <p class="ui-muted">Sin teléfonos registrados.</p>
+            }
+          </div>
+        </section>
+
+        <section class="ui-card prof-sec">
+          <h2 class="ui-section-title">Clubes afiliados</h2>
+          <div class="club-chips">
+            @for (c of clubs(); track c.clubKey) {
+              <label class="club-opt" [class.active]="selectedClubKeys().has(c.clubKey)">
+                <input type="checkbox" [checked]="selectedClubKeys().has(c.clubKey)" (change)="toggleClub(c.clubKey)" />
+                <span>{{ c.clubName }}</span>
+              </label>
+            } @empty {
+              <p class="ui-muted">No hay clubes disponibles.</p>
+            }
+          </div>
+        </section>
+
+        <section class="ui-card prof-sec">
+          <h2 class="ui-section-title">Fotografías del jugador</h2>
+          <div class="grid-2">
+            <image-upload-field
+              id="portalPhotoOne"
+              label="Foto Principal"
+              [initialPreview]="photoOnePreview()"
+              [status]="photoOneState().status"
+              [progress]="photoOneState().progress"
+              [externalError]="photoOneState().error"
+              (fileSelected)="onPhotoSelected('photoOne', $event)"
+              (fileRemoved)="onPhotoRemoved('photoOne')"
+            />
+            <image-upload-field
+              id="portalPhotoTwo"
+              label="Foto Secundaria"
+              [initialPreview]="photoTwoPreview()"
+              [status]="photoTwoState().status"
+              [progress]="photoTwoState().progress"
+              [externalError]="photoTwoState().error"
+              (fileSelected)="onPhotoSelected('photoTwo', $event)"
+              (fileRemoved)="onPhotoRemoved('photoTwo')"
+            />
+          </div>
+        </section>
+
+        <section class="ui-card prof-sec">
+          <h2 class="ui-section-title">Categorías y ranking (solo lectura)</h2>
+          <p class="ui-muted small-note">Las categorías y posiciones de ranking son gestionadas por la administración del club.</p>
+          <div class="club-chips">
+            @for (ptc of p.playerTennisCategories ?? []; track ptc.tennisCategory.catKey) {
+              <span class="ui-badge ui-badge-info">
+                {{ ptc.tennisCategory.categoryName }} · #{{ ptc.rankingPosition || 0 }}
+              </span>
+            } @empty {
+              <p class="ui-muted">Sin categorías asignadas.</p>
+            }
+          </div>
+        </section>
+
+        <div class="form-actions">
+          <button type="submit" class="ui-btn ui-btn-primary ui-btn-lg" [class.is-loading]="isSavingProfile()" [disabled]="isSavingProfile()">
+            {{ isSavingProfile() ? 'Guardando...' : 'Guardar cambios' }}
+          </button>
+        </div>
+      </form>
+    } @else if (activeTab() === 'history') {
+      <app-player-match-history
+        [history]="matchHistory()"
+        [isLoading]="isLoadingMatches()"
+        [errorMessage]="matchesError()"
+        tournamentRoutePrefix="/portal/tournaments"
+        playerRoutePrefix="/portal/players"
+        title="Mi historial de partidos"
+        (retry)="loadMyMatches(true)"
+      />
+    } @else {
+      <div class="prof-stack">
+        <section class="ui-card prof-sec">
+          <h2 class="ui-section-title">Cambiar correo electrónico</h2>
+          <p class="ui-muted small-note">Correo actual: <strong>{{ currentEmail() }}</strong></p>
+          <form [formGroup]="emailForm" (ngSubmit)="saveEmail()" class="grid-2">
+            <label class="ui-field"><span class="ui-label">Nuevo correo *</span><input class="ui-input" type="email" formControlName="newEmail" maxlength="255" /></label>
+            <label class="ui-field"><span class="ui-label">Contraseña actual *</span><input class="ui-input" type="password" formControlName="currentPassword" maxlength="72" /></label>
+            <div class="form-actions span-2">
+              <button type="submit" class="ui-btn ui-btn-primary" [disabled]="isSavingEmail()">
+                {{ isSavingEmail() ? 'Actualizando...' : 'Actualizar correo' }}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="ui-card prof-sec">
+          <h2 class="ui-section-title">Cambiar contraseña</h2>
+          <form [formGroup]="passwordForm" (ngSubmit)="savePassword()" class="grid-2">
+            <label class="ui-field span-2"><span class="ui-label">Contraseña actual *</span><input class="ui-input" type="password" formControlName="currentPassword" maxlength="72" /></label>
+            <label class="ui-field"><span class="ui-label">Nueva contraseña (8–72) *</span><input class="ui-input" type="password" formControlName="newPassword" maxlength="72" /></label>
+            <label class="ui-field"><span class="ui-label">Confirmar nueva contraseña *</span><input class="ui-input" type="password" formControlName="confirmPassword" maxlength="72" /></label>
+            <div class="form-actions span-2">
+              <button type="submit" class="ui-btn ui-btn-primary" [disabled]="isSavingPassword()">
+                {{ isSavingPassword() ? 'Actualizando...' : 'Actualizar contraseña' }}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="ui-card danger-card prof-sec">
+          <h2 class="ui-section-title danger-title">Dar de baja mi perfil</h2>
+          <p class="small-note">Tu cuenta perderá acceso inmediatamente y tu ficha dejará de mostrarse en el directorio público. El historial financiero y deportivo se conserva por integridad del club.</p>
+          <div>
+            <button type="button" class="ui-btn ui-btn-danger-outline" (click)="openDeactivateModal()">
+              <app-icon name="trash-2" [size]="15" />
+              <span>Dar de baja mi perfil</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    }
+  }
+
+  <app-finance-modal
+    [open]="deactivateModalOpen()"
+    title="Confirmar baja de perfil"
+    subtitle="Esta acción revoca tu acceso de inmediato."
+    size="sm"
+    (closed)="deactivateModalOpen.set(false)"
+  >
+    @if (deactivateError(); as dErr) {
+      <div class="ui-modal-error" role="alert">{{ dErr }}</div>
+    }
+    <form [formGroup]="deactivateForm" (ngSubmit)="confirmDeactivate()" class="prof-stack">
+      <label class="ui-field">
+        <span class="ui-label">Contraseña actual *</span>
+        <input class="ui-input" type="password" formControlName="currentPassword" maxlength="72" />
+      </label>
+      <label class="chk-row">
+        <input type="checkbox" formControlName="confirmed" />
+        <span>Entiendo que perderé acceso al sistema y se desactivará mi ficha pública.</span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="ui-btn ui-btn-secondary" (click)="deactivateModalOpen.set(false)">Cancelar</button>
+        <button type="submit" class="ui-btn ui-btn-danger" [disabled]="isDeactivating()">
+          {{ isDeactivating() ? 'Procesando...' : 'Confirmar baja' }}
+        </button>
+      </div>
+    </form>
+  </app-finance-modal>
+</article>

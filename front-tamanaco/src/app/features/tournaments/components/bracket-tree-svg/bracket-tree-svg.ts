@@ -15,6 +15,7 @@ export class BracketTreeSvg {
   readonly title = input<string>('Árbol de Llaves');
   readonly headingLevel = input<'h2' | 'h3'>('h2');
   readonly readOnly = input<boolean>(false);
+  readonly allowInspect = input<boolean>(false);
   readonly showExport = input<boolean>(false);
   readonly exporting = input<boolean>(false);
   readonly highlightParticipationKey = input<number | null>(null);
@@ -40,7 +41,7 @@ export class BracketTreeSvg {
   }
 
   onMatchClick(match: MatchNode): void {
-    if (this.readOnly()) return;
+    if (this.readOnly() && !this.allowInspect()) return;
     this.matchSelected.emit(match);
   }
 

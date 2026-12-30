@@ -64,7 +64,7 @@ const PURPOSE_PREFIX_MAP: Record<MediaPurpose, string> = {
 };
 
 const PURPOSE_REQUIRED_ANY_PERMISSION: Record<MediaPurpose, string[]> = {
-  'player-photo': ['players:create', 'players:update'],
+  'player-photo': ['players:create', 'players:update', 'players:update_self'],
   'club-logo': ['accounts:manage'],
   'tournament-cover': ['tournaments:create', 'tournaments:update'],
   'tournament-logo': ['tournaments:create', 'tournaments:update'],

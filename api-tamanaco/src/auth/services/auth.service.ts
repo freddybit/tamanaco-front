@@ -1,11 +1,20 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { DataSource } from 'typeorm';
 import type { StringValue } from 'ms';
+import { Email } from '../../shared/entities/email.entity';
 import { Profile } from '../../shared/entities/profile.entity';
 import { AuthRepository } from '../repositories/auth.repository';
 import { LoginDto } from '../dto/login.dto';
+import { UpdateMyEmailDto } from '../dto/update-my-email.dto';
+import { UpdateMyPasswordDto } from '../dto/update-my-password.dto';
 import type {
   AuthUserDto,
   JwtPayload,
@@ -24,6 +33,7 @@ export class AuthService {
     private readonly authRepository: AuthRepository,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly dataSource: DataSource,
   ) {}
 
   async hashPassword(plainPassword: string): Promise<string> {
@@ -104,6 +114,16 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_CREDENTIALS_MSG);
     }
 
+    if (profile.isActive === false || profile.player?.isActive === false) {
+      throw new UnauthorizedException(
+        'Tu cuenta ha sido desactivada. Contacta a la administración si deseas reactivarla.',
+      );
+    }
+
+    return this.buildLoginResponse(profile);
+  }
+
+  private async buildLoginResponse(profile: Profile): Promise<LoginResponseDto> {
     const user = this.toAuthUser(profile);
     const expiresIn =
       this.configService.get<string>('JWT_EXPIRES_IN')?.trim() || DEFAULT_JWT_EXPIRES_IN;
@@ -129,7 +149,7 @@ export class AuthService {
 
   async getActiveUserByProfileKey(profileKey: number): Promise<AuthUserDto | null> {
     const profile = await this.authRepository.findProfileById(profileKey);
-    if (!profile) {
+    if (!profile || profile.isActive === false || profile.player?.isActive === false) {
       return null;
     }
     return this.toAuthUser(profile);
@@ -141,5 +161,82 @@ export class AuthService {
       throw new UnauthorizedException('Sesión inválida o perfil no encontrado');
     }
     return user;
+  }
+
+  async updateMyEmail(profileKey: number, dto: UpdateMyEmailDto): Promise<LoginResponseDto> {
+    const normalizedEmail = dto.newEmail.trim().toLowerCase();
+    const profile = await this.authRepository.findProfileByIdWithPassword(profileKey);
+    if (!profile || !profile.isActive || (profile.player && !profile.player.isActive)) {
+      throw new UnauthorizedException('Sesión inválida o cuenta desactivada');
+    }
+
+    const valid = await this.verifyPassword(dto.currentPassword, profile.hashPassword);
+    if (!valid) {
+      throw new UnauthorizedException('La contraseña actual es incorrecta');
+    }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const existing = await queryRunner.manager
+        .createQueryBuilder(Email, 'email')
+        .where('LOWER(TRIM(email.address)) = :address', { address: normalizedEmail })
+        .getOne();
+
+      if (existing && existing.emailKey !== profile.email_emailKey) {
+        throw new ConflictException('Ese correo electrónico ya está registrado en otra cuenta.');
+      }
+
+      if (existing?.emailKey === profile.email_emailKey && existing.address.trim().toLowerCase() === normalizedEmail) {
+        await queryRunner.commitTransaction();
+        return this.buildLoginResponse(profile);
+      }
+
+      await queryRunner.manager.update(
+        Email,
+        { emailKey: profile.email_emailKey },
+        { address: normalizedEmail },
+      );
+
+      await queryRunner.commitTransaction();
+    } catch (error) {
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+
+    const reloaded = await this.authRepository.findProfileById(profileKey);
+    if (!reloaded) {
+      throw new UnauthorizedException('No se pudo recargar la sesión actualizada');
+    }
+    return this.buildLoginResponse(reloaded);
+  }
+
+  async updateMyPassword(
+    profileKey: number,
+    dto: UpdateMyPasswordDto,
+  ): Promise<{ updated: true }> {
+    const profile = await this.authRepository.findProfileByIdWithPassword(profileKey);
+    if (!profile || !profile.isActive || (profile.player && !profile.player.isActive)) {
+      throw new UnauthorizedException('Sesión inválida o cuenta desactivada');
+    }
+
+    const valid = await this.verifyPassword(dto.currentPassword, profile.hashPassword);
+    if (!valid) {
+      throw new UnauthorizedException('La contraseña actual es incorrecta');
+    }
+
+    const newHash = await this.hashPassword(dto.newPassword);
+    await this.dataSource.getRepository(Profile).update(
+      { profileKey },
+      { hashPassword: newHash },
+    );
+
+    return { updated: true };
   }
 }
