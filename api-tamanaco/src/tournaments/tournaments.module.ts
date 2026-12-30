@@ -17,6 +17,7 @@ import { ProgressionService } from './services/progression.service';
 import { MatchesService } from './services/matches.service';
 import { TournamentsSelfService } from './services/tournaments-self.service';
 import { TournamentsPdfExportService } from './services/tournaments-pdf-export.service';
+import { MatchProposalsService } from './services/match-proposals.service';
 import { Participation } from './entities/participation.entity';
 import { Tournament } from './entities/tournament.entity';
 import { TournamentRepository } from './repositories/tournament.repository';
@@ -24,6 +25,7 @@ import { TournamentStage } from './entities/tournament-stage.entity';
 import { TournamentStageLink } from './entities/tournament-stage-link.entity';
 import { StageParticipation } from './entities/stage-participation';
 import { Match } from './entities/match.entity';
+import { MatchResultProposal } from './entities/match-result-proposal.entity';
 import { MatchStatus } from './entities/match-status.entity';
 import { RecordStatusMatch } from './entities/record-status-match.entity';
 import { Set } from './entities/set.entity';
@@ -49,6 +51,7 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
       TournamentStageLink,
       StageParticipation,
       Match,
+      MatchResultProposal,
       MatchStatus,
       RecordStatusMatch,
       Set,
@@ -81,6 +84,7 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
     StandingsService,
     ProgressionService,
     MatchesService,
+    MatchProposalsService,
     TournamentsPdfExportService,
     TournamentRepository,
   ],

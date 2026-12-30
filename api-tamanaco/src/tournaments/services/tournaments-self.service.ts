@@ -6,6 +6,7 @@ import { Tournament } from '../entities/tournament.entity';
 import { TournamentsQueryDto } from '../dto/tournaments-query.dto';
 import { StagesService } from './stages.service';
 import { StandingsService } from './standings.service';
+import { MatchProposalsService } from './match-proposals.service';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 import {
   DEFAULT_TOURNAMENT_LOGO,
@@ -21,6 +22,8 @@ export class TournamentsSelfService {
     private readonly standingsService: StandingsService,
     @Optional()
     private readonly storageService?: StorageService,
+    @Optional()
+    private readonly matchProposalsService?: MatchProposalsService,
   ) {}
 
   private resolveMediaUrl(value: string | null | undefined): string | null {
@@ -363,19 +366,98 @@ export class TournamentsSelfService {
 
     const myMatches: Array<Record<string, any>> = [];
     if (myPart) {
+      const rawMyMatches: Array<{ match: any; stageName: string; stageFormat: string }> = [];
       for (const st of graph.stages) {
         for (const m of st.matches ?? []) {
           const involvesMe = (m.slots ?? []).some(
             (sl) => sl.participationKey === myPart!.partKey,
           );
           if (involvesMe) {
-            myMatches.push({
-              ...m,
+            rawMyMatches.push({
+              match: m,
               stageName: st.stageName,
               stageFormat: st.format,
             });
           }
         }
+      }
+
+      const activeProposals =
+        this.matchProposalsService && rawMyMatches.length > 0
+          ? await this.matchProposalsService.getActiveProposalsByMatchKeys(
+              rawMyMatches.map((x) => x.match.matchKey),
+            )
+          : new Map();
+
+      for (const { match: m, stageName, stageFormat } of rawMyMatches) {
+        const mySlot: 1 | 2 | null =
+          m.slots?.[0]?.participationKey === myPart.partKey
+            ? 1
+            : m.slots?.[1]?.participationKey === myPart.partKey
+              ? 2
+              : null;
+        const prop = activeProposals.get(m.matchKey) ?? null;
+        const hasBothSlots = Boolean(
+          m.slots?.[0]?.participationKey != null &&
+            m.slots?.[1]?.participationKey != null,
+        );
+        const actions = this.matchProposalsService
+          ? this.matchProposalsService.computeActionsForMatch(
+              m.status,
+              Boolean(m.isBye),
+              hasBothSlots,
+              mySlot,
+              prop,
+            )
+          : {
+              canPropose: false,
+              canEdit: false,
+              canCancel: false,
+              canConfirm: false,
+              canDispute: false,
+            };
+
+        myMatches.push({
+          ...m,
+          stageName,
+          stageFormat,
+          mySlot,
+          activeProposal: prop
+            ? {
+                proposalKey: prop.proposalKey,
+                matchKey: prop.Match_matchKey,
+                proposerSlot: prop.proposerSlot,
+                proposedByName: prop.proposedByProfile?.player
+                  ? `${prop.proposedByProfile.player.firstName} ${prop.proposedByProfile.player.firstLastname}`.trim()
+                  : null,
+                proposedStatus: prop.proposedStatus,
+                proposedWinnerSlot: prop.proposedWinnerSlot,
+                proposedSets: prop.proposedSets ?? [],
+                status: prop.status,
+                respondedByName: prop.respondedByProfile?.player
+                  ? `${prop.respondedByProfile.player.firstName} ${prop.respondedByProfile.player.firstLastname}`.trim()
+                  : null,
+                respondedAt: prop.respondedAt
+                  ? new Date(prop.respondedAt).toISOString()
+                  : null,
+                disputeReason: prop.disputeReason ?? null,
+                counterStatus: prop.counterStatus ?? null,
+                counterWinnerSlot: prop.counterWinnerSlot ?? null,
+                counterSets: prop.counterSets ?? null,
+                resolvedByName: prop.resolvedByProfile?.player
+                  ? `${prop.resolvedByProfile.player.firstName} ${prop.resolvedByProfile.player.firstLastname}`.trim()
+                  : null,
+                resolvedAt: prop.resolvedAt
+                  ? new Date(prop.resolvedAt).toISOString()
+                  : null,
+                resolutionSource: prop.resolutionSource ?? null,
+                adminNote: prop.adminNote ?? null,
+                createdAt: prop.createdAt ? new Date(prop.createdAt).toISOString() : null,
+                updatedAt: prop.updatedAt ? new Date(prop.updatedAt).toISOString() : null,
+              }
+            : null,
+          actions,
+        });
       }
     }
 

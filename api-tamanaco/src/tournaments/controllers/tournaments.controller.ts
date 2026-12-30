@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Patch,
@@ -15,12 +16,19 @@ import { TournamentsService } from '../services/tournaments.service';
 import { TournamentsSelfService } from '../services/tournaments-self.service';
 import { TournamentsPdfExportService } from '../services/tournaments-pdf-export.service';
 import { StandingsService } from '../services/standings.service';
+import { MatchProposalsService } from '../services/match-proposals.service';
 import { CreateTournamentDto } from '../dto/create-tournament.dto';
 import { UpdateTournamentDto } from '../dto/update-tournament.dto';
 import { TournamentsQueryDto } from '../dto/tournaments-query.dto';
 import { DeleteTournamentQueryDto } from '../dto/delete-tournament-query.dto';
 import { GlobalStandingsQueryDto } from '../dto/global-standings-query.dto';
 import { EmptyExportQueryDto } from '../dto/empty-export-query.dto';
+import {
+  CreateMatchProposalDto,
+  DisputeMatchProposalDto,
+  DisputesQueryDto,
+  ResolveDisputeDto,
+} from '../dto/match-proposal.dto';
 import {
   RequireAnyPermission,
   RequirePermissions,
@@ -35,6 +43,7 @@ export class TournamentsController {
     private readonly tournamentsSelfService: TournamentsSelfService,
     private readonly tournamentsPdfExportService: TournamentsPdfExportService,
     private readonly standingsService: StandingsService,
+    private readonly matchProposalsService: MatchProposalsService,
   ) {}
 
   private sendPdfResponse(
@@ -164,6 +173,92 @@ export class TournamentsController {
     @Query() filters: TournamentsQueryDto,
   ) {
     return this.tournamentsSelfService.getExploreTournaments(user, filters);
+  }
+
+  // SPEC-040 — MUST remain BEFORE 'portal/:tourKey'
+  @RequirePermissions('matches:report_self')
+  @Get('portal/pending-results')
+  getPortalPendingResults(@CurrentUser() user: AuthUserDto) {
+    return this.matchProposalsService.getPendingResultsForPlayer(user);
+  }
+
+  @RequirePermissions('matches:report_self')
+  @Post('portal/:tourKey/matches/:matchKey/proposal')
+  proposeMatchResult(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Param('matchKey', ParseIntPipe) matchKey: number,
+    @Body() dto: CreateMatchProposalDto,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.matchProposalsService.propose(user, tourKey, matchKey, dto);
+  }
+
+  @RequirePermissions('matches:report_self')
+  @Patch('portal/:tourKey/matches/:matchKey/proposal')
+  updateMatchProposal(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Param('matchKey', ParseIntPipe) matchKey: number,
+    @Body() dto: CreateMatchProposalDto,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.matchProposalsService.updatePending(user, tourKey, matchKey, dto);
+  }
+
+  @RequirePermissions('matches:report_self')
+  @Delete('portal/:tourKey/matches/:matchKey/proposal')
+  cancelMatchProposal(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Param('matchKey', ParseIntPipe) matchKey: number,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.matchProposalsService.cancelPending(user, tourKey, matchKey);
+  }
+
+  @RequirePermissions('matches:report_self')
+  @HttpCode(200)
+  @Post('portal/:tourKey/matches/:matchKey/proposal/confirm')
+  confirmMatchProposal(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Param('matchKey', ParseIntPipe) matchKey: number,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.matchProposalsService.confirmProposal(user, tourKey, matchKey);
+  }
+
+  @RequirePermissions('matches:report_self')
+  @HttpCode(200)
+  @Post('portal/:tourKey/matches/:matchKey/proposal/dispute')
+  disputeMatchProposal(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Param('matchKey', ParseIntPipe) matchKey: number,
+    @Body() dto: DisputeMatchProposalDto,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.matchProposalsService.disputeProposal(user, tourKey, matchKey, dto);
+  }
+
+  @RequirePermissions('tournaments:read')
+  @Get(':tourKey/disputes')
+  listTournamentDisputes(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Query() query: DisputesQueryDto,
+  ) {
+    return this.matchProposalsService.listTournamentDisputes(
+      tourKey,
+      Boolean(query.includeResolved),
+    );
+  }
+
+  @RequirePermissions('matches:update')
+  @HttpCode(200)
+  @Post(':tourKey/disputes/:proposalKey/resolve')
+  resolveDispute(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Param('proposalKey', ParseIntPipe) proposalKey: number,
+    @Body() dto: ResolveDisputeDto,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.matchProposalsService.resolveDispute(user, tourKey, proposalKey, dto);
   }
 
   @RequireAnyPermission('tournaments:read_portal', 'tournaments:read_self', 'tournaments:read')
