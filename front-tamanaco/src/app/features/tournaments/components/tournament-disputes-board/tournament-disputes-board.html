@@ -1,0 +1,89 @@
+<section class="td-wrap">
+  <header class="td-head">
+    <div>
+      <h2 class="ui-section-title">Bandeja de disputas</h2>
+      <p class="ui-muted td-sub">Compara ambas versiones reportadas y decide el resultado oficial. Como administrador siempre tienes la última palabra.</p>
+    </div>
+    <label class="td-toggle">
+      <input type="checkbox" [ngModel]="includeResolved()" (ngModelChange)="toggleResolved($event)" />
+      <span>Mostrar resueltas</span>
+    </label>
+  </header>
+
+  @if (isLoading()) {
+    <app-skeleton variant="cards" [count]="2" />
+  } @else if (errorMessage(); as err) {
+    <app-error-state [message]="err" (retry)="load()" />
+  } @else {
+    @for (d of items(); track d.proposalKey) {
+      <article class="ui-card td-card" [class.is-resolved]="d.status === 'RESOLVED_BY_ADMIN'">
+        <header class="td-card-head">
+          <div>
+            <p class="ui-subhead">{{ d.stageName }} · Ronda {{ d.roundNumber }}</p>
+            <h3>{{ d.slot1Label }} vs {{ d.slot2Label }}</h3>
+          </div>
+          <span class="ui-badge" [class.ui-badge-danger]="d.status === 'DISPUTED'" [class.ui-badge-success]="d.status === 'RESOLVED_BY_ADMIN'">
+            {{ d.status === 'DISPUTED' ? 'Disputa abierta' : 'Resuelta por admin' }}
+          </span>
+        </header>
+
+        <div class="td-reason">
+          <app-icon name="alert-triangle" [size]="15" />
+          <span><strong>Motivo ({{ d.respondedByName || 'Rival' }}):</strong> {{ d.disputeReason || '—' }}</span>
+        </div>
+
+        <div class="td-compare">
+          <div class="td-side is-a">
+            <span class="ui-eyebrow">Versión A · Proponente ({{ d.proposedByName || ('Slot ' + d.proposerSlot) }})</span>
+            <strong>{{ d.proposedSets.length ? formatSetSummary(d.proposedSets) : (d.proposedStatus === 'WALKOVER' ? 'W.O.' : 'Retiro') }}</strong>
+            <small>{{ statusLabels[d.proposedStatus] || d.proposedStatus }} · Ganador: {{ winnerName(d, d.proposedWinnerSlot) }}</small>
+          </div>
+          <div class="td-side is-b">
+            <span class="ui-eyebrow">Versión B · Contramarcador ({{ d.respondedByName || 'Rival' }})</span>
+            @if (d.hasCounterResult && d.counterStatus) {
+              <strong>{{ d.counterSets?.length ? formatSetSummary(d.counterSets!) : (d.counterStatus === 'WALKOVER' ? 'W.O.' : 'Retiro') }}</strong>
+              <small>{{ statusLabels[d.counterStatus] || d.counterStatus }} · Ganador: {{ winnerName(d, d.counterWinnerSlot) }}</small>
+            } @else {
+              <strong class="ui-muted">No enviado</strong>
+              <small>Solo dejó motivo de rechazo</small>
+            }
+          </div>
+        </div>
+
+        @if (d.status === 'DISPUTED' && canResolve()) {
+          <label class="ui-field">
+            <span class="ui-label">Nota administrativa (opcional)</span>
+            <input class="ui-input" type="text" maxlength="500" placeholder="Ej.: Confirmado con juez de silla" [ngModel]="notesByKey()[d.proposalKey] || ''" (ngModelChange)="setNote(d.proposalKey, $event)" />
+          </label>
+
+          <footer class="td-actions">
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="resolvingKey() === d.proposalKey" (click)="resolve(d, 'ACCEPT_PROPOSER')">
+              Aceptar versión A
+            </button>
+            @if (d.hasCounterResult) {
+              <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="resolvingKey() === d.proposalKey" (click)="resolve(d, 'ACCEPT_COUNTER')">
+                Aceptar versión B
+              </button>
+            }
+            <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" [disabled]="resolvingKey() === d.proposalKey" (click)="openCustomResult.emit(d.matchKey)">
+              Resultado personalizado
+            </button>
+          </footer>
+        } @else if (d.status === 'RESOLVED_BY_ADMIN') {
+          <p class="ui-muted td-res-meta">
+            Resuelta por {{ d.resolvedByName || 'Administrador' }}
+            @if (d.resolvedAt) { el {{ d.resolvedAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' }} }
+            @if (d.adminNote) { · Nota: "{{ d.adminNote }}" }
+          </p>
+        }
+      </article>
+    } @empty {
+      <app-empty-state
+        icon="check-circle"
+        title="Sin disputas abiertas"
+        description="Todos los resultados reportados por jugadores están en orden."
+        [compact]="true"
+      />
+    }
+  }
+</section>

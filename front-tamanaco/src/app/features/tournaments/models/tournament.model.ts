@@ -70,6 +70,7 @@ export interface TournamentItem {
   } | null;
   participantsCount?: number;
   stagesCount?: number;
+  openDisputesCount?: number;
 }
 
 export interface ParticipationPlayerInfo {
@@ -458,4 +459,43 @@ export interface ParticipantTournamentStats {
   };
   stages: ParticipantStageStats[];
   matches: ParticipantMatchHistoryItem[];
+}
+
+export interface TournamentDisputeItem {
+  proposalKey: number;
+  matchKey: number;
+  stageKey: number;
+  stageName: string;
+  roundNumber: number;
+  slot1Label: string;
+  slot2Label: string;
+  proposerSlot: 1 | 2;
+  proposedByName: string | null;
+  proposedStatus: 'COMPLETED' | 'WALKOVER' | 'RETIRED';
+  proposedWinnerSlot: 1 | 2 | null;
+  proposedSets: MatchSetScore[];
+  status: 'DISPUTED' | 'RESOLVED_BY_ADMIN';
+  respondedByName: string | null;
+  respondedAt: string | null;
+  disputeReason: string | null;
+  counterStatus: 'COMPLETED' | 'WALKOVER' | 'RETIRED' | null;
+  counterWinnerSlot: 1 | 2 | null;
+  counterSets: MatchSetScore[] | null;
+  hasCounterResult: boolean;
+  resolvedByName: string | null;
+  resolvedAt: string | null;
+  resolutionSource: string | null;
+  adminNote: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface ResolveDisputePayload {
+  mode: 'ACCEPT_PROPOSER' | 'ACCEPT_COUNTER' | 'CUSTOM';
+  customResult?: {
+    status: 'COMPLETED' | 'WALKOVER' | 'RETIRED';
+    winnerSlot?: 1 | 2;
+    sets?: MatchSetScore[];
+  };
+  adminNote?: string;
 }

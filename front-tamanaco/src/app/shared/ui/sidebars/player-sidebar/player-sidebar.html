@@ -83,6 +83,16 @@
     </li>
 
     <li>
+      <a routerLink="/portal/pending-results" routerLinkActive="active-link" title="Resultados pendientes" (click)="closeMobileMenu()">
+        <app-icon name="check-circle" [size]="20" />
+        <span>Resultados pendientes</span>
+        @if (pendingCount() > 0) {
+          <strong class="ui-badge ui-badge-warning" style="margin-left:auto">{{ pendingCount() }}</strong>
+        }
+      </a>
+    </li>
+
+    <li>
       <a routerLink="/portal/tournaments" routerLinkActive="active-link" [routerLinkActiveOptions]="{ exact: true }" title="Explorar Torneos" (click)="closeMobileMenu()">
         <app-icon name="compass" [size]="20" />
         <span>Explorar Torneos</span>

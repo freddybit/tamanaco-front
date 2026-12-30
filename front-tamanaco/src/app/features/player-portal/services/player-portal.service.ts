@@ -1,14 +1,18 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { inject, Injectable, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type { LoginResponse } from '../../../shared/models/auth.model';
 import type {
+  CreateMatchProposalPayload,
   DeactivateProfilePayload,
   DirectoryPlayerDetail,
   DirectoryPlayerSummary,
+  DisputeMatchProposalPayload,
   MyPlayerProfile,
+  PendingResultsSummaryResponse,
   PlayerMatchHistoryResponse,
+  PortalMatchProposalSummary,
   PortalTournamentDetail,
   PortalTournamentSummary,
   UpdateMyEmailPayload,
@@ -35,6 +39,8 @@ export interface SimplePlaceOption {
 export class PlayerPortalService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
+
+  readonly pendingActionableCount = signal<number>(0);
 
   getMyProfile(): Observable<MyPlayerProfile> {
     return this.http.get<MyPlayerProfile>(`${this.apiUrl}/players/me`);
@@ -125,5 +131,81 @@ export class PlayerPortalService {
 
   listPlacesByParent(parentKey: number): Observable<SimplePlaceOption[]> {
     return this.http.get<SimplePlaceOption[]>(`${this.apiUrl}/place/parent/${parentKey}`);
+  }
+
+  getPendingResults(): Observable<PendingResultsSummaryResponse> {
+    return this.http
+      .get<PendingResultsSummaryResponse>(`${this.apiUrl}/tournaments/portal/pending-results`)
+      .pipe(tap((res) => this.pendingActionableCount.set(res.totalActionable ?? 0)));
+  }
+
+  refreshPendingCount(): void {
+    this.getPendingResults().subscribe({
+      error: () => {
+        // Non-blocking badge refresh
+      },
+    });
+  }
+
+  proposeMatchResult(
+    tourKey: number,
+    matchKey: number,
+    payload: CreateMatchProposalPayload,
+  ): Observable<PortalMatchProposalSummary> {
+    return this.http
+      .post<PortalMatchProposalSummary>(
+        `${this.apiUrl}/tournaments/portal/${tourKey}/matches/${matchKey}/proposal`,
+        payload,
+      )
+      .pipe(tap(() => this.refreshPendingCount()));
+  }
+
+  updateMatchProposal(
+    tourKey: number,
+    matchKey: number,
+    payload: CreateMatchProposalPayload,
+  ): Observable<PortalMatchProposalSummary> {
+    return this.http
+      .patch<PortalMatchProposalSummary>(
+        `${this.apiUrl}/tournaments/portal/${tourKey}/matches/${matchKey}/proposal`,
+        payload,
+      )
+      .pipe(tap(() => this.refreshPendingCount()));
+  }
+
+  cancelMatchProposal(
+    tourKey: number,
+    matchKey: number,
+  ): Observable<{ cancelled: true; proposalKey: number }> {
+    return this.http
+      .delete<{ cancelled: true; proposalKey: number }>(
+        `${this.apiUrl}/tournaments/portal/${tourKey}/matches/${matchKey}/proposal`,
+      )
+      .pipe(tap(() => this.refreshPendingCount()));
+  }
+
+  confirmMatchProposal(
+    tourKey: number,
+    matchKey: number,
+  ): Observable<{ proposal: PortalMatchProposalSummary; officialResult: unknown }> {
+    return this.http
+      .post<{ proposal: PortalMatchProposalSummary; officialResult: unknown }>(
+        `${this.apiUrl}/tournaments/portal/${tourKey}/matches/${matchKey}/proposal/confirm`,
+        {},
+      )
+      .pipe(tap(() => this.refreshPendingCount()));
+  }
+
+  disputeMatchProposal(
+    tourKey: number,
+    matchKey: number,
+    payload: DisputeMatchProposalPayload,
+  ): Observable<PortalMatchProposalSummary> {
+    return this.http
+      .post<PortalMatchProposalSummary>(
+        `${this.apiUrl}/tournaments/portal/${tourKey}/matches/${matchKey}/proposal/dispute`,
+        payload,
+      )
+      .pipe(tap(() => this.refreshPendingCount()));
   }
 }

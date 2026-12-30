@@ -9,6 +9,12 @@
     <div class="ui-modal-error" role="alert">{{ errorMessage() }}</div>
   }
 
+  @if (hasActiveProposal()) {
+    <div class="ui-badge ui-badge-warning" role="status" style="display:flex;white-space:normal;padding:8px 10px;border-radius:var(--radius-sm);margin-bottom:8px">
+      Al guardar el resultado oficial, la propuesta o disputa activa se cerrará automáticamente (supremacía del administrador).
+    </div>
+  }
+
   @if (match()) {
     <section class="matchup-banner" aria-label="Participantes del partido">
       <div class="slot-card" [class.is-leading]="computedWinner().slot === 1">

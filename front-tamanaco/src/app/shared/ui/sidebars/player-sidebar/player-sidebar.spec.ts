@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../../../features/auth/services/auth.service';
+import { PlayerPortalService } from '../../../../features/player-portal/services/player-portal.service';
 import { PlayerSidebar } from './player-sidebar';
 
 describe('PlayerSidebar (SPEC-039)', () => {
@@ -21,7 +22,15 @@ describe('PlayerSidebar (SPEC-039)', () => {
             currentUser: signal({ playerKey: 101 }),
             displayName: signal('Carlos Mendoza'),
             primaryRole: signal('Jugador'),
+            hasPermission: () => true,
             logout: logoutSpy,
+          },
+        },
+        {
+          provide: PlayerPortalService,
+          useValue: {
+            pendingActionableCount: signal(2),
+            refreshPendingCount: vi.fn(),
           },
         },
       ],
@@ -36,6 +45,7 @@ describe('PlayerSidebar (SPEC-039)', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Carlos Mendoza');
     expect(el.textContent).toContain('Mis Torneos');
+    expect(el.textContent).toContain('Resultados pendientes');
     expect(el.textContent).toContain('Explorar Torneos');
     expect(el.textContent).toContain('Directorio');
     expect(el.textContent).toContain('Mi Estado de Cuenta');
