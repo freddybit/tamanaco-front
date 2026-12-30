@@ -5,12 +5,13 @@ import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
+import { MatchDetailModal } from '../../../../shared/ui/organisms/match-detail-modal/match-detail-modal';
 import { ImgFallbackDirective } from '../../../../shared/ui/directives/img-fallback.directive';
 import type { PortalTournamentDetail as PortalDetailModel } from '../../../../shared/models/player-portal.model';
 import { PlayerPortalService } from '../../services/player-portal.service';
 import { BracketTreeSvg } from '../../../tournaments/components/bracket-tree-svg/bracket-tree-svg';
 import { ParticipantStatsModal } from '../../../tournaments/components/participant-stats-modal/participant-stats-modal';
-import type { TournamentStageNode } from '../../../tournaments/models/tournament.model';
+import type { MatchNode, TournamentStageNode } from '../../../tournaments/models/tournament.model';
 import {
   formatSetSummary,
   MATCH_STATUS_LABELS,
@@ -32,6 +33,7 @@ type DetailTab = 'inscriptions' | 'groups' | 'global' | 'brackets' | 'my-matches
     RouterLink,
     BracketTreeSvg,
     ParticipantStatsModal,
+    MatchDetailModal,
     AppIcon,
     AppSkeleton,
     EmptyState,
@@ -50,6 +52,11 @@ export class PortalTournamentDetail implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly activeTab = signal<DetailTab>('inscriptions');
   readonly statsParKey = signal<number | null>(null);
+  readonly selectedMatchCtx = signal<{
+    match: MatchNode;
+    stageName: string;
+    groupName: string;
+  } | null>(null);
 
   readonly modalityLabels = MODALITY_LABELS;
   readonly statusLabels = TOURNAMENT_STATUS_LABELS;
@@ -96,6 +103,68 @@ export class PortalTournamentDetail implements OnInit {
         );
       },
     });
+  }
+
+  stageFormatFor(stageKey: number): string {
+    return (
+      this.detail()?.graph.stages.find((s) => s.tournamentStageKey === stageKey)?.format ?? ''
+    );
+  }
+
+  matchesForGroup(groupStageKey: number): MatchNode[] {
+    const raw =
+      this.detail()?.graph.stages.find((s) => s.tournamentStageKey === groupStageKey)?.matches ?? [];
+    return [...raw].sort(
+      (a, b) =>
+        a.roundNumber - b.roundNumber ||
+        a.matchOrder - b.matchOrder ||
+        a.matchKey - b.matchKey,
+    );
+  }
+
+  matrixMatch(groupStageKey: number, rowParKey: number, colParKey: number): MatchNode | null {
+    if (rowParKey === colParKey) return null;
+    return (
+      this.matchesForGroup(groupStageKey).find((m) => {
+        const keys = m.slots.map((s) => s.participationKey);
+        return keys.includes(rowParKey) && keys.includes(colParKey);
+      }) ?? null
+    );
+  }
+
+  matrixLabel(m: MatchNode | null, rowParKey: number): string {
+    if (!m) return '—';
+    if (m.isBye || m.status === 'BYE') return 'BYE';
+    if (m.sets.length > 0) {
+      const isSlot1 = m.slots[0]?.participationKey === rowParKey;
+      return [...m.sets]
+        .sort((a, b) => a.setNumber - b.setNumber)
+        .map((s) =>
+          isSlot1
+            ? `${s.gamesPlayerOne}-${s.gamesPlayerTwo}`
+            : `${s.gamesPlayerTwo}-${s.gamesPlayerOne}`,
+        )
+        .join(' ');
+    }
+    return m.status === 'WALKOVER' ? 'WO' : m.status === 'RETIRED' ? 'RET' : 'vs';
+  }
+
+  matrixOutcomeClass(m: MatchNode | null, rowParKey: number): string {
+    if (!m || m.winnerParticipationKey == null) return 'is-pending';
+    return m.winnerParticipationKey === rowParKey ? 'is-win' : 'is-loss';
+  }
+
+  isSlotWinner(m: MatchNode, slotIndex: 0 | 1): boolean {
+    const pk = m.slots[slotIndex]?.participationKey;
+    return pk != null && m.winnerParticipationKey === pk;
+  }
+
+  openMatchDetail(match: MatchNode, stageName: string, groupName = ''): void {
+    this.selectedMatchCtx.set({ match, stageName, groupName });
+  }
+
+  closeMatchDetail(): void {
+    this.selectedMatchCtx.set(null);
   }
 
   logoSrc(): string {

@@ -27,7 +27,7 @@
   } @else if (errorMessage(); as errMsg) {
     <app-error-state [message]="errMsg" (retry)="retry.emit()" />
   } @else if (summary().total === 0) {
-    <p class="ui-muted mh-empty">Aún no hay partidos registrados para este jugador.</p>
+    <p class="ui-muted mh-empty">Aún no hay partidos finalizados registrados para este jugador.</p>
   } @else {
     <div class="mh-filters" role="group" aria-label="Filtrar partidos por resultado">
       <button type="button" class="mh-chip" [class.active]="outcomeFilter() === 'ALL'" (click)="outcomeFilter.set('ALL')">
@@ -38,9 +38,6 @@
       </button>
       <button type="button" class="mh-chip is-loss" [class.active]="outcomeFilter() === 'LOSS'" (click)="outcomeFilter.set('LOSS')">
         Derrotas <span>{{ summary().lost }}</span>
-      </button>
-      <button type="button" class="mh-chip is-pending" [class.active]="outcomeFilter() === 'PENDING'" (click)="outcomeFilter.set('PENDING')">
-        Pendientes <span>{{ summary().pending }}</span>
       </button>
     </div>
 

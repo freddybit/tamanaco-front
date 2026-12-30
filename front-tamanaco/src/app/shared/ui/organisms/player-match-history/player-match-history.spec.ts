@@ -103,7 +103,7 @@ describe('PlayerMatchHistory', () => {
     }).compileComponents();
   });
 
-  it('renders matches, doubles partner, tournament links, active/inactive opponent links, and zero PDF buttons', () => {
+  it('excludes pending matches and renders doubles partner, tournament links, active/inactive opponent links, and zero PDF buttons', () => {
     const fixture = TestBed.createComponent(PlayerMatchHistory);
     fixture.componentRef.setInput('history', SAMPLE_HISTORY);
     fixture.componentRef.setInput('tournamentRoutePrefix', '/portal/tournaments');
@@ -111,7 +111,10 @@ describe('PlayerMatchHistory', () => {
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelectorAll('.mh-item').length).toBe(3);
+    // PENDING match (matchKey: 3) is excluded — only 2 finished matches shown
+    expect(el.querySelectorAll('.mh-item').length).toBe(2);
+    expect(el.textContent).not.toContain('Pendientes');
+    expect(el.textContent).not.toContain('Por definir');
     expect(el.textContent).toContain('Copa Tamanaco');
     expect(el.textContent).toContain('Dobles');
     expect(el.textContent).toContain('7-6(4), 6-4');
@@ -150,16 +153,16 @@ describe('PlayerMatchHistory', () => {
     expect(el.querySelectorAll('.mh-item').length).toBe(1);
     expect(el.textContent).toContain('Victoria');
 
-    // Reset to ALL and filter by tournament 101
+    // Reset to ALL and filter by tournament 101 (only 1 finished match in 101)
     el.querySelector<HTMLButtonElement>('.mh-chip')?.click();
     tourSelect!.value = '101';
     tourSelect!.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    expect(el.querySelectorAll('.mh-item').length).toBe(2);
+    expect(el.querySelectorAll('.mh-item').length).toBe(1);
     expect(el.querySelector('.mh-list')?.textContent).not.toContain('Copa Tamanaco');
   });
 
-  it('renders empty state when there are no matches', () => {
+  it('renders empty state when there are no finished matches', () => {
     const fixture = TestBed.createComponent(PlayerMatchHistory);
     fixture.componentRef.setInput('history', {
       profileKey: 10,
@@ -170,6 +173,6 @@ describe('PlayerMatchHistory', () => {
 
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelectorAll('.mh-item').length).toBe(0);
-    expect(el.textContent).toContain('Aún no hay partidos registrados para este jugador.');
+    expect(el.textContent).toContain('Aún no hay partidos finalizados registrados para este jugador.');
   });
 });

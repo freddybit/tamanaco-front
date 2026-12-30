@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter } from 'rxjs';
@@ -18,6 +18,11 @@ export class PlayerSidebar {
   readonly authService = inject(AuthService);
 
   readonly mobileMenuOpen = signal(false);
+
+  readonly myProfileViewRoute = computed<string | (string | number)[]>(() => {
+    const pk = this.authService.currentUser()?.playerKey;
+    return pk ? ['/portal/players', pk] : '/portal/profile';
+  });
 
   constructor() {
     this.router.events

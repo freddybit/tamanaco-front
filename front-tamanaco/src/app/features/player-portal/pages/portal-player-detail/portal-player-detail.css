@@ -1,5 +1,5 @@
 :host{display:block;width:100%;min-width:0}
-.topbar{display:flex;align-items:center}
+.topbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
 .profile-hero{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;padding:22px;border-radius:var(--radius-lg);color:#fff;box-shadow:var(--shadow-md);background:linear-gradient(135deg,var(--primary-hover),var(--primary))}
 .hero-main{display:flex;align-items:center;gap:16px;min-width:0}
 .hero-avatar{width:84px;height:84px;border-radius:var(--radius-lg);object-fit:cover;object-position:top;border:2px solid #fff6;flex-shrink:0}

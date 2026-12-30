@@ -295,16 +295,16 @@ describe('PlayersService.getPlayerMatchHistory', () => {
       doubleKeys: [77],
     });
     expect(res.summary).toEqual({
-      total: 6,
+      total: 4,
       played: 4,
       won: 2,
       lost: 2,
-      pending: 1,
-      byes: 1,
+      pending: 0,
+      byes: 0,
     });
 
-    // Reverse-chronological ordering with nulls last
-    expect(res.matches.map((m) => m.matchKey)).toEqual([3, 2, 1, 4, 5, 6]);
+    // Only finished non-BYE matches, reverse-chronological ordering
+    expect(res.matches.map((m) => m.matchKey)).toEqual([3, 2, 1, 4]);
 
     const doublesWin = res.matches[0];
     expect(doublesWin.outcome).toBe('WIN');
@@ -334,16 +334,6 @@ describe('PlayersService.getPlayerMatchHistory', () => {
     const retLoss = res.matches[3];
     expect(retLoss.outcome).toBe('LOSS');
     expect(retLoss.scoreFormatted).toBe('2-5 (Ret.)');
-
-    const byeMatch = res.matches[4];
-    expect(byeMatch.outcome).toBe('BYE');
-    expect(byeMatch.scoreFormatted).toBe('BYE');
-    expect(byeMatch.opponentLabel).toBe('BYE');
-
-    const pendingMatch = res.matches[5];
-    expect(pendingMatch.outcome).toBe('PENDING');
-    expect(pendingMatch.scoreFormatted).toBe('—');
-    expect(pendingMatch.matchDate).toBeNull();
 
     // Strict privacy check: zero private/financial fields anywhere
     const serialized = JSON.stringify(res);

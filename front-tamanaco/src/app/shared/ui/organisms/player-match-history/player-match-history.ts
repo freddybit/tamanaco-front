@@ -9,7 +9,7 @@ import type {
   PlayerMatchHistoryResponse,
 } from '../../../models/player-portal.model';
 
-type OutcomeFilter = 'ALL' | 'WIN' | 'LOSS' | 'PENDING';
+type OutcomeFilter = 'ALL' | 'WIN' | 'LOSS';
 
 @Component({
   selector: 'app-player-match-history',
@@ -34,21 +34,29 @@ export class PlayerMatchHistory {
   readonly outcomeFilter = signal<OutcomeFilter>('ALL');
   readonly selectedTourKey = signal<number | null>(null);
 
-  readonly summary = computed(
-    () =>
-      this.history()?.summary ?? {
-        total: 0,
-        played: 0,
-        won: 0,
-        lost: 0,
-        pending: 0,
-        byes: 0,
-      },
+  readonly finishedMatches = computed<PlayerMatchHistoryItem[]>(() =>
+    (this.history()?.matches ?? []).filter((m) => m.outcome === 'WIN' || m.outcome === 'LOSS'),
   );
+
+  readonly summary = computed(() => {
+    const items = this.finishedMatches();
+    let won = 0;
+    let lost = 0;
+    for (const m of items) {
+      if (m.outcome === 'WIN') won += 1;
+      else if (m.outcome === 'LOSS') lost += 1;
+    }
+    return {
+      total: items.length,
+      played: items.length,
+      won,
+      lost,
+    };
+  });
 
   readonly tournamentOptions = computed(() => {
     const map = new Map<number, string>();
-    for (const m of this.history()?.matches ?? []) {
+    for (const m of this.finishedMatches()) {
       if (m.tourKey > 0 && !map.has(m.tourKey)) {
         map.set(m.tourKey, m.tourName);
       }
@@ -59,7 +67,7 @@ export class PlayerMatchHistory {
   });
 
   readonly filteredMatches = computed<PlayerMatchHistoryItem[]>(() => {
-    const items = this.history()?.matches ?? [];
+    const items = this.finishedMatches();
     const outcome = this.outcomeFilter();
     const tourKey = this.selectedTourKey();
     return items.filter((m) => {

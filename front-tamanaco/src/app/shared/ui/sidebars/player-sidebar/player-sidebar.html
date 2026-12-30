@@ -66,7 +66,7 @@
     </li>
 
     <li class="user-card">
-      <a routerLink="/portal/profile" routerLinkActive="active-link" title="Mi Perfil" (click)="closeMobileMenu()">
+      <a [routerLink]="myProfileViewRoute()" routerLinkActive="active-link" [routerLinkActiveOptions]="{ exact: true }" title="Ver mi ficha deportiva" (click)="closeMobileMenu()">
         <app-icon name="user-circle" [size]="20" />
         <div class="user-btn">
           <strong>{{ authService.displayName() }}</strong>
@@ -90,7 +90,7 @@
     </li>
 
     <li>
-      <a routerLink="/portal/players" routerLinkActive="active-link" title="Directorio de Jugadores" (click)="closeMobileMenu()">
+      <a routerLink="/portal/players" routerLinkActive="active-link" [routerLinkActiveOptions]="{ exact: true }" title="Directorio de Jugadores" (click)="closeMobileMenu()">
         <app-icon name="users" [size]="20" />
         <span>Directorio</span>
       </a>

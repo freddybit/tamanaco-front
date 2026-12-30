@@ -1,6 +1,7 @@
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthService } from '../../../auth/services/auth.service';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
@@ -20,12 +21,19 @@ import { PlayerPortalService } from '../../services/player-portal.service';
 })
 export class PortalPlayerDetail implements OnInit {
   private readonly portalService = inject(PlayerPortalService);
+  private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly player = signal<DirectoryPlayerDetail | null>(null);
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
+
+  readonly isOwnProfile = computed(() => {
+    const pk = this.player()?.profileKey;
+    const myPk = this.authService.currentUser()?.playerKey;
+    return pk != null && myPk != null && pk === myPk;
+  });
 
   readonly matchHistory = signal<PlayerMatchHistoryResponse | null>(null);
   readonly isLoadingMatches = signal<boolean>(false);

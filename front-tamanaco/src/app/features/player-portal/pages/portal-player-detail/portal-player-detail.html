@@ -4,6 +4,12 @@
       <app-icon name="arrow-left" [size]="15" />
       <span>Volver al directorio</span>
     </a>
+    @if (isOwnProfile()) {
+      <a routerLink="/portal/profile" class="ui-btn ui-btn-secondary ui-btn-sm">
+        <app-icon name="shield" [size]="15" />
+        <span>Editar perfil y seguridad</span>
+      </a>
+    }
   </div>
 
   @if (isLoading()) {
@@ -19,7 +25,7 @@
           <div class="hero-avatar avatar-fallback">{{ getInitials(p.fullName) }}</div>
         }
         <div class="hero-meta">
-          <p class="ui-eyebrow">Ficha deportiva pública</p>
+          <p class="ui-eyebrow">{{ isOwnProfile() ? 'Mi ficha deportiva' : 'Ficha deportiva pública' }}</p>
           <h1>{{ p.fullName }}</h1>
           <div class="hero-tags">
             <span class="hero-tag">{{ p.sex }}</span>

@@ -18,6 +18,7 @@ describe('PlayerSidebar (SPEC-039)', () => {
         {
           provide: AuthService,
           useValue: {
+            currentUser: signal({ playerKey: 101 }),
             displayName: signal('Carlos Mendoza'),
             primaryRole: signal('Jugador'),
             logout: logoutSpy,
@@ -39,6 +40,12 @@ describe('PlayerSidebar (SPEC-039)', () => {
     expect(el.textContent).toContain('Directorio');
     expect(el.textContent).toContain('Mi Estado de Cuenta');
     expect(el.textContent).toContain('Mi Perfil y Seguridad');
+
+    const userCardLink = el.querySelector('.user-card a') as HTMLAnchorElement;
+    expect(userCardLink.getAttribute('href')).toBe('/portal/players/101');
+    const links = Array.from(el.querySelectorAll('aside a')) as HTMLAnchorElement[];
+    const securityLink = links.find((a) => a.textContent?.includes('Mi Perfil y Seguridad'));
+    expect(securityLink?.getAttribute('href')).toBe('/portal/profile');
 
     const bottomLinks = Array.from(el.querySelectorAll('.mob-bottom-nav a')) as HTMLAnchorElement[];
     expect(bottomLinks.map((a) => a.getAttribute('href'))).toEqual([

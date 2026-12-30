@@ -21,6 +21,22 @@
 
 ---
 
+## 2026-12-29 — [SPEC-039] Pulido UX del Portal del Jugador: Historial Finalizado, Ficha Propia, Tablas con Color y Modal de Partido
+- **Equipo / Fase**: Implementación Backend + Frontend + Tests (sobre `feature/SPEC-039-player-portal-core`, sin cambios DDL)
+- **Cambios realizados**:
+  - **1. Historial solo ganados/perdidos**: `PlayersService.getPlayerMatchHistory()` excluye `PENDING` y `BYE` (solo devuelve `WIN`/`LOSS`); `app-player-match-history` filtra defensivamente a `WIN`/`LOSS`, elimina el chip `Pendientes` y usa 3 columnas uniformes en móvil (`≤ 640px`). Specs actualizadas (`player-match-history.spec.ts` back y front).
+  - **2. Icono de perfil → ficha deportiva (solo lectura)**: `.user-card` en `PlayerSidebar` navega a `/portal/players/:myPlayerKey` (con `exact: true` también en `Directorio` para evitar doble highlight); `portal-player-detail` muestra el eyebrow `"Mi ficha deportiva"` y el botón `"Editar perfil y seguridad"` (`→ /portal/profile`) solo en la ficha propia.
+  - **3. Tablas de torneos con color dinámico**: clases compartidas `.tour-themed-card`, `.tour-card-head`, `.tour-mx-table` y `.tour-mx-btn` centralizadas en `src/styles.css` (respetando `anyComponentStyle < 4.00 kB`) aplicadas a `Inscritos`, `Grupos`, `Tabla General`, matriz cruzada y tabla de partidos en `portal-tournament-detail`.
+  - **4. Matriz cruzada, tabla de partidos y modal de detalle solo lectura**: nuevo organismo `app-match-detail-modal` (muestra estado, ganador, fecha/cancha, tabla set a set con tie-breaks/super TB, totales de sets y games; **0 botones de edición o PDF**); agregado `allowInspect` en `BracketTreeSvg`; debajo de cada tabla de grupo se muestran la matriz cruzada (`ROUND_ROBIN`) y la tabla de partidos, ambas interactivas abriendo el modal (al igual que `Mis Partidos` y las llaves).
+- **Verificación**:
+  - `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (`40/40` tablas, `57/57` FKs, `0` errores).
+  - `nest build`: exit `0` | Jest Backend: **`45/45` suites, `257/257` tests PASSED**.
+  - `tsc --noEmit`: exit `0` | `ng build --configuration production`: exit `0` (**`809.44 kB`** inicial, **`0` warnings `anyComponentStyle`**, `6` rutas SSR prerenderizadas).
+  - Vitest Frontend (4 suites afectadas/nuevas): **`4/4` suites, `9/9` tests PASSED** (`match-detail-modal.spec.ts`, `player-match-history.spec.ts`, `player-sidebar.spec.ts`, `portal-tournament-detail.spec.ts`).
+- **Pendientes / Bloqueos**: **Pendiente aprobación de Gate 3 (`SPEC-039`)** para ejecutar `sql/apply-player-portal-update.sql` en Neon, `git push` y abrir PR hacia `dev`.
+
+---
+
 ## 2026-12-29 — [SPEC-039] Historial de Partidos Multi-Torneo en Perfiles de Jugador (Singles y Dobles)
 - **Equipo / Fase**: Equipo 3 (Implementación Backend + Frontend + Tests) — sobre la rama `feature/SPEC-039-player-portal-core` (sin cambios DDL)
 - **Rama**: `feature/SPEC-039-player-portal-core`

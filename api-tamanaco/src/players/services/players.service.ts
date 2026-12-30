@@ -1075,28 +1075,24 @@ async create(
         scoreFormatted = 'Retiro';
       }
 
-      let outcome: 'WIN' | 'LOSS' | 'PENDING' | 'BYE' = 'PENDING';
-      if (isBye) {
-        outcome = 'BYE';
-        byes += 1;
-      } else if (isTerminal) {
-        let didWin: boolean;
-        if (m.winnerParticipation) {
-          didWin =
-            m.winnerParticipation.player_profileKey === playerKey ||
-            (m.winnerParticipation.double_doubleKey != null &&
-              doubleKeySet.has(m.winnerParticipation.double_doubleKey));
-        } else {
-          didWin = setsFor > setsAgainst;
-        }
-        outcome = didWin ? 'WIN' : 'LOSS';
-        if (didWin) {
-          won += 1;
-        } else {
-          lost += 1;
-        }
+      if (isBye || !isTerminal) {
+        continue;
+      }
+
+      let didWin: boolean;
+      if (m.winnerParticipation) {
+        didWin =
+          m.winnerParticipation.player_profileKey === playerKey ||
+          (m.winnerParticipation.double_doubleKey != null &&
+            doubleKeySet.has(m.winnerParticipation.double_doubleKey));
       } else {
-        pending += 1;
+        didWin = setsFor > setsAgainst;
+      }
+      const outcome: 'WIN' | 'LOSS' = didWin ? 'WIN' : 'LOSS';
+      if (didWin) {
+        won += 1;
+      } else {
+        lost += 1;
       }
 
       const stage = m.tournamentStage;
