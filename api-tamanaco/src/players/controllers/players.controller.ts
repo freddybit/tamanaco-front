@@ -55,6 +55,12 @@ export class PlayersController {
     return this.playersService.getMyProfile(user);
   }
 
+  @RequirePermissions('players:read_self')
+  @Get('me/matches')
+  getMyMatches(@CurrentUser() user?: AuthUserDto) {
+    return this.playersService.getMyMatchHistory(user);
+  }
+
   @RequirePermissions('players:update_self')
   @Patch('me')
   updateMyProfile(
@@ -80,9 +86,33 @@ export class PlayersController {
   }
 
   @RequireAnyPermission('players:read_directory', 'players:read')
+  @Get('directory/:id/matches')
+  getDirectoryMatches(@Param('id', ParseIntPipe) id: number) {
+    return this.playersService.getPlayerMatchHistory(id, { requireActive: true });
+  }
+
+  @RequireAnyPermission('players:read_directory', 'players:read')
   @Get('directory/:id')
   getDirectoryProfile(@Param('id', ParseIntPipe) id: number) {
     return this.playersService.getDirectoryProfile(id);
+  }
+
+  @RequireAnyPermission('players:read', 'players:read_self')
+  @Get(':id/matches')
+  getPlayerMatches(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user?: AuthUserDto,
+  ) {
+    if (
+      user &&
+      !user.permissions.includes('players:read') &&
+      user.playerKey !== id
+    ) {
+      throw new ForbiddenException(
+        'Solo puedes consultar tu propio historial de partidos.',
+      );
+    }
+    return this.playersService.getPlayerMatchHistory(id, { requireActive: false });
   }
 
   @RequireAnyPermission('players:read', 'players:read_self')

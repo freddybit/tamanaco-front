@@ -17,15 +17,19 @@ import {
   type ImageUploadStatus,
 } from '../../../../shared/ui/molecules/image-upload-field/image-upload-field';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
+import { PlayerMatchHistory } from '../../../../shared/ui/organisms/player-match-history/player-match-history';
 import { AuthService } from '../../../auth/services/auth.service';
-import type { MyPlayerProfile } from '../../../../shared/models/player-portal.model';
+import type {
+  MyPlayerProfile,
+  PlayerMatchHistoryResponse,
+} from '../../../../shared/models/player-portal.model';
 import {
   PlayerPortalService,
   type SimpleClubOption,
   type SimplePlaceOption,
 } from '../../services/player-portal.service';
 
-type ProfileTab = 'sports' | 'security';
+type ProfileTab = 'sports' | 'history' | 'security';
 
 interface PhotoState {
   status: ImageUploadStatus;
@@ -39,6 +43,7 @@ interface PhotoState {
     ReactiveFormsModule,
     ImageUploadField,
     FinanceModal,
+    PlayerMatchHistory,
     AppIcon,
     AppSkeleton,
     ErrorState,
@@ -60,6 +65,11 @@ export class PortalProfile implements OnInit {
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
   readonly activeTab = signal<ProfileTab>('sports');
+
+  readonly matchHistory = signal<PlayerMatchHistoryResponse | null>(null);
+  readonly isLoadingMatches = signal<boolean>(false);
+  readonly matchesError = signal<string | null>(null);
+  readonly matchesLoaded = signal<boolean>(false);
 
   readonly isSavingProfile = signal<boolean>(false);
   readonly isSavingEmail = signal<boolean>(false);
@@ -147,6 +157,33 @@ export class PortalProfile implements OnInit {
 
   ngOnInit(): void {
     this.loadData();
+  }
+
+  selectTab(tab: ProfileTab): void {
+    this.activeTab.set(tab);
+    if (tab === 'history' && !this.matchesLoaded()) {
+      this.loadMyMatches();
+    }
+  }
+
+  loadMyMatches(force = false): void {
+    if (this.isLoadingMatches()) return;
+    if (this.matchesLoaded() && !force) return;
+    this.isLoadingMatches.set(true);
+    this.matchesError.set(null);
+    this.portalService.getMyMatches().subscribe({
+      next: (data) => {
+        this.matchHistory.set(data);
+        this.matchesLoaded.set(true);
+        this.isLoadingMatches.set(false);
+      },
+      error: (err) => {
+        this.isLoadingMatches.set(false);
+        this.matchesError.set(
+          err?.error?.message || 'No se pudo cargar tu historial de partidos.',
+        );
+      },
+    });
   }
 
   loadData(): void {

@@ -14,10 +14,13 @@
     <app-skeleton variant="form" [rows]="6" />
   } @else if (profile(); as p) {
     <nav class="ui-tabs" role="tablist">
-      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'sports'" (click)="activeTab.set('sports')">
+      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'sports'" (click)="selectTab('sports')">
         Datos deportivos
       </button>
-      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'security'" (click)="activeTab.set('security')">
+      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'history'" (click)="selectTab('history')">
+        Historial de partidos
+      </button>
+      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'security'" (click)="selectTab('security')">
         Seguridad y baja
       </button>
     </nav>
@@ -144,6 +147,16 @@
           </button>
         </div>
       </form>
+    } @else if (activeTab() === 'history') {
+      <app-player-match-history
+        [history]="matchHistory()"
+        [isLoading]="isLoadingMatches()"
+        [errorMessage]="matchesError()"
+        tournamentRoutePrefix="/portal/tournaments"
+        playerRoutePrefix="/portal/players"
+        title="Mi historial de partidos"
+        (retry)="loadMyMatches(true)"
+      />
     } @else {
       <div class="prof-stack">
         <section class="ui-card prof-sec">

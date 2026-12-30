@@ -8,6 +8,7 @@ import type {
   DirectoryPlayerDetail,
   DirectoryPlayerSummary,
   MyPlayerProfile,
+  PlayerMatchHistoryResponse,
   PortalTournamentDetail,
   PortalTournamentSummary,
   UpdateMyEmailPayload,
@@ -71,6 +72,16 @@ export class PlayerPortalService {
 
   getDirectoryPlayer(profileKey: number): Observable<DirectoryPlayerDetail> {
     return this.http.get<DirectoryPlayerDetail>(`${this.apiUrl}/players/directory/${profileKey}`);
+  }
+
+  getDirectoryPlayerMatches(profileKey: number): Observable<PlayerMatchHistoryResponse> {
+    return this.http.get<PlayerMatchHistoryResponse>(
+      `${this.apiUrl}/players/directory/${profileKey}/matches`,
+    );
+  }
+
+  getMyMatches(): Observable<PlayerMatchHistoryResponse> {
+    return this.http.get<PlayerMatchHistoryResponse>(`${this.apiUrl}/players/me/matches`);
   }
 
   getMyTournaments(): Observable<PortalTournamentSummary[]> {

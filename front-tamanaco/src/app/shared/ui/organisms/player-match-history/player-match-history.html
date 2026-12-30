@@ -1,0 +1,112 @@
+<section class="ui-card mh-card">
+  <header class="mh-head">
+    <div class="mh-title-row">
+      <app-icon name="trophy" [size]="17" />
+      <h2 class="ui-section-title">{{ title() }}</h2>
+      @if (!isLoading() && !errorMessage()) {
+        <span class="ui-badge ui-badge-info mh-count">{{ summary().total }}</span>
+      }
+    </div>
+    @if (tournamentOptions().length >= 2 && !isLoading() && !errorMessage()) {
+      <select
+        class="ui-select mh-tour-select"
+        [value]="selectedTourKey() ?? ''"
+        aria-label="Filtrar por torneo"
+        (change)="onTournamentChange($event)"
+      >
+        <option value="">Todos los torneos</option>
+        @for (t of tournamentOptions(); track t.tourKey) {
+          <option [value]="t.tourKey">{{ t.tourName }}</option>
+        }
+      </select>
+    }
+  </header>
+
+  @if (isLoading()) {
+    <app-skeleton variant="cards" [count]="3" />
+  } @else if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="retry.emit()" />
+  } @else if (summary().total === 0) {
+    <p class="ui-muted mh-empty">Aún no hay partidos registrados para este jugador.</p>
+  } @else {
+    <div class="mh-filters" role="group" aria-label="Filtrar partidos por resultado">
+      <button type="button" class="mh-chip" [class.active]="outcomeFilter() === 'ALL'" (click)="outcomeFilter.set('ALL')">
+        Todos <span>{{ summary().total }}</span>
+      </button>
+      <button type="button" class="mh-chip is-win" [class.active]="outcomeFilter() === 'WIN'" (click)="outcomeFilter.set('WIN')">
+        Victorias <span>{{ summary().won }}</span>
+      </button>
+      <button type="button" class="mh-chip is-loss" [class.active]="outcomeFilter() === 'LOSS'" (click)="outcomeFilter.set('LOSS')">
+        Derrotas <span>{{ summary().lost }}</span>
+      </button>
+      <button type="button" class="mh-chip is-pending" [class.active]="outcomeFilter() === 'PENDING'" (click)="outcomeFilter.set('PENDING')">
+        Pendientes <span>{{ summary().pending }}</span>
+      </button>
+    </div>
+
+    @if (filteredMatches().length === 0) {
+      <p class="ui-muted mh-empty">No hay partidos que coincidan con el filtro seleccionado.</p>
+    } @else {
+      <ul class="mh-list">
+        @for (m of filteredMatches(); track m.matchKey) {
+          <li class="mh-item">
+            <div class="mh-main">
+              <div class="mh-meta">
+                <span
+                  class="ui-badge"
+                  [class.ui-badge-success]="m.outcome === 'WIN'"
+                  [class.ui-badge-danger]="m.outcome === 'LOSS'"
+                  [class.ui-badge-warning]="m.outcome === 'PENDING'"
+                  [class.ui-badge-neutral]="m.outcome === 'BYE'"
+                >
+                  {{ outcomeLabel(m.outcome) }}
+                </span>
+                <a class="mh-tour-link" [routerLink]="[tournamentRoutePrefix(), m.tourKey]">{{ m.tourName }}</a>
+                <span class="mh-sep">·</span>
+                <span class="mh-stage">{{ m.stageName }} · R{{ m.roundNumber }}</span>
+                <span class="ui-badge ui-badge-neutral mh-mod">{{ modalityLabel(m.modality) }}</span>
+                @if (m.matchDate) {
+                  <span class="mh-date">{{ m.matchDate | date: 'dd/MM/yyyy' : 'UTC' }}</span>
+                }
+              </div>
+
+              <div class="mh-matchup">
+                <span class="mh-vs">vs</span>
+                @if (m.opponents.length > 0) {
+                  @for (opp of m.opponents; track opp.profileKey; let last = $last) {
+                    @if (playerRoutePrefix() && opp.isActive) {
+                      <a class="mh-person-link" [routerLink]="[playerRoutePrefix()!, opp.profileKey]">{{ opp.fullName }}</a>
+                    } @else {
+                      <span class="mh-person">{{ opp.fullName }}</span>
+                    }
+                    @if (!last) { <span class="mh-sep">/</span> }
+                  }
+                } @else {
+                  <span class="mh-person">{{ m.opponentLabel }}</span>
+                }
+              </div>
+
+              @if (m.partner; as pt) {
+                <div class="mh-partner">
+                  Pareja:
+                  @if (playerRoutePrefix() && pt.isActive) {
+                    <a class="mh-person-link" [routerLink]="[playerRoutePrefix()!, pt.profileKey]">{{ pt.fullName }}</a>
+                  } @else {
+                    <span>{{ pt.fullName }}</span>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="mh-score-box">
+              <strong class="mh-score">{{ m.scoreFormatted }}</strong>
+              @if (m.setsFor + m.setsAgainst > 0) {
+                <span class="mh-subscore">{{ m.setsFor }}-{{ m.setsAgainst }} sets · {{ m.gamesFor }}-{{ m.gamesAgainst }} games</span>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

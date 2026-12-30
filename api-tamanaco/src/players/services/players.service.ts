@@ -22,7 +22,7 @@ import { Player } from '../entities/player.entity';
 import { IdentityDocumentService } from '../../shared/services/identity-document.service';
 import { EmailService } from '../../shared/services/email.service';
 import { PhoneService } from '../../shared/services/phone.service';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource, In, QueryFailedError } from 'typeorm';
 import { StatsService } from '../../shared/services/stats.service';
 import { PlayerClub } from '../../shared/entities/player-club.entity';
 import { PlayerTennisCategory } from '../../tennis-categories/entities/player-tennis-category.entity';
@@ -33,11 +33,61 @@ import { Email } from '../../shared/entities/email.entity';
 import { Phone } from '../../shared/entities/phone.entity';
 import { IdentityDocument } from '../../shared/entities/identity-document.entity';
 import { Profile } from '../../shared/entities/profile.entity';
+import { PlayerDouble } from '../entities/player-double.entity';
+import { Match } from '../../tournaments/entities/match.entity';
+import { PlayerMatch } from '../../tournaments/entities/player-match.entity';
+import { TERMINAL_MATCH_STATUSES } from '../../tournaments/interfaces/tournament.interfaces';
+import { latestMatchStatusName } from '../../tournaments/utils/tournament-helpers.util';
 
 export type PlayerWithPhotoUrls = Player & {
   photoOneUrl: string | null;
   photoTwoUrl: string | null;
 };
+
+export interface PlayerMatchHistoryPerson {
+  profileKey: number;
+  fullName: string;
+  isActive: boolean;
+}
+
+export interface PlayerMatchHistoryItem {
+  matchKey: number;
+  tourKey: number;
+  tourName: string;
+  modality: string;
+  stageKey: number;
+  stageName: string;
+  stageFormat: string;
+  roundNumber: number;
+  matchOrder: number;
+  matchDate: string | null;
+  status: string;
+  outcome: 'WIN' | 'LOSS' | 'PENDING' | 'BYE';
+  isBye: boolean;
+  isWalkover: boolean;
+  isRetired: boolean;
+  partner: PlayerMatchHistoryPerson | null;
+  opponents: PlayerMatchHistoryPerson[];
+  opponentLabel: string;
+  scoreFormatted: string;
+  setsFor: number;
+  setsAgainst: number;
+  gamesFor: number;
+  gamesAgainst: number;
+}
+
+export interface PlayerMatchHistoryResponse {
+  profileKey: number;
+  summary: {
+    total: number;
+    played: number;
+    won: number;
+    lost: number;
+    pending: number;
+    byes: number;
+  };
+  matches: PlayerMatchHistoryItem[];
+}
 
 @Injectable()
 export class PlayersService {
@@ -817,5 +867,298 @@ async create(
       throw new NotFoundException('No se encontró un jugador activo en el directorio.');
     }
     return this.formatDirectoryPlayer(player, true);
+  }
+
+  private formatPublicPerson(player: Player): PlayerMatchHistoryPerson {
+    const fullName = [
+      player.firstName,
+      player.secondName,
+      player.firstLastname,
+      player.secondLastname,
+    ]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .join(' ');
+    return {
+      profileKey: player.profileKey,
+      fullName: fullName || `Jugador #${player.profileKey}`,
+      isActive: player.isActive !== false,
+    };
+  }
+
+  async getMyMatchHistory(user?: AuthUserDto): Promise<PlayerMatchHistoryResponse> {
+    const playerKey = this.assertLinkedActivePlayerKey(user);
+    return this.getPlayerMatchHistory(playerKey, { requireActive: true });
+  }
+
+  async getPlayerMatchHistory(
+    playerKey: number,
+    options?: { requireActive?: boolean },
+  ): Promise<PlayerMatchHistoryResponse> {
+    if (options?.requireActive) {
+      const activePlayer = await this.playerRepository.findDirectoryPlayerById(playerKey);
+      if (!activePlayer) {
+        throw new NotFoundException('No se encontró un jugador activo en el directorio.');
+      }
+    } else {
+      const exists = await this.dataSource
+        .getRepository(Player)
+        .existsBy({ profileKey: playerKey });
+      if (!exists) {
+        throw new NotFoundException(`No se encontró un jugador con el ID ${playerKey}`);
+      }
+    }
+
+    const playerDoubles = await this.dataSource.getRepository(PlayerDouble).find({
+      where: { player_profileKey: playerKey },
+      select: { double_doubleKey: true },
+    });
+    const doubleKeys = Array.from(
+      new Set(
+        playerDoubles
+          .map((pd) => pd.double_doubleKey)
+          .filter((k): k is number => typeof k === 'number'),
+      ),
+    );
+    const doubleKeySet = new Set<number>(doubleKeys);
+
+    const pmQb = this.dataSource
+      .getRepository(PlayerMatch)
+      .createQueryBuilder('pm')
+      .select('DISTINCT pm.match_matchKey', 'matchKey')
+      .where('pm.player_profileKey = :playerKey', { playerKey });
+
+    if (doubleKeys.length > 0) {
+      pmQb.orWhere('pm.double_doubleKey IN (:...doubleKeys)', { doubleKeys });
+    }
+
+    const rawRows = await pmQb.getRawMany<{ matchKey: number }>();
+    const matchKeys = Array.from(
+      new Set(
+        rawRows
+          .map((r) => Number(r.matchKey))
+          .filter((k) => Number.isInteger(k) && k > 0),
+      ),
+    );
+
+    if (matchKeys.length === 0) {
+      return {
+        profileKey: playerKey,
+        summary: { total: 0, played: 0, won: 0, lost: 0, pending: 0, byes: 0 },
+        matches: [],
+      };
+    }
+
+    const matches = await this.dataSource.getRepository(Match).find({
+      where: { matchKey: In(matchKeys) },
+      relations: {
+        tournamentStage: {
+          parentStage: true,
+          Tournament: true,
+        },
+        playerMatches: {
+          player: true,
+          double: {
+            playerDoubles: {
+              player: true,
+            },
+          },
+        },
+        sets: true,
+        recordStatusMatches: {
+          matchStatus: true,
+        },
+        winnerParticipation: {
+          double: {
+            playerDoubles: true,
+          },
+        },
+      },
+    });
+
+    const items: PlayerMatchHistoryItem[] = [];
+    let won = 0;
+    let lost = 0;
+    let pending = 0;
+    let byes = 0;
+
+    for (const m of matches) {
+      const pms = m.playerMatches ?? [];
+      const myPm = pms.find(
+        (pm) =>
+          pm.player_profileKey === playerKey ||
+          (pm.double_doubleKey != null && doubleKeySet.has(pm.double_doubleKey)),
+      );
+      if (!myPm) continue;
+
+      const oppPm = pms.find((pm) => pm.slotNumber !== myPm.slotNumber);
+      const isSlot1 = myPm.slotNumber === 1;
+
+      let partner: PlayerMatchHistoryPerson | null = null;
+      if (myPm.double?.playerDoubles) {
+        const partnerPd = myPm.double.playerDoubles.find(
+          (pd) => pd.player && pd.player.profileKey !== playerKey,
+        );
+        if (partnerPd?.player) {
+          partner = this.formatPublicPerson(partnerPd.player);
+        }
+      }
+
+      let opponents: PlayerMatchHistoryPerson[] = [];
+      if (oppPm?.player) {
+        opponents = [this.formatPublicPerson(oppPm.player)];
+      } else if (oppPm?.double?.playerDoubles) {
+        opponents = oppPm.double.playerDoubles
+          .map((pd) => pd.player)
+          .filter((p): p is Player => Boolean(p))
+          .map((p) => this.formatPublicPerson(p))
+          .sort((a, b) => a.fullName.localeCompare(b.fullName, 'es'));
+      }
+
+      const status = latestMatchStatusName(m.recordStatusMatches);
+      const isBye = Boolean(m.isBye) || status === 'BYE';
+      const isWalkover = Boolean(m.isWalkover) || status === 'WALKOVER';
+      const isRetired = Boolean(m.isRetired) || status === 'RETIRED';
+      const isTerminal = TERMINAL_MATCH_STATUSES.has(status) && !isBye;
+
+      const sortedSets = [...(m.sets ?? [])].sort((a, b) => a.setNumber - b.setNumber);
+      let setsFor = 0;
+      let setsAgainst = 0;
+      let gamesFor = 0;
+      let gamesAgainst = 0;
+      const formattedSets: string[] = [];
+
+      for (const st of sortedSets) {
+        const gFor = isSlot1 ? st.gamesPlayerOne : st.gamesPlayerTwo;
+        const gAg = isSlot1 ? st.gamesPlayerTwo : st.gamesPlayerOne;
+        gamesFor += gFor;
+        gamesAgainst += gAg;
+
+        const tFor = isSlot1 ? st.tiePlayerOne : st.tiePlayerTwo;
+        const tAg = isSlot1 ? st.tiePlayerTwo : st.tiePlayerOne;
+
+        if (st.superTieBreak) {
+          if (gFor > gAg || (gFor === gAg && (tFor ?? 0) > (tAg ?? 0))) {
+            setsFor += 1;
+          } else if (gAg > gFor || (gFor === gAg && (tAg ?? 0) > (tFor ?? 0))) {
+            setsAgainst += 1;
+          }
+          formattedSets.push(`[${gFor}-${gAg}]`);
+        } else {
+          if (gFor > gAg) {
+            setsFor += 1;
+          } else if (gAg > gFor) {
+            setsAgainst += 1;
+          } else if (st.tieBreak) {
+            if ((tFor ?? 0) > (tAg ?? 0)) {
+              setsFor += 1;
+            } else if ((tAg ?? 0) > (tFor ?? 0)) {
+              setsAgainst += 1;
+            }
+          }
+          if (st.tieBreak && tFor != null && tAg != null) {
+            formattedSets.push(`${gFor}-${gAg}(${Math.min(tFor, tAg)})`);
+          } else {
+            formattedSets.push(`${gFor}-${gAg}`);
+          }
+        }
+      }
+
+      let scoreFormatted = '—';
+      if (isBye) {
+        scoreFormatted = 'BYE';
+      } else if (formattedSets.length > 0) {
+        const suffix = isWalkover ? ' (W.O.)' : isRetired ? ' (Ret.)' : '';
+        scoreFormatted = `${formattedSets.join(', ')}${suffix}`;
+      } else if (isWalkover) {
+        scoreFormatted = 'W.O.';
+      } else if (isRetired) {
+        scoreFormatted = 'Retiro';
+      }
+
+      let outcome: 'WIN' | 'LOSS' | 'PENDING' | 'BYE' = 'PENDING';
+      if (isBye) {
+        outcome = 'BYE';
+        byes += 1;
+      } else if (isTerminal) {
+        let didWin: boolean;
+        if (m.winnerParticipation) {
+          didWin =
+            m.winnerParticipation.player_profileKey === playerKey ||
+            (m.winnerParticipation.double_doubleKey != null &&
+              doubleKeySet.has(m.winnerParticipation.double_doubleKey));
+        } else {
+          didWin = setsFor > setsAgainst;
+        }
+        outcome = didWin ? 'WIN' : 'LOSS';
+        if (didWin) {
+          won += 1;
+        } else {
+          lost += 1;
+        }
+      } else {
+        pending += 1;
+      }
+
+      const stage = m.tournamentStage;
+      const stageName = stage?.parentStage
+        ? `${stage.parentStage.stageName} · ${stage.stageName}`
+        : stage?.stageName ?? 'Fase';
+      const tournament = stage?.Tournament;
+      const rawDate = myPm.matchDate ?? oppPm?.matchDate ?? null;
+      const matchDate = rawDate ? new Date(rawDate).toISOString() : null;
+      const opponentLabel = isBye
+        ? 'BYE'
+        : opponents.length > 0
+          ? opponents.map((o) => o.fullName).join(' / ')
+          : 'Por definir';
+
+      items.push({
+        matchKey: m.matchKey,
+        tourKey: tournament?.tourKey ?? stage?.tournament_tourKey ?? 0,
+        tourName: tournament?.tourName ?? 'Torneo',
+        modality: tournament?.modality ?? (partner || myPm.double_doubleKey != null ? 'DOUBLES' : 'SINGLES'),
+        stageKey: stage?.tournamentStageKey ?? m.tournamentStage_tournamentStageKey,
+        stageName,
+        stageFormat: stage?.format ?? 'CUSTOM',
+        roundNumber: m.roundNumber,
+        matchOrder: m.matchOrder,
+        matchDate,
+        status,
+        outcome,
+        isBye,
+        isWalkover,
+        isRetired,
+        partner,
+        opponents,
+        opponentLabel,
+        scoreFormatted,
+        setsFor,
+        setsAgainst,
+        gamesFor,
+        gamesAgainst,
+      });
+    }
+
+    items.sort((a, b) => {
+      const timeA = a.matchDate ? new Date(a.matchDate).getTime() : Number.NEGATIVE_INFINITY;
+      const timeB = b.matchDate ? new Date(b.matchDate).getTime() : Number.NEGATIVE_INFINITY;
+      if (timeA !== timeB) return timeB - timeA;
+      if (a.tourKey !== b.tourKey) return b.tourKey - a.tourKey;
+      if (a.roundNumber !== b.roundNumber) return b.roundNumber - a.roundNumber;
+      return b.matchKey - a.matchKey;
+    });
+
+    return {
+      profileKey: playerKey,
+      summary: {
+        total: items.length,
+        played: won + lost,
+        won,
+        lost,
+        pending,
+        byes,
+      },
+      matches: items,
+    };
   }
 }

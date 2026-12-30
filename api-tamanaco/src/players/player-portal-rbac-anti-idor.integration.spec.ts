@@ -111,6 +111,16 @@ describe('SPEC-039 Player Portal RBAC & Anti-IDOR HTTP Matrix', () => {
     tennisCategories: [],
     stats: null,
   });
+  const getMyMatchHistory = jest.fn().mockResolvedValue({
+    profileKey: 101,
+    summary: { total: 1, played: 1, won: 1, lost: 0, pending: 0, byes: 0 },
+    matches: [],
+  });
+  const getPlayerMatchHistory = jest.fn().mockResolvedValue({
+    profileKey: 202,
+    summary: { total: 0, played: 0, won: 0, lost: 0, pending: 0, byes: 0 },
+    matches: [],
+  });
   const getMyTournamentsSummary = jest.fn().mockResolvedValue([{ tourKey: 1, isEnrolled: true }]);
   const getExploreTournaments = jest.fn().mockResolvedValue([{ tourKey: 2, isEnrolled: false }]);
   const getPortalTournamentDetail = jest.fn().mockResolvedValue({
@@ -162,6 +172,8 @@ describe('SPEC-039 Player Portal RBAC & Anti-IDOR HTTP Matrix', () => {
             deactivateMyProfile,
             listDirectory,
             getDirectoryProfile,
+            getMyMatchHistory,
+            getPlayerMatchHistory,
             findAll: jest.fn(),
             findOne: jest.fn(),
             update: jest.fn(),
@@ -319,5 +331,50 @@ describe('SPEC-039 Player Portal RBAC & Anti-IDOR HTTP Matrix', () => {
       .set('x-test-user', 'player')
       .expect(200);
     expect(statsRes.body.players[0].docNumber).toBeNull();
+  });
+
+  it('enforces RBAC and Anti-IDOR on match history routes', async () => {
+    await request(app.getHttpServer())
+      .get('/players/me/matches')
+      .set('x-test-user', 'player')
+      .expect(200);
+    expect(getMyMatchHistory).toHaveBeenCalledWith(USERS.player);
+
+    // ADMIN lacks players:read_self
+    await request(app.getHttpServer())
+      .get('/players/me/matches')
+      .set('x-test-user', 'admin')
+      .expect(403);
+
+    // Directory match history allows PLAYER and ADMIN
+    await request(app.getHttpServer())
+      .get('/players/directory/202/matches')
+      .set('x-test-user', 'player')
+      .expect(200);
+    expect(getPlayerMatchHistory).toHaveBeenCalledWith(202, { requireActive: true });
+
+    await request(app.getHttpServer())
+      .get('/players/directory/202/matches')
+      .set('x-test-user', 'admin')
+      .expect(200);
+
+    // Anti-IDOR: PLAYER cannot read another player's backoffice /players/:id/matches
+    await request(app.getHttpServer())
+      .get('/players/202/matches')
+      .set('x-test-user', 'player')
+      .expect(403);
+
+    // Self allowed on /players/:myId/matches
+    await request(app.getHttpServer())
+      .get('/players/101/matches')
+      .set('x-test-user', 'player')
+      .expect(200);
+    expect(getPlayerMatchHistory).toHaveBeenCalledWith(101, { requireActive: false });
+
+    // ADMIN allowed on any /players/:id/matches
+    await request(app.getHttpServer())
+      .get('/players/202/matches')
+      .set('x-test-user', 'admin')
+      .expect(200);
   });
 });

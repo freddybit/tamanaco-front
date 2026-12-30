@@ -2,6 +2,7 @@ import { inject, Injectable } from "@angular/core";
 import { environment } from "../../../../environments/environment";
 import { HttpClient } from "@angular/common/http";
 import { CreatePlayerPayload, Player } from "../../../shared/models/player.model";
+import type { PlayerMatchHistoryResponse } from "../../../shared/models/player-portal.model";
 import { Observable } from "rxjs";
 
 @Injectable({
@@ -25,6 +26,10 @@ export class PlayersService {
 
   findById(profileKey: number): Observable<Player> {
     return this.http.get<Player>(`${this.endpoint}/${profileKey}`);
+  }
+
+  getPlayerMatches(profileKey: number): Observable<PlayerMatchHistoryResponse> {
+    return this.http.get<PlayerMatchHistoryResponse>(`${this.endpoint}/${profileKey}/matches`);
   }
 
   update(profileKey: number, payload: Partial<CreatePlayerPayload>): Observable<Player> {

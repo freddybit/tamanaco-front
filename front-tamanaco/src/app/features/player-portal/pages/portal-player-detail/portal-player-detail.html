@@ -83,6 +83,16 @@
         </section>
       }
 
+      <app-player-match-history
+        class="span-all"
+        [history]="matchHistory()"
+        [isLoading]="isLoadingMatches()"
+        [errorMessage]="matchesError()"
+        tournamentRoutePrefix="/portal/tournaments"
+        playerRoutePrefix="/portal/players"
+        (retry)="loadMatches(p.profileKey)"
+      />
+
       @if (p.photoTwoUrl) {
         <section class="ui-card detail-sec span-all">
           <h2 class="ui-section-title">Fotografía secundaria</h2>

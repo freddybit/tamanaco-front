@@ -168,3 +168,50 @@ export interface UpdateMyPasswordPayload {
 export interface DeactivateProfilePayload {
   currentPassword: string;
 }
+
+export interface PlayerMatchHistoryPerson {
+  profileKey: number;
+  fullName: string;
+  isActive: boolean;
+}
+
+export interface PlayerMatchHistoryItem {
+  matchKey: number;
+  tourKey: number;
+  tourName: string;
+  modality: string;
+  stageKey: number;
+  stageName: string;
+  stageFormat: string;
+  roundNumber: number;
+  matchOrder: number;
+  matchDate: string | null;
+  status: string;
+  outcome: 'WIN' | 'LOSS' | 'PENDING' | 'BYE';
+  isBye: boolean;
+  isWalkover: boolean;
+  isRetired: boolean;
+  partner: PlayerMatchHistoryPerson | null;
+  opponents: PlayerMatchHistoryPerson[];
+  opponentLabel: string;
+  scoreFormatted: string;
+  setsFor: number;
+  setsAgainst: number;
+  gamesFor: number;
+  gamesAgainst: number;
+}
+
+export interface PlayerMatchHistorySummary {
+  total: number;
+  played: number;
+  won: number;
+  lost: number;
+  pending: number;
+  byes: number;
+}
+
+export interface PlayerMatchHistoryResponse {
+  profileKey: number;
+  summary: PlayerMatchHistorySummary;
+  matches: PlayerMatchHistoryItem[];
+}

@@ -234,5 +234,14 @@
         }
       </div>
     </div>
+
+    <app-player-match-history
+      [history]="matchHistory()"
+      [isLoading]="isLoadingMatches()"
+      [errorMessage]="matchesError()"
+      tournamentRoutePrefix="/backoffice/tournaments"
+      playerRoutePrefix="/backoffice/players"
+      (retry)="loadMatches(p.profileKey)"
+    />
   }
 </article>

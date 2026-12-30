@@ -21,6 +21,29 @@
 
 ---
 
+## 2026-12-29 — [SPEC-039] Historial de Partidos Multi-Torneo en Perfiles de Jugador (Singles y Dobles)
+- **Equipo / Fase**: Equipo 3 (Implementación Backend + Frontend + Tests) — sobre la rama `feature/SPEC-039-player-portal-core` (sin cambios DDL)
+- **Rama**: `feature/SPEC-039-player-portal-core`
+- **Cambios realizados**:
+  - **BD (`sql/`)**: **0 cambios** (reutiliza `Match`, `PlayerMatch`, `Set`, `RecordStatusMatch`, `MatchStatus`, `Participation`, `TournamentStage`, `Tournament`, `Double`, `PlayerDouble`).
+  - **Backend (`api-tamanaco/`)**:
+    - `PlayersService.getPlayerMatchHistory(playerKey, { requireActive })` y `getMyMatchHistory(user)`: consulta multi-torneo (Singles + Dobles via `PlayerDouble`), orienta sets/games/score al slot del jugador (`1` o `2`), formatea tie-breaks y super tie-breaks igual que `StandingsService`, calcula `outcome` (`WIN | LOSS | PENDING | BYE`), maneja `WALKOVER`/`RETIRED`, ordena cronológicamente inverso (`matchDate DESC`, nulls al final) y sanitiza estrictamente la proyección pública (cero correos/teléfonos/cédulas/finanzas; preserva `isActive: false` en rivales/parejas dados de baja).
+    - Endpoints en `PlayersController` (registrados antes de `:id`): `GET /players/me/matches` (`players:read_self`), `GET /players/directory/:id/matches` (`players:read_directory | players:read`, solo jugadores activos) y `GET /players/:id/matches` (`players:read | players:read_self`, con Anti-IDOR estricto).
+    - Tests: nueva suite `api-tamanaco/src/players/services/player-match-history.spec.ts` + casos RBAC/Anti-IDOR en `player-portal-rbac-anti-idor.integration.spec.ts`.
+  - **Frontend (`front-tamanaco/`)**:
+    - Modelos `PlayerMatchHistory*` en `src/app/shared/models/player-portal.model.ts`, métodos en `PlayerPortalService` (`getMyMatches`, `getDirectoryPlayerMatches`) y `PlayersService` (`getPlayerMatches`).
+    - Nuevo organismo reutilizable `app-player-match-history` (`src/app/shared/ui/organisms/player-match-history/`): responsive móvil/desktop, filtros por resultado (`Todos | Victorias | Derrotas | Pendientes`) y por torneo (cuando `≥ 2` torneos), enlaces clicables a torneos y jugadores activos (jugadores inactivos en texto plano), **0 botones PDF**, CSS `< 4.00 kB`.
+    - Integrado en **3 vistas**: `portal-player-detail` (recarga reactiva vía `route.paramMap`), `portal-profile` (nueva pestaña `Historial de partidos` con carga lazy) y backoffice `details-player` (recarga reactiva vía `effect()` sobre `id()`, sin tocar `details-player.css`).
+    - Tests: nuevo `player-match-history.spec.ts` y mock actualizado en `details-player.spec.ts`.
+- **Verificación**:
+  - `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (`40/40` tablas, `57/57` FKs, `0` errores).
+  - `nest build`: exit `0` | Jest Backend: **`45/45` suites, `257/257` tests PASSED**.
+  - `tsc --noEmit`: exit `0` | `ng build --configuration production`: exit `0` (**`807.42 kB`** inicial, **`0` warnings `anyComponentStyle`**, `6` rutas SSR prerenderizadas).
+  - Vitest Frontend: **`68/70` suites, `182/184` tests PASSED** (solo los 2 fallos preexistentes `app.spec.ts` y `players-table.spec.ts`; `player-match-history.spec.ts` y `details-player.spec.ts` en verde).
+- **Pendientes / Bloqueos**: **Pendiente aprobación de Gate 3 (`SPEC-039`)** para ejecutar `sql/apply-player-portal-update.sql` en Neon, `git push` y abrir PR hacia `dev`.
+
+---
+
 ## 2026-12-29 — [SPEC-039] Implementación, Verificación Paralela y SQA en Verde (Portal del Jugador — Core)
 - **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura Ronda 1) y Equipo 4 (SQA Estático y Dinámico Ronda 1) — **Pendiente Gate 3**
 - **Rama / Commits**: `feature/SPEC-039-player-portal-core` (`3a9e665` Gate 2 + `ADR-0009`, `8ffa4eb` SQL + Backend, `f958fab` Frontend)
