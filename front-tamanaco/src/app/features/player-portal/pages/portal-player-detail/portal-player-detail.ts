@@ -35,6 +35,12 @@ export class PortalPlayerDetail implements OnInit {
     return pk != null && myPk != null && pk === myPk;
   });
 
+  readonly winRate = computed(() => {
+    const st = this.player()?.stats;
+    if (!st || !st.matchesPlayed) return 0;
+    return Math.round((st.matchesWon / st.matchesPlayed) * 100);
+  });
+
   readonly matchHistory = signal<PlayerMatchHistoryResponse | null>(null);
   readonly isLoadingMatches = signal<boolean>(false);
   readonly matchesError = signal<string | null>(null);

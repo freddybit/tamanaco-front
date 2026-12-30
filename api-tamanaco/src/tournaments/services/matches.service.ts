@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
@@ -15,6 +16,7 @@ import {
 } from '../entities/match-result-proposal.entity';
 import { StageEngineService } from './stage-engine.service';
 import { ProgressionService } from './progression.service';
+import { PlayerStatsSyncService } from '../../shared/services/player-stats-sync.service';
 import { mapPgError } from '../../payments/utils/pg-error.util';
 import type {
   RecordMatchResultDto,
@@ -28,6 +30,8 @@ export class MatchesService {
     private readonly dataSource: DataSource,
     private readonly stageEngineService: StageEngineService,
     private readonly progressionService: ProgressionService,
+    @Optional()
+    private readonly playerStatsSyncService?: PlayerStatsSyncService,
   ) {}
 
   determineWinnerFromSets(
@@ -269,6 +273,19 @@ export class MatchesService {
       }),
     );
 
+    if (this.playerStatsSyncService) {
+      const affectedPlayerKeys =
+        await this.playerStatsSyncService.extractMatchPlayerKeys(manager, [
+          matchKey,
+        ]);
+      if (affectedPlayerKeys.length > 0) {
+        await this.playerStatsSyncService.syncPlayersStatsWithManager(
+          manager,
+          affectedPlayerKeys,
+        );
+      }
+    }
+
     return {
       matchKey: match.matchKey,
       stageKey: match.tournamentStage_tournamentStageKey,
@@ -402,6 +419,23 @@ export class MatchesService {
           match_matchKey: matchKey,
         }),
       );
+
+      if (
+        this.playerStatsSyncService &&
+        (dto.status === 'PENDING' || dto.status === 'CANCELLED')
+      ) {
+        const affectedPlayerKeys =
+          await this.playerStatsSyncService.extractMatchPlayerKeys(
+            queryRunner.manager,
+            [matchKey],
+          );
+        if (affectedPlayerKeys.length > 0) {
+          await this.playerStatsSyncService.syncPlayersStatsWithManager(
+            queryRunner.manager,
+            affectedPlayerKeys,
+          );
+        }
+      }
 
       await queryRunner.commitTransaction();
       return {

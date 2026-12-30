@@ -110,6 +110,17 @@
       }
 
       <footer class="mdm-footer">
+        @if (canDownloadFlyer()) {
+          <button
+            type="button"
+            class="ui-btn ui-btn-primary ui-btn-sm"
+            [disabled]="downloadingFlyer()"
+            (click)="downloadFlyer.emit(m)"
+          >
+            <app-icon name="download" [size]="14" />
+            <span>{{ downloadingFlyer() ? 'Generando...' : 'Descargar flyer' }}</span>
+          </button>
+        }
         <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="closed.emit()">
           Cerrar
         </button>

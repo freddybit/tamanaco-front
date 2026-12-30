@@ -24,6 +24,10 @@ import { EmailService } from '../../shared/services/email.service';
 import { PhoneService } from '../../shared/services/phone.service';
 import { DataSource, In, QueryFailedError } from 'typeorm';
 import { StatsService } from '../../shared/services/stats.service';
+import {
+  PlayerStatsSyncService,
+  type ComputedPlayerStats,
+} from '../../shared/services/player-stats-sync.service';
 import { PlayerClub } from '../../shared/entities/player-club.entity';
 import { PlayerTennisCategory } from '../../tennis-categories/entities/player-tennis-category.entity';
 import { Account } from '../../payments/entities/account.entity';
@@ -85,6 +89,8 @@ export interface PlayerMatchHistoryResponse {
     lost: number;
     pending: number;
     byes: number;
+    currentWinStreak: number;
+    bestWinStreak: number;
   };
   matches: PlayerMatchHistoryItem[];
 }
@@ -99,6 +105,7 @@ export class PlayersService {
   private readonly phoneService: PhoneService;
   private readonly statsService: StatsService;
   private readonly storageService?: StorageService;
+  private readonly playerStatsSyncService?: PlayerStatsSyncService;
 
   constructor(
     playerRepository: PlayerRepository,
@@ -108,6 +115,7 @@ export class PlayersService {
     statsService: StatsService,
     dataSource: DataSource,
     @Optional() storageService?: StorageService,
+    @Optional() playerStatsSyncService?: PlayerStatsSyncService,
   ) {
     this.playerRepository = playerRepository;
     this.identityDocumentService = identityDocumentService;
@@ -116,6 +124,53 @@ export class PlayersService {
     this.statsService = statsService;
     this.dataSource = dataSource;
     this.storageService = storageService;
+    this.playerStatsSyncService = playerStatsSyncService;
+  }
+
+  private async computeStatsMapSafe(
+    playerKeys: number[],
+  ): Promise<Map<number, ComputedPlayerStats>> {
+    if (
+      !this.playerStatsSyncService ||
+      playerKeys.length === 0 ||
+      !this.dataSource?.manager
+    ) {
+      return new Map();
+    }
+    try {
+      return await this.playerStatsSyncService.computeForPlayers(
+        this.dataSource.manager,
+        playerKeys,
+      );
+    } catch {
+      return new Map();
+    }
+  }
+
+  private applyComputedStatsToPlayer(
+    player: Player | null,
+    computed?: ComputedPlayerStats,
+  ): void {
+    if (!player || !computed) return;
+    const base = (player.stats ?? {
+      statsKey: 0,
+      player_profileKey: player.profileKey,
+      participation_parKey: null,
+    }) as any;
+    player.stats = Object.assign(base, {
+      matchesPlayed: computed.matchesPlayed,
+      matchesWon: computed.matchesWon,
+      matchesLost: computed.matchesLost,
+      averageMatchesWon: computed.averageMatchesWon,
+      setsWon: computed.setsWon,
+      setsLost: computed.setsLost,
+      averageSetsWon: computed.averageSetsWon,
+      gamesWon: computed.gamesWon,
+      gamesLost: computed.gamesLost,
+      averageGamesWon: computed.averageGamesWon,
+      currentWinStreak: computed.currentWinStreak,
+      bestWinStreak: computed.bestWinStreak,
+    });
   }
 
   private resolvePhotoUrl(value: string | null | undefined): string | null {
@@ -361,6 +416,10 @@ async create(
 
   async findById(id: number) {
     const player = await this.playerRepository.findById(id);
+    if (player) {
+      const statsMap = await this.computeStatsMapSafe([player.profileKey]);
+      this.applyComputedStatsToPlayer(player, statsMap.get(player.profileKey));
+    }
     return this.attachPhotoUrls(player);
   }
 
@@ -686,7 +745,11 @@ async create(
     return age >= 0 && age <= 130 ? age : null;
   }
 
-  private formatDirectoryPlayer(player: Player, includeSecondaryPhoto: boolean) {
+  private formatDirectoryPlayer(
+    player: Player,
+    includeSecondaryPhoto: boolean,
+    computed?: ComputedPlayerStats,
+  ) {
     const fullName = [
       player.firstName,
       player.secondName,
@@ -726,17 +789,33 @@ async create(
           rankingName: ptc.tennisCategory.ranking?.name ?? null,
           rankingPosition: ptc.rankingPosition ?? 0,
         })),
-      stats: player.stats
+      stats: computed
         ? {
-            matchesPlayed: player.stats.matchesPlayed,
-            matchesWon: player.stats.matchesWon,
-            matchesLost: player.stats.matchesLost,
-            setsWon: player.stats.setsWon,
-            setsLost: player.stats.setsLost,
-            gamesWon: player.stats.gamesWon,
-            gamesLost: player.stats.gamesLost,
+            matchesPlayed: computed.matchesPlayed,
+            matchesWon: computed.matchesWon,
+            matchesLost: computed.matchesLost,
+            averageMatchesWon: computed.averageMatchesWon,
+            setsWon: computed.setsWon,
+            setsLost: computed.setsLost,
+            gamesWon: computed.gamesWon,
+            gamesLost: computed.gamesLost,
+            currentWinStreak: computed.currentWinStreak,
+            bestWinStreak: computed.bestWinStreak,
           }
-        : null,
+        : player.stats
+          ? {
+              matchesPlayed: player.stats.matchesPlayed,
+              matchesWon: player.stats.matchesWon,
+              matchesLost: player.stats.matchesLost,
+              averageMatchesWon: Number(player.stats.averageMatchesWon ?? 0),
+              setsWon: player.stats.setsWon,
+              setsLost: player.stats.setsLost,
+              gamesWon: player.stats.gamesWon,
+              gamesLost: player.stats.gamesLost,
+              currentWinStreak: 0,
+              bestWinStreak: 0,
+            }
+          : null,
     };
 
     if (includeSecondaryPhoto) {
@@ -764,6 +843,8 @@ async create(
     if (!player || !player.isActive) {
       throw new NotFoundException('No se encontró una ficha de jugador activa.');
     }
+    const statsMap = await this.computeStatsMapSafe([player.profileKey]);
+    this.applyComputedStatsToPlayer(player, statsMap.get(player.profileKey));
     return this.attachPhotoUrls(player);
   }
 
@@ -858,7 +939,12 @@ async create(
       clubKey: filters.clubKey,
       categoryKey: filters.categoryKey,
     });
-    return players.map((p) => this.formatDirectoryPlayer(p, false));
+    const statsMap = await this.computeStatsMapSafe(
+      players.map((p) => p.profileKey),
+    );
+    return players.map((p) =>
+      this.formatDirectoryPlayer(p, false, statsMap.get(p.profileKey)),
+    );
   }
 
   async getDirectoryProfile(profileKey: number) {
@@ -866,7 +952,8 @@ async create(
     if (!player) {
       throw new NotFoundException('No se encontró un jugador activo en el directorio.');
     }
-    return this.formatDirectoryPlayer(player, true);
+    const statsMap = await this.computeStatsMapSafe([player.profileKey]);
+    return this.formatDirectoryPlayer(player, true, statsMap.get(player.profileKey));
   }
 
   private formatPublicPerson(player: Player): PlayerMatchHistoryPerson {
@@ -943,7 +1030,16 @@ async create(
     if (matchKeys.length === 0) {
       return {
         profileKey: playerKey,
-        summary: { total: 0, played: 0, won: 0, lost: 0, pending: 0, byes: 0 },
+        summary: {
+          total: 0,
+          played: 0,
+          won: 0,
+          lost: 0,
+          pending: 0,
+          byes: 0,
+          currentWinStreak: 0,
+          bestWinStreak: 0,
+        },
         matches: [],
       };
     }
@@ -1144,6 +1240,18 @@ async create(
       return b.matchKey - a.matchKey;
     });
 
+    // items is sorted DESC chronologically; iterate ASC (reverse) to compute streaks
+    let run = 0;
+    let bestWinStreak = 0;
+    for (let i = items.length - 1; i >= 0; i -= 1) {
+      if (items[i].outcome === 'WIN') {
+        run += 1;
+        if (run > bestWinStreak) bestWinStreak = run;
+      } else {
+        run = 0;
+      }
+    }
+
     return {
       profileKey: playerKey,
       summary: {
@@ -1153,6 +1261,8 @@ async create(
         lost,
         pending,
         byes,
+        currentWinStreak: run,
+        bestWinStreak,
       },
       matches: items,
     };

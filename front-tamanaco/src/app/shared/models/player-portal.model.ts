@@ -23,10 +23,13 @@ export interface DirectoryStats {
   matchesPlayed: number;
   matchesWon: number;
   matchesLost: number;
+  averageMatchesWon?: number;
   setsWon: number;
   setsLost: number;
   gamesWon: number;
   gamesLost: number;
+  currentWinStreak?: number;
+  bestWinStreak?: number;
 }
 
 export interface DirectoryPlayerSummary {
@@ -211,6 +214,8 @@ export interface PlayerMatchHistorySummary {
   lost: number;
   pending: number;
   byes: number;
+  currentWinStreak?: number;
+  bestWinStreak?: number;
 }
 
 export interface PlayerMatchHistoryResponse {

@@ -15,6 +15,7 @@ import { TournamentsSelfService } from '../services/tournaments-self.service';
 import { TournamentsPdfExportService } from '../services/tournaments-pdf-export.service';
 import { StandingsService } from '../services/standings.service';
 import { MatchProposalsService } from '../services/match-proposals.service';
+import { TournamentSummaryService } from '../services/tournament-summary.service';
 
 const USERS: Record<string, AuthUserDto> = {
   player: {
@@ -94,6 +95,7 @@ describe('SPEC-040 Match Proposals RBAC & Anti-IDOR HTTP Matrix', () => {
         { provide: TournamentsPdfExportService, useValue: {} },
         { provide: StandingsService, useValue: {} },
         { provide: MatchProposalsService, useValue: mockProposals },
+        { provide: TournamentSummaryService, useValue: {} },
       ],
     }).compile();
 

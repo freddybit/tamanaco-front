@@ -356,6 +356,17 @@
                 @if (m.sets.length > 0) {
                   <strong class="score">{{ formatSetSummary(m.sets) }}</strong>
                 }
+                @if (canDownloadMatchFlyer(m)) {
+                  <button
+                    type="button"
+                    class="ui-btn ui-btn-secondary ui-btn-sm"
+                    [disabled]="downloadingFlyerMatchKey() === m.matchKey"
+                    (click)="downloadOwnMatchFlyer(m)"
+                  >
+                    <app-icon name="download" [size]="14" />
+                    <span>{{ downloadingFlyerMatchKey() === m.matchKey ? 'Generando...' : 'Flyer' }}</span>
+                  </button>
+                }
                 @if (m.actions?.canPropose) {
                   <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="reportingMatch.set(m)">
                     Reportar resultado
@@ -396,6 +407,9 @@
         [match]="selectedMatchCtx()?.match ?? null"
         [stageName]="selectedMatchCtx()?.stageName ?? ''"
         [groupName]="selectedMatchCtx()?.groupName ?? ''"
+        [canDownloadFlyer]="canDownloadMatchFlyer(selectedMatchCtx()?.match)"
+        [downloadingFlyer]="selectedMatchCtx()?.match?.matchKey === downloadingFlyerMatchKey()"
+        (downloadFlyer)="downloadOwnMatchFlyer($event)"
         (closed)="closeMatchDetail()"
       />
 

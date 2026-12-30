@@ -11,7 +11,15 @@ import type {
   PortalMyMatch,
   PortalTournamentDetail as PortalDetailModel,
 } from '../../../../shared/models/player-portal.model';
+import { firstValueFrom } from 'rxjs';
+import { StorageUploadService } from '../../../../shared/services/storage-upload.service';
 import { ToastService } from '../../../../shared/services/toast.service';
+import {
+  buildMatchFlyerData,
+  buildMatchFlyerFilename,
+  downloadPngBlob,
+  renderMatchFlyerToPngBlob,
+} from '../../../tournaments/utils/match-flyer-renderer.util';
 import { PlayerMatchReportModal } from '../../components/player-match-report-modal/player-match-report-modal';
 import { PlayerMatchReviewModal } from '../../components/player-match-review-modal/player-match-review-modal';
 import { PlayerPortalService } from '../../services/player-portal.service';
@@ -54,6 +62,7 @@ type DetailTab = 'inscriptions' | 'groups' | 'global' | 'brackets' | 'my-matches
 export class PortalTournamentDetail implements OnInit {
   private readonly portalService = inject(PlayerPortalService);
   private readonly toastService = inject(ToastService);
+  private readonly storageUploadService = inject(StorageUploadService);
   private readonly route = inject(ActivatedRoute);
 
   readonly detail = signal<PortalDetailModel | null>(null);
@@ -63,6 +72,7 @@ export class PortalTournamentDetail implements OnInit {
   readonly statsParKey = signal<number | null>(null);
   readonly reportingMatch = signal<PortalMyMatch | null>(null);
   readonly reviewingMatch = signal<PortalMyMatch | null>(null);
+  readonly downloadingFlyerMatchKey = signal<number | null>(null);
   readonly selectedMatchCtx = signal<{
     match: MatchNode;
     stageName: string;
@@ -176,6 +186,63 @@ export class PortalTournamentDetail implements OnInit {
 
   closeMatchDetail(): void {
     this.selectedMatchCtx.set(null);
+  }
+
+  canDownloadMatchFlyer(m: MatchNode | null | undefined): boolean {
+    const d = this.detail();
+    if (!m || !d || !d.isEnrolled || d.myParticipationKey == null) return false;
+    if (m.isBye || m.status === 'BYE') return false;
+    const s1 = m.slots?.[0]?.participationKey;
+    const s2 = m.slots?.[1]?.participationKey;
+    if (s1 == null || s2 == null) return false;
+    return s1 === d.myParticipationKey || s2 === d.myParticipationKey;
+  }
+
+  async downloadOwnMatchFlyer(m: MatchNode): Promise<void> {
+    const d = this.detail();
+    if (!d || !this.canDownloadMatchFlyer(m)) return;
+    if (this.downloadingFlyerMatchKey() !== null) return;
+    this.downloadingFlyerMatchKey.set(m.matchKey);
+    try {
+      const data = buildMatchFlyerData(
+        m,
+        {
+          tourName: d.tournament.tourName,
+          modality: d.tournament.modality,
+          logo: d.tournament.logo,
+          logoUrl: d.tournament.logoUrl,
+          sponsorImageUrl: d.tournament.sponsorImageUrl,
+          primaryColor: d.tournament.primaryColor,
+          secondaryColor: d.tournament.secondaryColor,
+          tertiaryColor: d.tournament.tertiaryColor,
+          categoryName: d.tournament.categoryName,
+          participations: d.participations,
+        },
+        d.graph,
+      );
+      const { blob, hadImageFallback } = await renderMatchFlyerToPngBlob(
+        data,
+        async (url) => {
+          const key = this.storageUploadService.extractManagedObjectKey(url);
+          if (!key) return null;
+          return firstValueFrom(this.storageUploadService.getMediaBlob(key)).catch(
+            () => null,
+          );
+        },
+      );
+      downloadPngBlob(blob, buildMatchFlyerFilename(data.slot1.label, data.slot2.label));
+      if (hadImageFallback) {
+        this.toastService.info(
+          'Flyer descargado. Una foto externa no permitió CORS y se reemplazó por avatar.',
+        );
+      } else {
+        this.toastService.success('Flyer PNG (1080×1920) descargado.');
+      }
+    } catch {
+      this.toastService.error('No se pudo generar el flyer PNG.');
+    } finally {
+      this.downloadingFlyerMatchKey.set(null);
+    }
   }
 
   cancelMyProposal(m: PortalMyMatch): void {

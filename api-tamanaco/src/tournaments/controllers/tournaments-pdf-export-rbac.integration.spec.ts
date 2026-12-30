@@ -16,6 +16,7 @@ import { MatchesService } from '../services/matches.service';
 import { StandingsService } from '../services/standings.service';
 import { ProgressionService } from '../services/progression.service';
 import { MatchProposalsService } from '../services/match-proposals.service';
+import { TournamentSummaryService } from '../services/tournament-summary.service';
 import { TournamentsService } from '../services/tournaments.service';
 import { TournamentsSelfService } from '../services/tournaments-self.service';
 import { TournamentsPdfExportService } from '../services/tournaments-pdf-export.service';
@@ -124,6 +125,7 @@ describe('SPEC-036 PDF Exports RBAC & Anti-IDOR (Esc. 5 & 7)', () => {
         { provide: StandingsService, useValue: { getParticipantTournamentStats } },
         { provide: ProgressionService, useValue: {} },
         { provide: MatchProposalsService, useValue: {} },
+        { provide: TournamentSummaryService, useValue: {} },
         { provide: APP_GUARD, useClass: TestAuthGuard },
         { provide: APP_GUARD, useClass: PermissionsGuard },
       ],

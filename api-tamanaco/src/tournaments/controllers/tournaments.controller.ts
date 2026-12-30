@@ -17,6 +17,7 @@ import { TournamentsSelfService } from '../services/tournaments-self.service';
 import { TournamentsPdfExportService } from '../services/tournaments-pdf-export.service';
 import { StandingsService } from '../services/standings.service';
 import { MatchProposalsService } from '../services/match-proposals.service';
+import { TournamentSummaryService } from '../services/tournament-summary.service';
 import { CreateTournamentDto } from '../dto/create-tournament.dto';
 import { UpdateTournamentDto } from '../dto/update-tournament.dto';
 import { TournamentsQueryDto } from '../dto/tournaments-query.dto';
@@ -44,6 +45,7 @@ export class TournamentsController {
     private readonly tournamentsPdfExportService: TournamentsPdfExportService,
     private readonly standingsService: StandingsService,
     private readonly matchProposalsService: MatchProposalsService,
+    private readonly tournamentSummaryService: TournamentSummaryService,
   ) {}
 
   private sendPdfResponse(
@@ -278,6 +280,12 @@ export class TournamentsController {
     @CurrentUser() user: AuthUserDto,
   ) {
     return this.tournamentsSelfService.getPortalTournamentDetail(user, tourKey);
+  }
+
+  @RequirePermissions('tournaments:read')
+  @Get(':tourKey/summary')
+  getTournamentSummary(@Param('tourKey', ParseIntPipe) tourKey: number) {
+    return this.tournamentSummaryService.getTournamentSummary(tourKey);
   }
 
   @RequirePermissions('tournaments:read')

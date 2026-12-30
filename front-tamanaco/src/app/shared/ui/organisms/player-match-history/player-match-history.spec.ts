@@ -175,4 +175,22 @@ describe('PlayerMatchHistory', () => {
     expect(el.querySelectorAll('.mh-item').length).toBe(0);
     expect(el.textContent).toContain('Aún no hay partidos finalizados registrados para este jugador.');
   });
+
+  it('renders current and best win streak pills based on chronological matches (SPEC-041)', () => {
+    const fixture = TestBed.createComponent(PlayerMatchHistory);
+    fixture.componentRef.setInput('history', {
+      ...SAMPLE_HISTORY,
+      summary: {
+        ...SAMPLE_HISTORY.summary,
+        currentWinStreak: 2,
+        bestWinStreak: 4,
+      },
+    });
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Racha: 2');
+    expect(text).toContain('Mejor: 4');
+    expect(fixture.nativeElement.querySelector('.ui-streak-pill.is-hot')).toBeTruthy();
+  });
 });

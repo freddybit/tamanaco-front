@@ -28,6 +28,7 @@ import type {
   TournamentModality,
   TournamentPaymentHandling,
   TournamentStatus,
+  TournamentSummaryResponse,
   TournamentTemplateType,
   TournamentWarning,
 } from '../models/tournament.model';
@@ -57,6 +58,10 @@ export class TournamentsService {
 
   findOne(tourKey: number): Observable<TournamentDetail> {
     return this.http.get<TournamentDetail>(`${this.apiUrl}/${tourKey}`);
+  }
+
+  getTournamentSummary(tourKey: number): Observable<TournamentSummaryResponse> {
+    return this.http.get<TournamentSummaryResponse>(`${this.apiUrl}/${tourKey}/summary`);
   }
 
   create(payload: {
