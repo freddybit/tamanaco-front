@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentsModule } from '../payments/payments.module';
+import { SharedModule } from '../shared/shared.module';
 import { StorageModule } from '../storage/storage.module';
 import { TournamentsService } from './services/tournaments.service';
 import { ParticipationsService } from './services/participations.service';
@@ -18,6 +19,7 @@ import { MatchesService } from './services/matches.service';
 import { TournamentsSelfService } from './services/tournaments-self.service';
 import { TournamentsPdfExportService } from './services/tournaments-pdf-export.service';
 import { MatchProposalsService } from './services/match-proposals.service';
+import { TournamentSummaryService } from './services/tournament-summary.service';
 import { Participation } from './entities/participation.entity';
 import { Tournament } from './entities/tournament.entity';
 import { TournamentRepository } from './repositories/tournament.repository';
@@ -43,6 +45,7 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
 @Module({
   imports: [
     PaymentsModule,
+    SharedModule,
     StorageModule,
     TypeOrmModule.forFeature([
       Tournament,
@@ -85,6 +88,7 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
     ProgressionService,
     MatchesService,
     MatchProposalsService,
+    TournamentSummaryService,
     TournamentsPdfExportService,
     TournamentRepository,
   ],

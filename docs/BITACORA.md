@@ -21,6 +21,67 @@
 
 ---
 
+## 2026-12-29 — [SPEC-041] Implementación, Verificación Paralela y SQA en Verde (Flyers Propios, Rachas, Estadísticas Generales y Resumen de Torneo)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
+- **Rama / Commits**: `feature/SPEC-041-player-flyers-streaks-stats-summary` (`b572fbd` Gate 2 + `ADR-0011`, `a540d17` SQL backfill + Backend, `2e9f48f` Frontend, `b68395c` fixes de verificadores)
+- **Spec / Diseño**: `docs/specs/SPEC-041-player-flyers-streaks-stats-summary/{spec,design}.md` · [ADR-0011](adr/0011-player-stats-recomputation-streaks-and-tournament-summary.md)
+- **Notion**: https://app.notion.com/p/44639948fd448132876ac781a8bdbc4f?pvs=204 (`Listo para Despliegue`)
+- **Cambios realizados**:
+  - **BD (`sql/` — `a540d17`, `b68395c`)**: **0 cambios DDL** (`41` tablas, `61` FKs y `33` permisos RBAC intactos); creado script DML idempotente `sql/backfill-player-stats.sql` (CTEs sobre `Match`/`RecordStatusMatch`/`PlayerMatch`/`PlayerDouble`/`Set`/`Participation`, usando `recordStatusMatchKey`, `parKey` y `COALESCE(..., FALSE)` en lógica de 3 valores) para alinear filas históricas de `Stats` en Neon sin `drop.sql`.
+  - **Backend (`api-tamanaco/` — `a540d17`, `b68395c`)**:
+    - Nuevo `PlayerStatsSyncService` en `SharedModule` (importado por `TournamentsModule` y `PlayersModule`): recálculo batch idempotente (sin N+1) de `Stats` unificado (Singles + Dobles, excluye `BYE`, cuenta `COMPLETED`/`WALKOVER`/`RETIRED`) + cálculo de `currentWinStreak` y `bestWinStreak`.
+    - Sincronización transaccional conectada en `MatchesService` (`recordResultWithManager`, `updateStatus` a `PENDING`/`CANCELLED`), `StageEngineService` (`replaceParticipant`, `swapParticipants`), `StagesService` (`deleteStage`) y `TournamentsService` (`remove`).
+    - Enriquecimiento de `PlayersService` (`findById`, `getMyProfile`, `listDirectory`, `getDirectoryProfile`, `getPlayerMatchHistory`) con estadísticas reales y rachas.
+    - Nuevo `TournamentSummaryService` y endpoint `GET /tournaments/:tourKey/summary` (`tournaments:read`; `403` para `PLAYER`) con algoritmo determinista de podio (`ELIMINATION_FINAL` → `STANDINGS` → `PENDING`) y partido más cerrado (priorizando sets, tie-breaks, diferencia de games con `superTieBreak = 1-0` y último set).
+    - Tests: nuevos `player-stats-sync.service.spec.ts`, `tournament-summary.service.spec.ts`, `tournament-summary-rbac.integration.spec.ts` + ampliado `matches.service.spec.ts` y actualizados `player-match-history.spec.ts` y 4 specs de `TournamentsController`.
+  - **Frontend (`front-tamanaco/` — `2e9f48f`, `b68395c`)**:
+    - Descarga directa de flyer PNG `9:16` (`1080×1920`, sin campos editables) solo en partidos propios elegibles desde `PortalTournamentDetail` (`Mis Partidos`) y `MatchDetailModal`, reutilizando `match-flyer-renderer.util.ts` (`MatchFlyerTournamentInput`) y proxy `/storage/media`.
+    - Icono `'flame'` en `icon-registry.ts` y clases globales `.ui-streak-*` en `src/styles.css` (protegiendo el presupuesto `4.00 kB`); visualización de efectividad `%`, `Racha actual` y `Mejor racha` en `details-player`, `portal-player-detail` y `player-match-history`.
+    - Nuevo `TournamentSummaryModal` + `tournament-summary-renderer.util.ts` (`1080×1920` Canvas nativo con `wrapText` medido por `ctx.measureText`, guarda SSR y fallback CORS/iniciales) integrado en `TournamentWorkspace` (`tournaments:read`).
+    - Tests Vitest: nuevos `tournament-summary-renderer.util.spec.ts`, `tournament-summary-modal.spec.ts` + ampliados `match-detail-modal.spec.ts`, `portal-tournament-detail.spec.ts`, `player-match-history.spec.ts`.
+- **Verificación y SQA**:
+  - `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (`41/41` tablas, `41` drop tables, `61/61` FKs, `0` errores).
+  - `nest build`: exit `0` | Jest Backend: **`50/50` suites, `274/274` tests PASSED**.
+  - `tsc --noEmit`: exit `0` | `ng build --configuration production`: exit `0` (**`815.98 kB`** inicial, **`0` warnings `anyComponentStyle`**, `6` rutas SSR prerenderizadas).
+  - Vitest Frontend: **`75/77` suites, `201/203` tests PASSED** (solo los 2 fallos preexistentes `app.spec.ts` y `players-table.spec.ts`; **`0` regresiones**).
+  - **Equipo 3b (`verify_implementation.py`, Ronda 2 tras `b68395c`)**: **`PASS`** (`db: PASS`, `backend: PASS`, `frontend: PASS`, **`0` bloqueantes**).
+  - **Equipo 4 (`run_sqa_pipeline.py`)**: **`PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**; E2E live-DB omitido por Docker/`DATABASE_URL_TEST` offline).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 3 (`SPEC-041`)** para push, PR hacia `dev`, promoción a `main`, ejecución opcional/recomendada del backfill DML `sql/backfill-player-stats.sql` en Neon y redespliegue en Cloud Run.
+
+---
+
+## 2026-12-29 — [DESIGN-041] Diseño Técnico y ADR-0011: Flyers Propios, Rachas, Estadísticas Generales y Resumen de Torneo (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Detenido en Gate 2**
+- **Rama**: `main` / `dev` sincronizadas tras PR #36 (`179fbd5`); rama objetivo `feature/SPEC-041-player-flyers-streaks-stats-summary` (sin cambios de código aún)
+- **Spec / Diseño**: `docs/specs/SPEC-041-player-flyers-streaks-stats-summary/{spec,design}.md` (`Gate 1 Aprobado` / `Pendiente Gate 2`)
+- **ADR**: `docs/adr/0011-player-stats-recomputation-streaks-and-tournament-summary.md` (`Propuesto`)
+- **Notion**: https://app.notion.com/p/44639948fd448132876ac781a8bdbc4f?pvs=204 (`Pendiente Gate 2`)
+- **Cambios realizados**:
+  - Diseñado `PlayerStatsSyncService` en `SharedModule` para recálculo batch idempotente de `Stats` (Singles + Dobles, excluye `BYE`) con sincronización transaccional en `MatchesService`, `StageEngineService`, `StagesService` y `TournamentsService` + enriquecimiento de lecturas con `currentWinStreak`, `bestWinStreak` y `averageMatchesWon`.
+  - Confirmados **0 cambios DDL** (`41` tablas, `61` FKs, `33` permisos RBAC intactos); especificado script DML idempotente `sql/backfill-player-stats.sql` para alinear filas históricas en Neon.
+  - Diseñado `TournamentSummaryService` + `GET /tournaments/:tourKey/summary` (`tournaments:read`) con algoritmo determinista de podio (`ELIMINATION_FINAL` → `STANDINGS` → `PENDING`) y partido más cerrado.
+  - Diseñadas mejoras Frontend: descarga directa de flyer propio en `PortalTournamentDetail` y `MatchDetailModal` (reutilizando `match-flyer-renderer.util.ts`), icono `'flame'` y utilidades globales `.ui-streak-*` en `styles.css` (protegiendo el presupuesto `4.00 kB`), y `TournamentSummaryModal` + `tournament-summary-renderer.util.ts` (`1080×1920` Canvas nativo).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 2 (`SPEC-041`)** antes de crear la rama e iniciar Equipo 3 (`team-3-implement`).
+
+---
+
+## 2026-12-29 — [SPEC-041] Análisis de Requisitos: Flyers Propios, Rachas, Estadísticas Generales y Resumen de Torneo (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`) — **Detenido en Gate 1**
+- **Rama**: `main` / `dev` sincronizadas tras PR #36 (`179fbd5`); rama objetivo `feature/SPEC-041-player-flyers-streaks-stats-summary` (sin cambios de código aún)
+- **Spec / Diseño**: `docs/specs/SPEC-041-player-flyers-streaks-stats-summary/spec.md` (`Pendiente Gate 1`)
+- **Notion**: https://app.notion.com/p/44639948fd448132876ac781a8bdbc4f?pvs=204 (`Pendiente Gate 1`)
+- **Cambios realizados**:
+  - **Auditoría**: confirmada causa raíz de estadísticas generales en `0` (`Stats` solo se inicializa en `PlayersService.create()` y ningún flujo de partidos/torneos la actualiza). Auditados `match-flyer-renderer.util.ts`, `MatchFlyerModal`, `details-player`, `portal-player-detail`, `player-match-history`, `PortalTournamentDetail`, `TournamentsSelfService`, `MatchesService` y `TournamentWorkspace`.
+  - **Requisitos**: creado `spec.md` con 6 historias de usuario, 10 reglas de negocio (`RN-1..RN-10`) y 8 escenarios Given/When/Then; sincronizado en la base de datos de requisitos en Notion (`Pendiente Gate 1`).
+- **Decisiones tomadas (Product Owner)**:
+  - Racha actual + mejor racha histórica (Singles + Dobles, excluye `BYE`; `WALKOVER` y `RETIRED` cuentan como victoria/derrota).
+  - Estadísticas generales unificadas (Singles + Dobles, excluye `BYE`) sincronizadas retroactivamente con todo el historial real ya jugado.
+  - Flyers para jugadores solo en partidos propios (`Mis Partidos` y `MatchDetailModal`), con descarga directa sin campos editables de fecha/cancha (excluye `BYE` y slots sin rival).
+  - Resumen automático del torneo exclusivo `ADMIN`/`STAFF` (`tournaments:read`), PNG `9:16` (`1080×1920`), con vista previa habilitada antes de marcar `COMPLETED`.
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 1 (`SPEC-041`)** antes de pasar a Equipo 2 (`team-2-design`).
+
+---
+
 ## 2026-12-29 — [SPEC-040] Selector bidireccional Vista de jugador ↔ Vista administrador en sidebars
 - **Equipo / Fase**: Mejora rápida Frontend (`front-tamanaco/`, sin cambios DDL ni Backend)
 - **Rama**: `feature/SPEC-040-match-result-self-reporting`

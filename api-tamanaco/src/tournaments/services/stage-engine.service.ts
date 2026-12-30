@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { TournamentStage } from '../entities/tournament-stage.entity';
@@ -15,6 +16,7 @@ import { RecordStatusMatch } from '../entities/record-status-match.entity';
 import { Participation } from '../entities/participation.entity';
 import { Tournament } from '../entities/tournament.entity';
 import { SeedingService } from './seeding.service';
+import { PlayerStatsSyncService } from '../../shared/services/player-stats-sync.service';
 import {
   buildDoubleEliminationPlan,
   buildRoundRobinPairings,
@@ -41,6 +43,8 @@ export class StageEngineService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly seedingService: SeedingService,
+    @Optional()
+    private readonly playerStatsSyncService?: PlayerStatsSyncService,
   ) {}
 
   async resolveMatchStatus(manager: EntityManager, statusName: string): Promise<MatchStatus> {
@@ -628,6 +632,15 @@ export class StageEngineService {
         });
       }
 
+      const affectedPlayedMatchKeys = affectedPlayed.map((m) => m.matchKey);
+      const affectedPlayerKeysBefore =
+        this.playerStatsSyncService && affectedPlayedMatchKeys.length > 0
+          ? await this.playerStatsSyncService.extractMatchPlayerKeys(
+              queryRunner.manager,
+              affectedPlayedMatchKeys,
+            )
+          : [];
+
       await this.resetPlayedMatchesInTx(queryRunner.manager, affectedPlayed);
 
       await queryRunner.manager.update(
@@ -662,6 +675,23 @@ export class StageEngineService {
             );
           }
           updatedMatches += 1;
+        }
+      }
+
+      if (this.playerStatsSyncService && affectedPlayedMatchKeys.length > 0) {
+        const affectedPlayerKeysAfter =
+          await this.playerStatsSyncService.extractMatchPlayerKeys(
+            queryRunner.manager,
+            affectedPlayedMatchKeys,
+          );
+        const allPlayerKeys = Array.from(
+          new Set([...affectedPlayerKeysBefore, ...affectedPlayerKeysAfter]),
+        );
+        if (allPlayerKeys.length > 0) {
+          await this.playerStatsSyncService.syncPlayersStatsWithManager(
+            queryRunner.manager,
+            allPlayerKeys,
+          );
         }
       }
 
@@ -744,6 +774,15 @@ export class StageEngineService {
           message: `Uno o ambos participantes ya disputaron ${affectedPlayed.length} partido(s). Confirma para reiniciar esos resultados y realizar el intercambio.`,
         });
       }
+
+      const swapPlayedMatchKeys = affectedPlayed.map((m) => m.matchKey);
+      const swapPlayerKeysBefore =
+        this.playerStatsSyncService && swapPlayedMatchKeys.length > 0
+          ? await this.playerStatsSyncService.extractMatchPlayerKeys(
+              queryRunner.manager,
+              swapPlayedMatchKeys,
+            )
+          : [];
 
       await this.resetPlayedMatchesInTx(queryRunner.manager, affectedPlayed);
 
@@ -830,6 +869,23 @@ export class StageEngineService {
             }
           }
           updatedMatches += 1;
+        }
+      }
+
+      if (this.playerStatsSyncService && swapPlayedMatchKeys.length > 0) {
+        const swapPlayerKeysAfter =
+          await this.playerStatsSyncService.extractMatchPlayerKeys(
+            queryRunner.manager,
+            swapPlayedMatchKeys,
+          );
+        const allSwapPlayerKeys = Array.from(
+          new Set([...swapPlayerKeysBefore, ...swapPlayerKeysAfter]),
+        );
+        if (allSwapPlayerKeys.length > 0) {
+          await this.playerStatsSyncService.syncPlayersStatsWithManager(
+            queryRunner.manager,
+            allSwapPlayerKeys,
+          );
         }
       }
 

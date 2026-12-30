@@ -1,0 +1,80 @@
+<app-finance-modal
+  [open]="open()"
+  title="Resumen del torneo"
+  subtitle="Tarjeta vertical 9:16 (1080×1920 PNG) lista para compartir"
+  size="md"
+  (closed)="closed.emit()"
+>
+  @if (isLoading()) {
+    <app-skeleton variant="detail" />
+  } @else if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadSummary()" />
+  } @else if (summary(); as s) {
+    <div class="ts-wrap">
+      @if (s.isPreliminary) {
+        <div class="ts-prelim-alert" role="status">
+          <app-icon name="info" [size]="15" />
+          <span>Vista <strong>preliminar</strong>: el torneo aún no ha concluido o falta definir la final.</span>
+        </div>
+      }
+
+      <div class="ts-card" [style]="themeVars()">
+        <span class="ts-badge" [class.is-prelim]="s.isPreliminary">
+          {{ s.isPreliminary ? 'RESUMEN PRELIMINAR' : 'RESUMEN OFICIAL' }}
+        </span>
+        <h3 class="ts-title">{{ s.tournament.tourName }}</h3>
+        <p class="ts-sub">
+          {{ s.tournament.modality === 'DOUBLES' ? 'DOBLES' : 'SINGLES' }}
+          @if (s.tournament.categoryName) { · {{ s.tournament.categoryName }} }
+        </p>
+
+        <div class="ts-podium">
+          <div class="ts-podium-box is-champ">
+            <span class="ts-label">Campeón</span>
+            <strong>{{ s.champion?.label || 'Por definir' }}</strong>
+          </div>
+          <div class="ts-podium-box">
+            <span class="ts-label">Finalista</span>
+            <strong>{{ s.runnerUp?.label || 'Por definir' }}</strong>
+          </div>
+        </div>
+
+        <div class="ts-closest">
+          <span class="ts-label">Partido más cerrado</span>
+          @if (s.closestMatch; as cm) {
+            <p class="ts-cm-meta">{{ cm.stageName }} · R{{ cm.roundNumber }}</p>
+            <strong class="ts-cm-match">{{ cm.slot1Label }} vs {{ cm.slot2Label }}</strong>
+            <span class="ts-cm-score">{{ cm.scoreFormatted }}</span>
+          } @else {
+            <p class="ts-cm-empty">Sin partidos con marcador aún</p>
+          }
+        </div>
+
+        <div class="ts-metrics">
+          <div class="ts-metric"><strong>{{ s.totals.matchesPlayed }}</strong><span>Jugados</span></div>
+          <div class="ts-metric"><strong>{{ s.participantsCount }}</strong><span>Inscritos</span></div>
+          <div class="ts-metric"><strong>{{ s.totals.totalSets }}</strong><span>Sets</span></div>
+          <div class="ts-metric"><strong>{{ s.totals.totalGames }}</strong><span>Games</span></div>
+        </div>
+      </div>
+
+      <footer class="ts-footer">
+        <span class="ui-muted ts-file">{{ filename() }}</span>
+        <div class="ts-actions">
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="closed.emit()">
+            Cerrar
+          </button>
+          <button
+            type="button"
+            class="ui-btn ui-btn-primary ui-btn-sm"
+            [disabled]="downloading()"
+            (click)="downloadPng()"
+          >
+            <app-icon name="download" [size]="14" />
+            <span>{{ downloading() ? 'Generando...' : 'Descargar PNG (9:16)' }}</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+  }
+</app-finance-modal>

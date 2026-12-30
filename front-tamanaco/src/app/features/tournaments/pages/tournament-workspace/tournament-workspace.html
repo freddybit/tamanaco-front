@@ -4,6 +4,12 @@
       <app-icon name="arrow-left" [size]="15" />
       <span>Volver a Torneos</span>
     </a>
+    @if (tournament() && authService.hasPermission('tournaments:read')) {
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="summaryModalOpen.set(true)">
+        <app-icon name="sparkles" [size]="14" />
+        <span>Resumen del torneo</span>
+      </button>
+    }
     @if (tournament() && authService.hasPermission('tournaments:delete')) {
       <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-sm" (click)="deleteModalOpen.set(true)">
         <app-icon name="trash-2" [size]="14" />
@@ -263,6 +269,12 @@
       [tourName]="tour.tourName"
       (closed)="deleteModalOpen.set(false)"
       (deleted)="onTournamentDeleted($event)"
+    />
+
+    <app-tournament-summary-modal
+      [open]="summaryModalOpen()"
+      [tourKey]="tour.tourKey"
+      (closed)="summaryModalOpen.set(false)"
     />
 
     <app-participant-stats-modal

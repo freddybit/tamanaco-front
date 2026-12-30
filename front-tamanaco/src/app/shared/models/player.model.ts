@@ -57,6 +57,8 @@ export interface PlayerStatsSummary {
   gamesWon: number;
   gamesLost: number;
   averageGamesWon: number;
+  currentWinStreak?: number;
+  bestWinStreak?: number;
 }
 
 export interface PlaceHierarchy extends Place {

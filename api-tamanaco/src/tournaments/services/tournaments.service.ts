@@ -10,6 +10,7 @@ import { DataSource, In, Repository } from 'typeorm';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 import type { MediaPurpose } from '../../storage/entities/media-object.entity';
 import { StorageService } from '../../storage/services/storage.service';
+import { PlayerStatsSyncService } from '../../shared/services/player-stats-sync.service';
 import { FinancesLedgerService } from '../../payments/services/finances-ledger.service';
 import { Charge } from '../../payments/entities/charge.entity';
 import { Payment } from '../../payments/entities/payment.entity';
@@ -63,6 +64,8 @@ export class TournamentsService {
     private readonly storageService?: StorageService,
     @Optional()
     private readonly financesLedgerService?: FinancesLedgerService,
+    @Optional()
+    private readonly playerStatsSyncService?: PlayerStatsSyncService,
   ) {}
 
   private assertDateRange(startDate?: Date | null, endDate?: Date | null): void {
@@ -612,7 +615,37 @@ export class TournamentsService {
         }
       }
 
+      let affectedPlayerKeys: number[] = [];
+      if (this.playerStatsSyncService) {
+        const tourStages = await queryRunner.manager.find(TournamentStage, {
+          where: { tournament_tourKey: tourKey },
+          select: { tournamentStageKey: true },
+        });
+        const stageIds = (tourStages ?? []).map((s) => s.tournamentStageKey);
+        if (stageIds.length > 0) {
+          const tourMatches = await queryRunner.manager.find(Match, {
+            where: { tournamentStage_tournamentStageKey: In(stageIds) },
+            select: { matchKey: true },
+          });
+          const tourMatchKeys = (tourMatches ?? []).map((m) => m.matchKey);
+          if (tourMatchKeys.length > 0) {
+            affectedPlayerKeys =
+              await this.playerStatsSyncService.extractMatchPlayerKeys(
+                queryRunner.manager,
+                tourMatchKeys,
+              );
+          }
+        }
+      }
+
       await queryRunner.manager.delete(Tournament, { tourKey });
+
+      if (this.playerStatsSyncService && affectedPlayerKeys.length > 0) {
+        await this.playerStatsSyncService.syncPlayersStatsWithManager(
+          queryRunner.manager,
+          affectedPlayerKeys,
+        );
+      }
 
       if (this.financesLedgerService) {
         for (const accountKey of affectedAccountKeys) {

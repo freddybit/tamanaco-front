@@ -1,0 +1,28 @@
+.ts-wrap { display: flex; flex-direction: column; gap: var(--space-3); }
+.ts-prelim-alert { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--info-bg); border: 1px solid var(--info-border); color: var(--info-ink); font-size: 0.82rem; }
+.ts-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 18px; border-radius: var(--radius-lg); background: linear-gradient(155deg, var(--ts-p, #041162) 0%, #0b132b 58%, var(--ts-s, #0ea5e9) 100%); color: #fff; text-align: center; }
+.ts-badge { display: inline-flex; padding: 4px 12px; border-radius: var(--radius-pill); background: #22c55e; color: #052e16; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; }
+.ts-badge.is-prelim { background: var(--ts-t, #facc15); color: var(--ts-t-ink, #0f172a); }
+.ts-title { margin: 0; font-size: 1.25rem; font-weight: 900; line-height: 1.2; color: #fff; }
+.ts-sub { margin: -6px 0 0; font-size: 0.75rem; color: rgba(255, 255, 255, 0.78); letter-spacing: 0.05em; }
+.ts-podium { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.ts-podium-box { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--radius-md); background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); overflow-wrap: anywhere; }
+.ts-podium-box.is-champ { border-color: var(--ts-t, #facc15); background: rgba(255, 255, 255, 0.16); }
+.ts-label { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ts-t, #facc15); }
+.ts-podium-box strong { font-size: 0.92rem; line-height: 1.25; }
+.ts-closest { width: 100%; padding: 12px; border-radius: var(--radius-md); background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); display: flex; flex-direction: column; gap: 4px; }
+.ts-cm-meta { margin: 0; font-size: 0.7rem; color: rgba(255, 255, 255, 0.72); }
+.ts-cm-match { font-size: 0.86rem; overflow-wrap: anywhere; }
+.ts-cm-score { font-size: 1.05rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.ts-cm-empty { margin: 0; font-size: 0.8rem; color: rgba(255, 255, 255, 0.72); }
+.ts-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.ts-metric { padding: 10px 6px; border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.15); display: flex; flex-direction: column; gap: 2px; }
+.ts-metric strong { font-size: 1.15rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.ts-metric span { font-size: 0.68rem; color: rgba(255, 255, 255, 0.78); }
+.ts-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ts-file { font-size: 0.74rem; overflow-wrap: anywhere; }
+.ts-actions { display: flex; gap: 8px; }
+@media (max-width: 480px) {
+  .ts-podium { grid-template-columns: 1fr; }
+  .ts-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

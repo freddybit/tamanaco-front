@@ -76,5 +76,23 @@ describe('MatchDetailModal', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Partido pendiente de resultado oficial.');
     expect(text).toContain('Aún no se han cargado parciales');
+    expect(text).not.toContain('Descargar flyer');
+  });
+
+  it('shows flyer download button only when canDownloadFlyer is true and emits match (SPEC-041)', () => {
+    const fixture = TestBed.createComponent(MatchDetailModal);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('match', COMPLETED_MATCH);
+    fixture.componentRef.setInput('canDownloadFlyer', true);
+    const emitted: MatchNode[] = [];
+    fixture.componentInstance.downloadFlyer.subscribe((m) => emitted.push(m));
+    fixture.detectChanges();
+
+    const btn = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ).find((b) => b.textContent?.includes('Descargar flyer'));
+    expect(btn).toBeTruthy();
+    btn!.click();
+    expect(emitted[0]?.matchKey).toBe(COMPLETED_MATCH.matchKey);
   });
 });

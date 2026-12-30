@@ -499,3 +499,63 @@ export interface ResolveDisputePayload {
   };
   adminNote?: string;
 }
+
+export interface TournamentSummaryPlayerInfo {
+  profileKey: number;
+  fullName: string;
+  photoUrl: string | null;
+}
+
+export interface TournamentSummaryPodiumEntry {
+  participationKey: number;
+  label: string;
+  players: TournamentSummaryPlayerInfo[];
+}
+
+export interface TournamentSummaryClosestMatch {
+  matchKey: number;
+  stageName: string;
+  roundNumber: number;
+  slot1Label: string;
+  slot2Label: string;
+  winnerLabel: string | null;
+  scoreFormatted: string;
+  setsCount: number;
+  tieBreaksCount: number;
+  totalGamesDiff: number;
+  isRetired: boolean;
+}
+
+export interface TournamentSummaryResponse {
+  tournament: {
+    tourKey: number;
+    tourName: string;
+    status: TournamentStatus;
+    modality: TournamentModality;
+    categoryName: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    logo: string;
+    logoUrl: string | null;
+    sponsorImage: string | null;
+    sponsorImageUrl: string | null;
+    primaryColor: string;
+    secondaryColor: string | null;
+    tertiaryColor: string | null;
+  };
+  isPreliminary: boolean;
+  participantsCount: number;
+  totals: {
+    totalScheduledMatches: number;
+    matchesPlayed: number;
+    matchesPending: number;
+    walkovers: number;
+    retirements: number;
+    totalSets: number;
+    totalGames: number;
+  };
+  podiumSource: 'ELIMINATION_FINAL' | 'STANDINGS' | 'PENDING';
+  champion: TournamentSummaryPodiumEntry | null;
+  runnerUp: TournamentSummaryPodiumEntry | null;
+  closestMatch: TournamentSummaryClosestMatch | null;
+}

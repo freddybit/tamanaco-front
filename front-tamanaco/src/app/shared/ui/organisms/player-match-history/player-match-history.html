@@ -39,6 +39,16 @@
       <button type="button" class="mh-chip is-loss" [class.active]="outcomeFilter() === 'LOSS'" (click)="outcomeFilter.set('LOSS')">
         Derrotas <span>{{ summary().lost }}</span>
       </button>
+      @if (summary().played > 0) {
+        <span class="ui-streak-pill" [class.is-hot]="streaks().current >= 2">
+          <app-icon name="flame" [size]="13" />
+          Racha: <strong>{{ streaks().current }}</strong>
+        </span>
+        <span class="ui-streak-pill">
+          <app-icon name="trophy" [size]="13" />
+          Mejor: <strong>{{ streaks().best }}</strong>
+        </span>
+      }
     </div>
 
     @if (filteredMatches().length === 0) {

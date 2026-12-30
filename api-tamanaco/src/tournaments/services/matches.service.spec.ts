@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { MatchesService } from './matches.service';
 import { StageEngineService } from './stage-engine.service';
 import { ProgressionService } from './progression.service';
+import { PlayerStatsSyncService } from '../../shared/services/player-stats-sync.service';
 import { Match } from '../entities/match.entity';
 import { Participation } from '../entities/participation.entity';
 import { MatchResultProposal } from '../entities/match-result-proposal.entity';
@@ -11,6 +12,7 @@ describe('MatchesService (SPEC-021)', () => {
   let service: MatchesService;
   let progressionService: jest.Mocked<ProgressionService>;
   let stageEngineService: jest.Mocked<StageEngineService>;
+  let playerStatsSyncService: jest.Mocked<PlayerStatsSyncService>;
   let queryRunner: any;
 
   beforeEach(() => {
@@ -42,7 +44,18 @@ describe('MatchesService (SPEC-021)', () => {
       createQueryRunner: jest.fn(() => queryRunner),
     } as unknown as DataSource;
 
-    service = new MatchesService(dataSource, stageEngineService, progressionService);
+    playerStatsSyncService = {
+      extractMatchPlayerKeys: jest.fn().mockResolvedValue([1, 2]),
+      syncPlayersStatsWithManager: jest.fn().mockResolvedValue(undefined),
+      computeForPlayers: jest.fn().mockResolvedValue(new Map()),
+    } as unknown as jest.Mocked<PlayerStatsSyncService>;
+
+    service = new MatchesService(
+      dataSource,
+      stageEngineService,
+      progressionService,
+      playerStatsSyncService,
+    );
   });
 
   const setupMatch = () => {
@@ -257,6 +270,47 @@ describe('MatchesService (SPEC-021)', () => {
         resolutionSource: 'DIRECT_OVERRIDE',
         resolvedByProfileKey: 7,
       }),
+    );
+  });
+
+  it('syncs player Stats on recordResult and on reset to PENDING/CANCELLED (SPEC-041)', async () => {
+    setupMatch();
+    await service.recordResult(1, 10, {
+      status: 'WALKOVER',
+      winnerSlot: 1,
+    });
+    expect(playerStatsSyncService.extractMatchPlayerKeys).toHaveBeenCalledWith(
+      queryRunner.manager,
+      [10],
+    );
+    expect(playerStatsSyncService.syncPlayersStatsWithManager).toHaveBeenCalledWith(
+      queryRunner.manager,
+      [1, 2],
+    );
+
+    jest.clearAllMocks();
+    progressionService.clearPropagatedSlots = jest.fn().mockResolvedValue(undefined);
+    queryRunner.manager.findOne.mockImplementation(async (entity: any, opts: any) => {
+      if (entity === Match && opts?.lock) return { matchKey: 10 };
+      if (entity === Match) {
+        return {
+          matchKey: 10,
+          isBye: false,
+          winnerParticipationKey: 101,
+          tournamentStage: { tournament_tourKey: 1 },
+          recordStatusMatches: [],
+        };
+      }
+      return null;
+    });
+    await service.updateStatus(1, 10, { status: 'CANCELLED' });
+    expect(playerStatsSyncService.extractMatchPlayerKeys).toHaveBeenCalledWith(
+      queryRunner.manager,
+      [10],
+    );
+    expect(playerStatsSyncService.syncPlayersStatsWithManager).toHaveBeenCalledWith(
+      queryRunner.manager,
+      [1, 2],
     );
   });
 });

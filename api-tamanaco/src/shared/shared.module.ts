@@ -22,6 +22,7 @@ import { IdentityDocumentService } from './services/identity-document.service';
 import { Stats } from './entities/stats.entity';
 import { StatsRepository } from './repositories/stats.repository';
 import { StatsService } from './services/stats.service';
+import { PlayerStatsSyncService } from './services/player-stats-sync.service';
 import { PlayerStatus } from './entities/player-status.entity';
 import { Status } from './entities/status.entity';
 import { Pitch } from './entities/pitch.entity';
@@ -69,6 +70,7 @@ import { ProfileRole } from './entities/profile-role.entity';
     PhoneService,
     IdentityDocumentService,
     StatsService,
+    PlayerStatsSyncService,
   ],
   exports: [
     TypeOrmModule,
@@ -78,6 +80,7 @@ import { ProfileRole } from './entities/profile-role.entity';
     PhoneService,
     IdentityDocumentService,
     StatsService,
+    PlayerStatsSyncService,
   ],
 })
 export class SharedModule {}

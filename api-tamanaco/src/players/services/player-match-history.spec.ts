@@ -83,7 +83,16 @@ describe('PlayersService.getPlayerMatchHistory', () => {
 
     expect(res).toEqual({
       profileKey: 10,
-      summary: { total: 0, played: 0, won: 0, lost: 0, pending: 0, byes: 0 },
+      summary: {
+        total: 0,
+        played: 0,
+        won: 0,
+        lost: 0,
+        pending: 0,
+        byes: 0,
+        currentWinStreak: 0,
+        bestWinStreak: 0,
+      },
       matches: [],
     });
     expect(qb.orWhere).not.toHaveBeenCalled();
@@ -301,6 +310,8 @@ describe('PlayersService.getPlayerMatchHistory', () => {
       lost: 2,
       pending: 0,
       byes: 0,
+      currentWinStreak: 1,
+      bestWinStreak: 1,
     });
 
     // Only finished non-BYE matches, reverse-chronological ordering

@@ -15,4 +15,4 @@
 .mdm-tb{font-size:.62rem;font-weight:600;color:var(--text-muted);margin-left:1px}
 .mdm-total{font-weight:800;color:var(--t-p-ink,var(--primary-hover))}
 .mdm-note{font-size:.82rem;margin:0}
-.mdm-footer{display:flex;justify-content:flex-end}
+.mdm-footer{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
