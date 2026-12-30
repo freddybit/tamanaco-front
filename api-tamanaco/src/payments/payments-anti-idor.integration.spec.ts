@@ -200,9 +200,21 @@ describe('Payments Anti-IDOR HTTP Matrix (SPEC-023 & SPEC-024)', () => {
     expect(stmtRes.body.charges[0].description).toBe('Cargo privado Alpha');
     expect(JSON.stringify(stmtRes.body)).not.toContain('Beta');
 
-    const pdfRes = await request(app.getHttpServer())
+    // SPEC-039: PLAYER is strictly blocked from exporting PDF statements (403)
+    await request(app.getHttpServer())
       .get('/finances/my-account/statement/export?format=pdf')
       .set('x-test-user', 'playerA')
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .get('/finances/my-account/statement/export')
+      .set('x-test-user', 'playerA')
+      .expect(403);
+
+    // ADMIN retains PDF export on account statement
+    const pdfRes = await request(app.getHttpServer())
+      .get('/finances/accounts/1/statement/export?format=pdf')
+      .set('x-test-user', 'admin')
       .buffer(true)
       .parse((res, cb) => {
         const chunks: Buffer[] = [];
@@ -214,19 +226,6 @@ describe('Payments Anti-IDOR HTTP Matrix (SPEC-023 & SPEC-024)', () => {
     expect(pdfRes.headers['content-type']).toContain('application/pdf');
     expect(pdfRes.headers['content-disposition']).toContain('attachment; filename="relacion-cuenta-100101-');
     expect((pdfRes.body as Buffer).subarray(0, 5).toString('ascii')).toBe('%PDF-');
-
-    // Default format without query param also returns PDF
-    const defaultPdfRes = await request(app.getHttpServer())
-      .get('/finances/my-account/statement/export')
-      .set('x-test-user', 'playerA')
-      .buffer(true)
-      .parse((res, cb) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (c: Buffer) => chunks.push(c));
-        res.on('end', () => cb(null, Buffer.concat(chunks)));
-      })
-      .expect(200);
-    expect((defaultPdfRes.body as Buffer).subarray(0, 5).toString('ascii')).toBe('%PDF-');
   });
 
   it('rejects csv and xlsx export formats with 400 Bad Request on all 4 endpoints (SPEC-027)', async () => {
@@ -235,8 +234,8 @@ describe('Payments Anti-IDOR HTTP Matrix (SPEC-023 & SPEC-024)', () => {
       { url: '/charges/export?format=xlsx', user: 'staff' },
       { url: '/payments/export?format=csv', user: 'admin' },
       { url: '/payments/export?format=xlsx', user: 'staff' },
-      { url: '/finances/my-account/statement/export?format=csv', user: 'playerA' },
-      { url: '/finances/my-account/statement/export?format=xlsx', user: 'playerA' },
+      { url: '/finances/my-account/statement/export?format=csv', user: 'admin' },
+      { url: '/finances/my-account/statement/export?format=xlsx', user: 'staff' },
       { url: '/finances/accounts/2/statement/export?format=csv', user: 'admin' },
       { url: '/finances/accounts/2/statement/export?format=xlsx', user: 'staff' },
     ];
@@ -266,12 +265,12 @@ describe('Payments Anti-IDOR HTTP Matrix (SPEC-023 & SPEC-024)', () => {
 
     await request(app.getHttpServer())
       .get('/finances/my-account/statement/export?format=pdf&accountKey=2')
-      .set('x-test-user', 'playerA')
+      .set('x-test-user', 'admin')
       .expect(400);
 
     await request(app.getHttpServer())
       .get('/finances/my-account/statement/export?format=pdf&profileKey=202')
-      .set('x-test-user', 'playerA')
+      .set('x-test-user', 'admin')
       .expect(400);
   });
 

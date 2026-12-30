@@ -2,6 +2,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { DataSource } from 'typeorm';
 import { AuthService } from './auth.service';
 import { AuthRepository } from '../repositories/auth.repository';
 import { Profile } from '../../shared/entities/profile.entity';
@@ -80,7 +81,12 @@ describe('AuthService (SPEC-013)', () => {
       get: jest.fn((key: string) => (key === 'JWT_EXPIRES_IN' ? '8h' : undefined)),
     } as unknown as jest.Mocked<ConfigService>;
 
-    service = new AuthService(authRepository, jwtService, configService);
+    const mockDataSource = {
+      createQueryRunner: jest.fn(),
+      getRepository: jest.fn(),
+    } as unknown as DataSource;
+
+    service = new AuthService(authRepository, jwtService, configService, mockDataSource);
   });
 
   it('authenticates an ADMIN by email (case-insensitive) without exposing hashPassword', async () => {

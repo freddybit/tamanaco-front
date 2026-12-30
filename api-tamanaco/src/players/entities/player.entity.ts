@@ -46,6 +46,12 @@ export class Player {
     @Column({ name: 'place_placekey', type: 'int', nullable: true })
     place_placeKey!: number | null;
 
+    @Column({ name: 'isactive', type: 'boolean', default: true })
+    isActive!: boolean;
+
+    @Column({ name: 'deletedat', type: 'timestamp', nullable: true })
+    deletedAt!: Date | null;
+
     @OneToOne(() => IdentityDocument, (identityDocument) => identityDocument.player)
     identityDocument?: IdentityDocument | null;
 

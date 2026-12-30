@@ -1,16 +1,22 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
   Optional,
+  UnauthorizedException,
 } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 import { StorageService } from '../../storage/services/storage.service';
 import { CreatePlayerDto } from '../dto/create-player.dto';
 import { UpdatePlayerDto } from '../dto/update-player.dto';
+import { UpdateMyPlayerProfileDto } from '../dto/update-my-player-profile.dto';
+import { DeactivateMyProfileDto } from '../dto/deactivate-my-profile.dto';
+import { DirectoryQueryDto } from '../dto/directory-query.dto';
 import { PlayerRepository } from '../repositories/player.repository';
 import { Player } from '../entities/player.entity';
 import { IdentityDocumentService } from '../../shared/services/identity-document.service';
@@ -26,6 +32,7 @@ import { PlayerStatus } from '../../shared/entities/player-status.entity';
 import { Email } from '../../shared/entities/email.entity';
 import { Phone } from '../../shared/entities/phone.entity';
 import { IdentityDocument } from '../../shared/entities/identity-document.entity';
+import { Profile } from '../../shared/entities/profile.entity';
 
 export type PlayerWithPhotoUrls = Player & {
   photoOneUrl: string | null;
@@ -609,5 +616,206 @@ async create(
     }
 
     return { deleted: true, profileKey: id };
+  }
+
+  private computeAgeUtc(birthday: Date | string | null | undefined): number | null {
+    if (!birthday) return null;
+    const raw =
+      typeof birthday === 'string'
+        ? birthday.slice(0, 10)
+        : birthday.toISOString().slice(0, 10);
+    const parts = raw.split('-').map(Number);
+    if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+    const [birthYear, birthMonth, birthDay] = parts;
+    const now = new Date();
+    let age = now.getUTCFullYear() - birthYear;
+    const monthDiff = now.getUTCMonth() + 1 - birthMonth;
+    if (monthDiff < 0 || (monthDiff === 0 && now.getUTCDate() < birthDay)) {
+      age -= 1;
+    }
+    return age >= 0 && age <= 130 ? age : null;
+  }
+
+  private formatDirectoryPlayer(player: Player, includeSecondaryPhoto: boolean) {
+    const fullName = [
+      player.firstName,
+      player.secondName,
+      player.firstLastname,
+      player.secondLastname,
+    ]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .join(' ');
+
+    const base = {
+      profileKey: player.profileKey,
+      firstName: player.firstName,
+      secondName: player.secondName ?? null,
+      firstLastname: player.firstLastname,
+      secondLastname: player.secondLastname ?? null,
+      fullName,
+      sex: player.sex,
+      age: this.computeAgeUtc(player.birthday),
+      photoOneUrl: this.resolvePhotoUrl(player.photoOne),
+      identityDocument: player.identityDocument
+        ? {
+            type: player.identityDocument.type,
+            docNumber: player.identityDocument.docNumber,
+          }
+        : null,
+      clubs: (player.playerClubs ?? [])
+        .filter((pc) => pc.club)
+        .map((pc) => ({
+          clubKey: pc.club.clubKey,
+          clubName: pc.club.clubName,
+        })),
+      tennisCategories: (player.playerTennisCategories ?? [])
+        .filter((ptc) => ptc.tennisCategory)
+        .map((ptc) => ({
+          catKey: ptc.tennisCategory.catKey,
+          categoryName: ptc.tennisCategory.categoryName,
+          rankingName: ptc.tennisCategory.ranking?.name ?? null,
+          rankingPosition: ptc.rankingPosition ?? 0,
+        })),
+      stats: player.stats
+        ? {
+            matchesPlayed: player.stats.matchesPlayed,
+            matchesWon: player.stats.matchesWon,
+            matchesLost: player.stats.matchesLost,
+            setsWon: player.stats.setsWon,
+            setsLost: player.stats.setsLost,
+            gamesWon: player.stats.gamesWon,
+            gamesLost: player.stats.gamesLost,
+          }
+        : null,
+    };
+
+    if (includeSecondaryPhoto) {
+      return {
+        ...base,
+        photoTwoUrl: this.resolvePhotoUrl(player.photoTwo),
+      };
+    }
+
+    return base;
+  }
+
+  private assertLinkedActivePlayerKey(user?: AuthUserDto): number {
+    if (!user || user.playerKey == null) {
+      throw new ForbiddenException(
+        'Tu cuenta no está vinculada a una ficha de jugador.',
+      );
+    }
+    return user.playerKey;
+  }
+
+  async getMyProfile(user?: AuthUserDto): Promise<PlayerWithPhotoUrls> {
+    const playerKey = this.assertLinkedActivePlayerKey(user);
+    const player = await this.playerRepository.findById(playerKey);
+    if (!player || !player.isActive) {
+      throw new NotFoundException('No se encontró una ficha de jugador activa.');
+    }
+    return this.attachPhotoUrls(player);
+  }
+
+  async updateMyProfile(
+    user: AuthUserDto | undefined,
+    dto: UpdateMyPlayerProfileDto,
+  ): Promise<PlayerWithPhotoUrls | null> {
+    const playerKey = this.assertLinkedActivePlayerKey(user);
+    const existing = await this.playerRepository.findById(playerKey);
+    if (!existing || !existing.isActive) {
+      throw new NotFoundException('No se encontró una ficha de jugador activa.');
+    }
+
+    // Explicitly forward ONLY self-editable fields (never tennisCategories/emails/status/isActive)
+    return this.update(
+      playerKey,
+      {
+        firstName: dto.firstName,
+        secondName: dto.secondName,
+        firstLastname: dto.firstLastname,
+        secondLastname: dto.secondLastname,
+        birthday: dto.birthday,
+        sex: dto.sex,
+        place_placeKey: dto.place_placeKey,
+        photoOne: dto.photoOne,
+        photoTwo: dto.photoTwo,
+        identityDocuments: dto.identityDocuments,
+        phones: dto.phones,
+        clubsKeys: dto.clubsKeys,
+      },
+      user,
+    );
+  }
+
+  async deactivateMyProfile(
+    user: AuthUserDto | undefined,
+    dto: DeactivateMyProfileDto,
+  ): Promise<{ deactivated: true }> {
+    const playerKey = this.assertLinkedActivePlayerKey(user);
+    if (!user) {
+      throw new UnauthorizedException('Sesión no autenticada');
+    }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const profile = await queryRunner.manager
+        .createQueryBuilder(Profile, 'profile')
+        .addSelect('profile.hashPassword')
+        .where('profile.profileKey = :profileKey', { profileKey: user.profileKey })
+        .getOne();
+
+      if (!profile || !profile.isActive) {
+        throw new UnauthorizedException('La cuenta ya se encuentra desactivada.');
+      }
+
+      const passwordOk = await bcrypt.compare(dto.currentPassword, profile.hashPassword);
+      if (!passwordOk) {
+        throw new UnauthorizedException('La contraseña actual es incorrecta.');
+      }
+
+      const now = new Date();
+      await queryRunner.manager.update(
+        Profile,
+        { profileKey: user.profileKey },
+        { isActive: false, deletedAt: now },
+      );
+      await queryRunner.manager.update(
+        Player,
+        { profileKey: playerKey },
+        { isActive: false, deletedAt: now },
+      );
+
+      await queryRunner.commitTransaction();
+      return { deactivated: true };
+    } catch (error) {
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
+      this.handleDatabaseError(error, 'Error al dar de baja el perfil');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async listDirectory(filters: DirectoryQueryDto) {
+    const players = await this.playerRepository.findDirectoryPlayers({
+      search: filters.search,
+      sex: filters.sex,
+      clubKey: filters.clubKey,
+      categoryKey: filters.categoryKey,
+    });
+    return players.map((p) => this.formatDirectoryPlayer(p, false));
+  }
+
+  async getDirectoryProfile(profileKey: number) {
+    const player = await this.playerRepository.findDirectoryPlayerById(profileKey);
+    if (!player) {
+      throw new NotFoundException('No se encontró un jugador activo en el directorio.');
+    }
+    return this.formatDirectoryPlayer(player, true);
   }
 }

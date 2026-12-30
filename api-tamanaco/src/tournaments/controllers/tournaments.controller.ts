@@ -21,7 +21,10 @@ import { TournamentsQueryDto } from '../dto/tournaments-query.dto';
 import { DeleteTournamentQueryDto } from '../dto/delete-tournament-query.dto';
 import { GlobalStandingsQueryDto } from '../dto/global-standings-query.dto';
 import { EmptyExportQueryDto } from '../dto/empty-export-query.dto';
-import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
+import {
+  RequireAnyPermission,
+  RequirePermissions,
+} from '../../auth/decorators/require-permissions.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 
@@ -94,7 +97,7 @@ export class TournamentsController {
     };
   }
 
-  @RequirePermissions('tournaments:read_self')
+  @RequirePermissions('tournaments:read')
   @Get('my-tournaments/:tourKey/stages/:stageKey/standings/export')
   async exportMyStageStandings(
     @Param('tourKey', ParseIntPipe) tourKey: number,
@@ -111,7 +114,7 @@ export class TournamentsController {
     this.sendPdfResponse(res, result);
   }
 
-  @RequirePermissions('tournaments:read_self')
+  @RequirePermissions('tournaments:read')
   @Get('my-tournaments/:tourKey/global-standings/export')
   async exportMyGlobalStandings(
     @Param('tourKey', ParseIntPipe) tourKey: number,
@@ -130,7 +133,7 @@ export class TournamentsController {
     this.sendPdfResponse(res, result);
   }
 
-  @RequirePermissions('tournaments:read_self')
+  @RequirePermissions('tournaments:read')
   @Get('my-tournaments/:tourKey/stages/:stageKey/bracket/export')
   async exportMyBracket(
     @Param('tourKey', ParseIntPipe) tourKey: number,
@@ -145,6 +148,41 @@ export class TournamentsController {
       stageKey,
     );
     this.sendPdfResponse(res, result);
+  }
+
+  // Player Portal routes (SPEC-039) — MUST remain BEFORE ':id'
+  @RequirePermissions('tournaments:read_self')
+  @Get('portal/my')
+  getPortalMyTournaments(@CurrentUser() user: AuthUserDto) {
+    return this.tournamentsSelfService.getMyTournamentsSummary(user);
+  }
+
+  @RequirePermissions('tournaments:read_portal')
+  @Get('portal/explore')
+  getPortalExploreTournaments(
+    @CurrentUser() user: AuthUserDto,
+    @Query() filters: TournamentsQueryDto,
+  ) {
+    return this.tournamentsSelfService.getExploreTournaments(user, filters);
+  }
+
+  @RequireAnyPermission('tournaments:read_portal', 'tournaments:read_self', 'tournaments:read')
+  @Get('portal/:tourKey/participants/:parKey/stats')
+  getPortalParticipantStats(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @Param('parKey', ParseIntPipe) parKey: number,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.tournamentsSelfService.getPortalParticipantStats(user, tourKey, parKey);
+  }
+
+  @RequireAnyPermission('tournaments:read_portal', 'tournaments:read_self', 'tournaments:read')
+  @Get('portal/:tourKey')
+  getPortalTournamentDetail(
+    @Param('tourKey', ParseIntPipe) tourKey: number,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.tournamentsSelfService.getPortalTournamentDetail(user, tourKey);
   }
 
   @RequirePermissions('tournaments:read')

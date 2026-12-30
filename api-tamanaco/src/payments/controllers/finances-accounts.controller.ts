@@ -56,7 +56,7 @@ export class FinancesAccountsController {
     return await this.financesAccountsService.getMyStatement(user, query);
   }
 
-  @RequireAnyPermission('payments:read_self', 'payments:read')
+  @RequirePermissions('payments:read')
   @Get('my-account/statement/export')
   async exportMyStatement(
     @CurrentUser() user: AuthUserDto,
