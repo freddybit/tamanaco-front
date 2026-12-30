@@ -83,6 +83,16 @@
     </li>
 
     <li>
+      <a routerLink="/portal/pending-results" routerLinkActive="active-link" title="Resultados pendientes" (click)="closeMobileMenu()">
+        <app-icon name="check-circle" [size]="20" />
+        <span>Resultados pendientes</span>
+        @if (pendingCount() > 0) {
+          <strong class="ui-badge ui-badge-warning" style="margin-left:auto">{{ pendingCount() }}</strong>
+        }
+      </a>
+    </li>
+
+    <li>
       <a routerLink="/portal/tournaments" routerLinkActive="active-link" [routerLinkActiveOptions]="{ exact: true }" title="Explorar Torneos" (click)="closeMobileMenu()">
         <app-icon name="compass" [size]="20" />
         <span>Explorar Torneos</span>
@@ -109,6 +119,15 @@
         <span>Mi Perfil y Seguridad</span>
       </a>
     </li>
+
+    @if (authService.canAccessBackoffice()) {
+      <li>
+        <a routerLink="/backoffice/tournaments" title="Volver a vista de administrador" (click)="closeMobileMenu()">
+          <app-icon name="layout-grid" [size]="20" />
+          <span>Vista administrador</span>
+        </a>
+      </li>
+    }
 
     <li class="logout-item">
       <button type="button" class="logout-btn" title="Cerrar sesión" (click)="onLogout()">

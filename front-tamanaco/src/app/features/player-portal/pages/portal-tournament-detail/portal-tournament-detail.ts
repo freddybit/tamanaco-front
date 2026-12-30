@@ -7,7 +7,13 @@ import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-st
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import { MatchDetailModal } from '../../../../shared/ui/organisms/match-detail-modal/match-detail-modal';
 import { ImgFallbackDirective } from '../../../../shared/ui/directives/img-fallback.directive';
-import type { PortalTournamentDetail as PortalDetailModel } from '../../../../shared/models/player-portal.model';
+import type {
+  PortalMyMatch,
+  PortalTournamentDetail as PortalDetailModel,
+} from '../../../../shared/models/player-portal.model';
+import { ToastService } from '../../../../shared/services/toast.service';
+import { PlayerMatchReportModal } from '../../components/player-match-report-modal/player-match-report-modal';
+import { PlayerMatchReviewModal } from '../../components/player-match-review-modal/player-match-review-modal';
 import { PlayerPortalService } from '../../services/player-portal.service';
 import { BracketTreeSvg } from '../../../tournaments/components/bracket-tree-svg/bracket-tree-svg';
 import { ParticipantStatsModal } from '../../../tournaments/components/participant-stats-modal/participant-stats-modal';
@@ -34,6 +40,8 @@ type DetailTab = 'inscriptions' | 'groups' | 'global' | 'brackets' | 'my-matches
     BracketTreeSvg,
     ParticipantStatsModal,
     MatchDetailModal,
+    PlayerMatchReportModal,
+    PlayerMatchReviewModal,
     AppIcon,
     AppSkeleton,
     EmptyState,
@@ -45,6 +53,7 @@ type DetailTab = 'inscriptions' | 'groups' | 'global' | 'brackets' | 'my-matches
 })
 export class PortalTournamentDetail implements OnInit {
   private readonly portalService = inject(PlayerPortalService);
+  private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
 
   readonly detail = signal<PortalDetailModel | null>(null);
@@ -52,6 +61,8 @@ export class PortalTournamentDetail implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly activeTab = signal<DetailTab>('inscriptions');
   readonly statsParKey = signal<number | null>(null);
+  readonly reportingMatch = signal<PortalMyMatch | null>(null);
+  readonly reviewingMatch = signal<PortalMyMatch | null>(null);
   readonly selectedMatchCtx = signal<{
     match: MatchNode;
     stageName: string;
@@ -165,6 +176,23 @@ export class PortalTournamentDetail implements OnInit {
 
   closeMatchDetail(): void {
     this.selectedMatchCtx.set(null);
+  }
+
+  cancelMyProposal(m: PortalMyMatch): void {
+    const tourKey = this.detail()?.tournament.tourKey;
+    if (!tourKey) return;
+    if (typeof window !== 'undefined' && !window.confirm('¿Cancelar esta propuesta pendiente?')) {
+      return;
+    }
+    this.portalService.cancelMatchProposal(tourKey, m.matchKey).subscribe({
+      next: () => {
+        this.toastService.info('Propuesta cancelada.');
+        this.loadDetail();
+      },
+      error: (err) => {
+        this.toastService.error(err?.error?.message || 'No se pudo cancelar la propuesta.');
+      },
+    });
   }
 
   logoSrc(): string {

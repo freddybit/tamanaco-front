@@ -5,6 +5,7 @@ import { StageEngineService } from './stage-engine.service';
 import { ProgressionService } from './progression.service';
 import { Match } from '../entities/match.entity';
 import { Participation } from '../entities/participation.entity';
+import { MatchResultProposal } from '../entities/match-result-proposal.entity';
 
 describe('MatchesService (SPEC-021)', () => {
   let service: MatchesService;
@@ -27,6 +28,7 @@ describe('MatchesService (SPEC-021)', () => {
       commitTransaction: jest.fn(),
       rollbackTransaction: jest.fn(),
       release: jest.fn(),
+      isTransactionActive: true,
       manager: {
         findOne: jest.fn(),
         create: jest.fn((_e, d) => d),
@@ -237,5 +239,24 @@ describe('MatchesService (SPEC-021)', () => {
       service.recordResult(1, 10, { status: 'WALKOVER', winnerSlot: 1 }),
     ).rejects.toThrow(ConflictException);
     expect(queryRunner.rollbackTransaction).toHaveBeenCalled();
+  });
+
+  it('closes active PENDING_CONFIRMATION or DISPUTED proposals as RESOLVED_BY_ADMIN on direct override (SPEC-040)', async () => {
+    setupMatch();
+    await service.recordResult(
+      1,
+      10,
+      { status: 'WALKOVER', winnerSlot: 1 },
+      { profileKey: 7, email: 'admin@tamanaco.test' } as any,
+    );
+    expect(queryRunner.manager.update).toHaveBeenCalledWith(
+      MatchResultProposal,
+      expect.objectContaining({ Match_matchKey: 10 }),
+      expect.objectContaining({
+        status: 'RESOLVED_BY_ADMIN',
+        resolutionSource: 'DIRECT_OVERRIDE',
+        resolvedByProfileKey: 7,
+      }),
+    );
   });
 });

@@ -1,0 +1,118 @@
+<app-finance-modal
+  [open]="open() && proposal() !== null"
+  title="Confirmar o disputar resultado"
+  [subtitle]="slot1Label() + ' vs ' + slot2Label()"
+  size="md"
+  (closed)="closed.emit()"
+>
+  @if (errorMessage(); as err) {
+    <div class="ui-modal-error" role="alert">{{ err }}</div>
+  }
+
+  @if (proposal(); as p) {
+    <div class="rev-stack">
+      <section class="rev-card">
+        <p class="ui-subhead">Propuesta enviada por {{ p.proposedByName || ('Slot ' + p.proposerSlot) }}</p>
+        <div class="rev-row">
+          <span class="ui-badge ui-badge-info">{{ statusLabels[p.proposedStatus] || p.proposedStatus }}</span>
+          <strong class="rev-score">
+            {{ p.proposedSets.length > 0 ? formatSetSummary(p.proposedSets) : (p.proposedStatus === 'WALKOVER' ? 'W.O.' : 'Retiro') }}
+          </strong>
+        </div>
+        <p class="rev-winner"><app-icon name="trophy" [size]="15" /> Ganador propuesto: <strong>{{ proposedWinnerLabel() }}</strong></p>
+      </section>
+
+      @if (!disputeMode()) {
+        <div class="rev-actions">
+          <button type="button" class="ui-btn ui-btn-danger-outline" [disabled]="isSubmitting()" (click)="disputeMode.set(true)">
+            <app-icon name="alert-triangle" [size]="15" />
+            <span>No coincide / Reportar disputa</span>
+          </button>
+          <button type="button" class="ui-btn ui-btn-primary" [disabled]="isSubmitting()" (click)="confirm()">
+            <app-icon name="check-circle" [size]="15" />
+            <span>{{ isSubmitting() ? 'Confirmando...' : 'Confirmar resultado' }}</span>
+          </button>
+        </div>
+      } @else {
+        <section class="rev-dispute-box">
+          <label class="ui-field">
+            <span class="ui-label">Motivo de la discrepancia *</span>
+            <textarea
+              class="ui-input rev-textarea"
+              rows="3"
+              maxlength="500"
+              placeholder="Ej.: El segundo set terminó 6-4 a mi favor..."
+              [ngModel]="disputeReason()"
+              (ngModelChange)="disputeReason.set($event)"
+            ></textarea>
+          </label>
+
+          <label class="rev-chk">
+            <input type="checkbox" [ngModel]="includeCounter()" (ngModelChange)="includeCounter.set($event)" />
+            <span>Incluir mi contramarcador (opcional)</span>
+          </label>
+
+          @if (includeCounter()) {
+            <div class="rev-counter">
+              <label class="ui-field">
+                <span class="ui-label">Tipo de cierre</span>
+                <select class="ui-select" [ngModel]="counterStatus()" (ngModelChange)="counterStatus.set($event)">
+                  <option value="COMPLETED">Finalizado por sets</option>
+                  <option value="WALKOVER">Walkover (W.O.)</option>
+                  <option value="RETIRED">Retiro</option>
+                </select>
+              </label>
+
+              @if (counterStatus() !== 'COMPLETED') {
+                <div class="rev-win-row">
+                  <button type="button" class="ui-btn ui-btn-sm" [class.ui-btn-primary]="counterWinnerSlot() === 1" [class.ui-btn-secondary]="counterWinnerSlot() !== 1" (click)="counterWinnerSlot.set(1)">
+                    Gana {{ slot1Label() }}
+                  </button>
+                  <button type="button" class="ui-btn ui-btn-sm" [class.ui-btn-primary]="counterWinnerSlot() === 2" [class.ui-btn-secondary]="counterWinnerSlot() !== 2" (click)="counterWinnerSlot.set(2)">
+                    Gana {{ slot2Label() }}
+                  </button>
+                </div>
+              }
+
+              @if (counterStatus() !== 'WALKOVER') {
+                <div class="rev-sets">
+                  @for (s of counterSets(); track s.setNumber; let i = $index) {
+                    <div class="rev-set-row">
+                      <span>S{{ s.setNumber }}</span>
+                      <input class="ui-input rev-num" type="number" min="0" [(ngModel)]="s.gamesPlayerOne" />
+                      <span>-</span>
+                      <input class="ui-input rev-num" type="number" min="0" [(ngModel)]="s.gamesPlayerTwo" />
+                      <label class="rev-chk-sm"><input type="checkbox" [(ngModel)]="s.tieBreak" />TB</label>
+                      <label class="rev-chk-sm"><input type="checkbox" [(ngModel)]="s.superTieBreak" />STB</label>
+                      <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Quitar set" (click)="removeCounterSet(i)">
+                        <app-icon name="trash-2" [size]="14" />
+                      </button>
+                      @if (s.tieBreak || s.superTieBreak) {
+                        <div class="rev-tb">
+                          <span class="ui-muted">TB:</span>
+                          <input class="ui-input rev-num" type="number" min="0" [(ngModel)]="s.tiePlayerOne" />
+                          <span>-</span>
+                          <input class="ui-input rev-num" type="number" min="0" [(ngModel)]="s.tiePlayerTwo" />
+                        </div>
+                      }
+                    </div>
+                  }
+                  <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="addCounterSet()">
+                    <app-icon name="plus" [size]="14" /> Agregar set
+                  </button>
+                </div>
+              }
+            </div>
+          }
+
+          <div class="rev-actions">
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="disputeMode.set(false)">Volver</button>
+            <button type="button" class="ui-btn ui-btn-danger ui-btn-sm" [disabled]="isSubmitting()" (click)="submitDispute()">
+              {{ isSubmitting() ? 'Enviando...' : 'Enviar disputa al administrador' }}
+            </button>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</app-finance-modal>

@@ -20,6 +20,7 @@ import { TournamentsService } from '../tournaments/services/tournaments.service'
 import { TournamentsSelfService } from '../tournaments/services/tournaments-self.service';
 import { TournamentsPdfExportService } from '../tournaments/services/tournaments-pdf-export.service';
 import { StandingsService } from '../tournaments/services/standings.service';
+import { MatchProposalsService } from '../tournaments/services/match-proposals.service';
 
 const USERS: Record<string, AuthUserDto> = {
   player: {
@@ -193,6 +194,7 @@ describe('SPEC-039 Player Portal RBAC & Anti-IDOR HTTP Matrix', () => {
         },
         { provide: TournamentsPdfExportService, useValue: {} },
         { provide: StandingsService, useValue: {} },
+        { provide: MatchProposalsService, useValue: {} },
       ],
     }).compile();
 

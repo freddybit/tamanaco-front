@@ -18,6 +18,7 @@ import { StandingsService } from '../services/standings.service';
 import { StagesService } from '../services/stages.service';
 import { StageEngineService } from '../services/stage-engine.service';
 import { TemplateGeneratorService } from '../services/template-generator.service';
+import { MatchProposalsService } from '../services/match-proposals.service';
 import { PermissionsGuard } from '../../auth/guards/permissions.guard';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 
@@ -135,6 +136,7 @@ describe('SPEC-037 RBAC & DTO validation (delete-impact, remove, deleteStage, re
           useValue: { replaceParticipant, swapParticipants },
         },
         { provide: TemplateGeneratorService, useValue: {} },
+        { provide: MatchProposalsService, useValue: {} },
         { provide: APP_GUARD, useClass: TestAuthGuard },
         { provide: APP_GUARD, useClass: PermissionsGuard },
       ],

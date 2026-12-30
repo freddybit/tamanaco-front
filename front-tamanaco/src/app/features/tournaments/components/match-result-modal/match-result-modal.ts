@@ -23,6 +23,7 @@ export class MatchResultModal {
   readonly match = input<MatchNode | null>(null);
   readonly participations = input<ParticipationDetail[]>([]);
   readonly allowManualSlots = input<boolean>(false);
+  readonly hasActiveProposal = input<boolean>(false);
   readonly closed = output<void>();
   readonly saved = output<void>();
   readonly flyerRequested = output<MatchNode>();

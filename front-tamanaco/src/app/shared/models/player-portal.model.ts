@@ -86,6 +86,9 @@ export interface PortalParticipant {
 export interface PortalMyMatch extends MatchNode {
   stageName: string;
   stageFormat: string;
+  mySlot?: 1 | 2 | null;
+  activeProposal?: PortalMatchProposalSummary | null;
+  actions?: MatchProposalActions;
 }
 
 export interface PortalTournamentDetail {
@@ -214,4 +217,86 @@ export interface PlayerMatchHistoryResponse {
   profileKey: number;
   summary: PlayerMatchHistorySummary;
   matches: PlayerMatchHistoryItem[];
+}
+
+export type MatchProposalResultStatus = 'COMPLETED' | 'WALKOVER' | 'RETIRED';
+
+export type MatchProposalStatus =
+  | 'PENDING_CONFIRMATION'
+  | 'CONFIRMED'
+  | 'DISPUTED'
+  | 'CANCELLED'
+  | 'RESOLVED_BY_ADMIN';
+
+export interface MatchProposalActions {
+  canPropose: boolean;
+  canEdit: boolean;
+  canCancel: boolean;
+  canConfirm: boolean;
+  canDispute: boolean;
+}
+
+export interface ProposalSetScore {
+  setNumber: number;
+  gamesPlayerOne: number;
+  gamesPlayerTwo: number;
+  tieBreak?: boolean;
+  tiePlayerOne?: number | null;
+  tiePlayerTwo?: number | null;
+  superTieBreak?: boolean;
+}
+
+export interface PortalMatchProposalSummary {
+  proposalKey: number;
+  matchKey: number;
+  proposerSlot: 1 | 2;
+  proposedByName: string | null;
+  proposedStatus: MatchProposalResultStatus;
+  proposedWinnerSlot: 1 | 2 | null;
+  proposedSets: ProposalSetScore[];
+  status: MatchProposalStatus;
+  respondedByName: string | null;
+  respondedAt: string | null;
+  disputeReason: string | null;
+  counterStatus: MatchProposalResultStatus | null;
+  counterWinnerSlot: 1 | 2 | null;
+  counterSets: ProposalSetScore[] | null;
+  resolvedByName: string | null;
+  resolvedAt: string | null;
+  resolutionSource: string | null;
+  adminNote: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface PendingResultMatchItem {
+  tourKey: number;
+  tourName: string;
+  modality: TournamentModality;
+  stageName: string;
+  roundNumber: number;
+  matchKey: number;
+  matchStatus: string;
+  mySlot: 1 | 2;
+  slot1Label: string;
+  slot2Label: string;
+  proposal: PortalMatchProposalSummary;
+}
+
+export interface PendingResultsSummaryResponse {
+  awaitingMyConfirmation: PendingResultMatchItem[];
+  submittedByMe: PendingResultMatchItem[];
+  disputed: PendingResultMatchItem[];
+  totalActionable: number;
+}
+
+export interface CreateMatchProposalPayload {
+  status: MatchProposalResultStatus;
+  winnerSlot?: 1 | 2;
+  sets?: ProposalSetScore[];
+}
+
+export interface DisputeMatchProposalPayload {
+  disputeReason: string;
+  counterResult?: CreateMatchProposalPayload;
 }
