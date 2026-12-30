@@ -861,6 +861,107 @@ textarea {
   border-color: var(--t-p-line);
 }
 
+.tour-themed-card {
+  border-top: 3px solid var(--t-p-line);
+  overflow: hidden;
+}
+
+.tour-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, var(--t-p-soft) 0%, var(--bg-surface) 100%);
+  border-bottom: 1px solid var(--t-s-bd);
+}
+
+.tour-card-head h2,
+.tour-card-head h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  color: var(--t-p-ink);
+}
+
+.tour-themed-card .ui-table thead th {
+  background: var(--t-p);
+  color: var(--tour-contrast, #fff);
+  border-bottom: 2px solid var(--t-s-line);
+}
+
+.tour-themed-card .ui-table tbody tr:hover {
+  background: var(--t-p-soft);
+}
+
+.tour-themed-card tr.is-qualified td:first-child {
+  box-shadow: inset 3px 0 0 var(--t-t-line);
+}
+
+.tour-themed-card tr.is-tied {
+  background: var(--warning-bg);
+}
+
+.tour-themed-card tr.is-me {
+  background: var(--t-p-soft) !important;
+}
+
+.tour-themed-card .tour-matches-table thead th {
+  background: var(--t-s-soft);
+  color: var(--t-s-ink);
+  border-bottom: 1px solid var(--t-s-bd);
+}
+
+.tour-mx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+  text-align: center;
+}
+
+.tour-mx-table th,
+.tour-mx-table td {
+  border: 1px solid var(--border-color);
+  padding: 6px;
+  min-width: 44px;
+}
+
+.tour-mx-table thead th,
+.tour-mx-table tbody th {
+  background: var(--t-p-soft);
+  color: var(--t-p-ink);
+  font-weight: 800;
+}
+
+.tour-mx-table td.diag {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.tour-mx-table td.is-win {
+  background: var(--success-bg);
+}
+
+.tour-mx-table td.is-loss {
+  background: var(--danger-bg);
+}
+
+.tour-mx-btn {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--t-p-ink);
+  font-weight: 700;
+  font-size: 0.74rem;
+  cursor: pointer;
+  padding: 2px 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tour-mx-btn:hover {
+  text-decoration: underline;
+}
+
 /* ==========================================================================
    Responsive Design System & Scoped Overrides (<= 768px / 640px / 480px)
    Centralized globally to keep component stylesheets under the 4 kB budget.

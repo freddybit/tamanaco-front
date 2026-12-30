@@ -21,6 +21,12 @@ export class Profile {
     @Column({ name: 'player_profilekey', type: 'int', nullable: true, unique: true })
     player_profileKey!: number | null;
 
+    @Column({ name: 'isactive', type: 'boolean', default: true })
+    isActive!: boolean;
+
+    @Column({ name: 'deletedat', type: 'timestamp', nullable: true })
+    deletedAt!: Date | null;
+
     @ManyToOne(() => Email, (email) => email.profiles, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'email_emailkey' })
     email!: Email;

@@ -8,7 +8,11 @@ import type { AuthUser, LoginRequest, LoginResponse } from '../../../shared/mode
 
 export const AUTH_TOKEN_KEY = 'tamanaco_access_token';
 export const BACKOFFICE_ACCESS_PERMISSION = 'backoffice:access';
-export const SELF_PROFILE_PERMISSIONS = ['players:read_self', 'payments:read_self'] as const;
+export const SELF_PROFILE_PERMISSIONS = [
+  'players:read_self',
+  'payments:read_self',
+  'tournaments:read_self',
+] as const;
 
 @Injectable({
   providedIn: 'root',
@@ -169,6 +173,11 @@ export class AuthService {
   clearSession(): void {
     this.removeToken();
     this._currentUser.set(null);
+  }
+
+  applyAuthResponse(response: LoginResponse): void {
+    this.setToken(response.accessToken);
+    this._currentUser.set(response.user);
   }
 
   logout(): void {

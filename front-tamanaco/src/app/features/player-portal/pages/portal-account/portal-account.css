@@ -1,0 +1,16 @@
+:host{display:block;width:100%;min-width:0}
+.health-banner{display:flex;align-items:flex-start;gap:12px;border-radius:var(--radius-md);padding:12px 16px;font-size:.88rem}
+.health-banner strong,.health-banner span{display:block}
+.health-ok{background:var(--success-bg);border:1px solid var(--success-border);color:var(--success)}
+.health-alert{background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger-hover)}
+.negative{color:var(--danger)!important}
+.positive{color:var(--success)!important}
+.toolbar-wrap{justify-content:space-between}
+.preset-group,.date-filter-form,.subfilter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.period-strip{display:flex;flex-wrap:wrap;gap:8px 20px;background:var(--primary-soft);border:1px solid var(--primary-border);color:var(--primary-hover);border-radius:var(--radius-md);padding:12px 16px;font-size:.85rem}
+.row-cancelled{opacity:.68}
+.small-meta{font-size:.76rem}
+@media(max-width:640px){
+.preset-group,.date-filter-form,.subfilter-bar{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.preset-group .ui-btn,.date-filter-form .ui-input,.date-filter-form .ui-btn,.subfilter-bar .ui-btn{width:100%;min-width:0}
+}

@@ -41,8 +41,12 @@ CREATE TABLE Player (
      photoOne       TEXT,
      photoTwo       TEXT,
      Place_placeKey INT,
+     isActive       BOOLEAN   NOT NULL DEFAULT TRUE,
+     deletedAt      TIMESTAMP,
      CONSTRAINT Player_PK PRIMARY KEY (profileKey)
 );
+
+CREATE INDEX Player_Active_IDX ON Player (firstLastname, firstName) WHERE isActive = TRUE;
 
 -- Email
 CREATE TABLE Email (
@@ -419,6 +423,8 @@ CREATE TABLE Profile (
      profileCreationDate TIMESTAMP NOT NULL,
      Email_EmailKey    INT NOT NULL,
      Player_profileKey INT,
+     isActive          BOOLEAN   NOT NULL DEFAULT TRUE,
+     deletedAt         TIMESTAMP,
      CONSTRAINT Profile_PK PRIMARY KEY (profileKey),
      CONSTRAINT Profile_Email_UQ UNIQUE (Email_EmailKey),
      CONSTRAINT Profile_Player_UQ UNIQUE (Player_profileKey)

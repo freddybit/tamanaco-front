@@ -1,0 +1,93 @@
+<article class="ui-page">
+  <header class="ui-page-header">
+    <div>
+      <h1>Directorio de Jugadores</h1>
+      <p class="ui-page-subtitle">Busca jugadores activos del club y consulta su ficha deportiva pública (solo lectura).</p>
+    </div>
+  </header>
+
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadInitial()" />
+  }
+
+  <section class="ui-toolbar">
+    <form class="dir-filters" (ngSubmit)="applyFilters()">
+      <div class="ui-search-box">
+        <app-icon name="search" [size]="16" />
+        <input
+          type="search"
+          name="search"
+          placeholder="Buscar por nombre o cédula..."
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event)"
+          aria-label="Buscar jugadores"
+        />
+      </div>
+      <select class="ui-select" name="sex" [ngModel]="sexFilter()" (ngModelChange)="sexFilter.set($event)" aria-label="Filtrar por sexo">
+        <option value="">Todos</option>
+        <option value="Masculino">Masculino</option>
+        <option value="Femenino">Femenino</option>
+      </select>
+      <select class="ui-select" name="clubKey" [ngModel]="clubFilter()" (ngModelChange)="clubFilter.set($event ? +$event : null)" aria-label="Filtrar por club">
+        <option [ngValue]="null">Todos los clubes</option>
+        @for (c of clubs(); track c.clubKey) {
+          <option [ngValue]="c.clubKey">{{ c.clubName }}</option>
+        }
+      </select>
+      <button type="submit" class="ui-btn ui-btn-primary ui-btn-sm">Buscar</button>
+      <button type="button" class="ui-btn ui-btn-ghost ui-btn-sm" (click)="clearFilters()">Limpiar</button>
+    </form>
+  </section>
+
+  @if (isLoading()) {
+    <app-skeleton variant="cards" [count]="6" />
+  } @else {
+    <section class="dir-grid">
+      @for (p of players(); track p.profileKey) {
+        <a [routerLink]="['/portal/players', p.profileKey]" class="ui-card ui-card-interactive dir-card">
+          <div class="dir-head">
+            @if (p.photoOneUrl) {
+              <img class="dir-avatar" [src]="p.photoOneUrl" [alt]="p.fullName" loading="lazy" decoding="async" appImgFallback="hide" />
+            } @else {
+              <div class="dir-avatar is-fallback">{{ getInitials(p.fullName) }}</div>
+            }
+            <div class="dir-meta">
+              <h2>{{ p.fullName }}</h2>
+              <p class="ui-muted">
+                {{ p.sex }}
+                @if (p.age != null) { · {{ p.age }} años }
+                @if (p.identityDocument) { · {{ p.identityDocument.type }}-{{ p.identityDocument.docNumber }} }
+              </p>
+            </div>
+          </div>
+
+          @if (p.tennisCategories.length > 0) {
+            <div class="dir-chips">
+              @for (cat of p.tennisCategories; track cat.catKey) {
+                <span class="ui-badge ui-badge-info">{{ cat.categoryName }}</span>
+              }
+            </div>
+          }
+
+          @if (p.clubs.length > 0) {
+            <div class="dir-clubs ui-muted">
+              <app-icon name="building" [size]="13" />
+              <span>{{ p.clubs[0].clubName }}@if (p.clubs.length > 1) { +{{ p.clubs.length - 1 }} }</span>
+            </div>
+          }
+        </a>
+      } @empty {
+        <div class="empty-grid">
+          <app-empty-state
+            icon="users"
+            title="Sin jugadores encontrados"
+            description="Prueba ajustando el nombre, sexo o club."
+            actionLabel="Limpiar filtros"
+            actionIcon="refresh-cw"
+            (action)="clearFilters()"
+          />
+        </div>
+      }
+    </section>
+  }
+</article>

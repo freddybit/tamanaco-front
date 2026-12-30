@@ -1,0 +1,241 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import type { PortalTournamentDetail as PortalDetailModel } from '../../../../shared/models/player-portal.model';
+import { PlayerPortalService } from '../../services/player-portal.service';
+import { PortalTournamentDetail } from './portal-tournament-detail';
+
+const MOCK_DETAIL: PortalDetailModel = {
+  tournament: {
+    tourKey: 7,
+    tourName: 'Copa Primavera',
+    tourDescription: 'Torneo oficial',
+    status: 'IN_PROGRESS',
+    modality: 'SINGLES',
+    startDate: '2026-06-01T00:00:00Z',
+    endDate: '2026-06-15T00:00:00Z',
+    logo: '',
+    banner: null,
+    sponsorImage: null,
+    logoUrl: null,
+    bannerUrl: null,
+    sponsorImageUrl: null,
+    primaryColor: '#1E3A8A',
+    secondaryColor: '#0EA5E9',
+    tertiaryColor: '#10B981',
+    categoryName: '2da Categoría',
+    participantsCount: 2,
+    isEnrolled: true,
+    myParticipationKey: 1,
+    myLabel: 'Carlos Mendoza',
+  },
+  isEnrolled: true,
+  myParticipationKey: 1,
+  participations: [
+    { partKey: 1, label: 'Carlos Mendoza', players: [{ profileKey: 10, fullName: 'Carlos Mendoza', photoUrl: null }] },
+    { partKey: 2, label: 'Luis Díaz', players: [{ profileKey: 20, fullName: 'Luis Díaz', photoUrl: null }] },
+  ],
+  graph: {
+    stages: [
+      {
+        tournamentStageKey: 100,
+        stageName: 'Fase de Grupos',
+        tournamentStageType: 'GROUPS',
+        stageOrder: 1,
+        format: 'ROUND_ROBIN',
+        controlMode: 'AUTO',
+        status: 'IN_PROGRESS',
+        stageConfig: {},
+        tournament_tourKey: 7,
+        parentStageKey: null,
+        topologicalLevel: 0,
+        participants: [],
+        matches: [],
+      },
+      {
+        tournamentStageKey: 101,
+        stageName: 'Grupo A',
+        tournamentStageType: 'GROUP',
+        stageOrder: 1,
+        format: 'ROUND_ROBIN',
+        controlMode: 'AUTO',
+        status: 'IN_PROGRESS',
+        stageConfig: {},
+        tournament_tourKey: 7,
+        parentStageKey: 100,
+        topologicalLevel: 1,
+        participants: [],
+        matches: [
+          {
+            matchKey: 55,
+            stageKey: 101,
+            roundNumber: 1,
+            matchOrder: 1,
+            isBye: false,
+            isWalkover: false,
+            isRetired: false,
+            status: 'COMPLETED',
+            nextWinnerMatchKey: null,
+            nextWinnerSlot: null,
+            nextLoserMatchKey: null,
+            nextLoserSlot: null,
+            winnerParticipationKey: 1,
+            slots: [
+              { slotNumber: 1, participationKey: 1, label: 'Carlos Mendoza', seedNumber: 1, entryType: null },
+              { slotNumber: 2, participationKey: 2, label: 'Luis Díaz', seedNumber: 2, entryType: null },
+            ],
+            sets: [
+              { setNumber: 1, gamesPlayerOne: 6, gamesPlayerTwo: 4 },
+              { setNumber: 2, gamesPlayerOne: 6, gamesPlayerTwo: 2 },
+            ],
+          },
+        ],
+      },
+    ],
+    links: [],
+  },
+  standingsByStage: [
+    {
+      stageKey: 100,
+      stageName: 'Fase de Grupos',
+      appliedTiebreakers: ['POINTS'],
+      advanceCount: 1,
+      bestRunnersUpCount: 0,
+      bestRunnersUp: [],
+      groups: [
+        {
+          groupStageKey: 101,
+          groupName: 'Grupo A',
+          rows: [
+            {
+              participationKey: 1,
+              groupStageKey: 101,
+              groupName: 'Grupo A',
+              label: 'Carlos Mendoza',
+              seedNumber: 1,
+              position: 1,
+              played: 1,
+              won: 1,
+              lost: 0,
+              winPct: 100,
+              walkoverWins: 0,
+              walkoverLosses: 0,
+              setsPlayed: 2,
+              setsWon: 2,
+              setsLost: 0,
+              setsDiff: 2,
+              setsWinPct: 100,
+              gamesPlayed: 18,
+              gamesWon: 12,
+              gamesLost: 6,
+              gamesDiff: 6,
+              gamesWinPct: 66.7,
+              points: 3,
+              rankingPosition: 1,
+              manualTiebreakRank: null,
+              qualified: true,
+              qualifiedVia: null,
+              isTied: false,
+            },
+            {
+              participationKey: 2,
+              groupStageKey: 101,
+              groupName: 'Grupo A',
+              label: 'Luis Díaz',
+              seedNumber: 2,
+              position: 2,
+              played: 1,
+              won: 0,
+              lost: 1,
+              winPct: 0,
+              walkoverWins: 0,
+              walkoverLosses: 0,
+              setsPlayed: 2,
+              setsWon: 0,
+              setsLost: 2,
+              setsDiff: -2,
+              setsWinPct: 0,
+              gamesPlayed: 18,
+              gamesWon: 6,
+              gamesLost: 12,
+              gamesDiff: -6,
+              gamesWinPct: 33.3,
+              points: 1,
+              rankingPosition: 2,
+              manualTiebreakRank: null,
+              qualified: false,
+              qualifiedVia: null,
+              isTied: false,
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  globalStandings: null,
+  myMatches: [],
+};
+
+describe('PortalTournamentDetail (themed tables, matrix & match modal)', () => {
+  let fixture: ComponentFixture<PortalTournamentDetail>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [PortalTournamentDetail],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({ tourKey: '7' }) } },
+        },
+        {
+          provide: PlayerPortalService,
+          useValue: {
+            getPortalTournamentDetail: vi.fn().mockReturnValue(of(MOCK_DETAIL)),
+            getPortalParticipantStats: vi.fn(),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(PortalTournamentDetail);
+    fixture.detectChanges();
+  });
+
+  it('renders themed group standings, cross-matrix, and match table with zero PDF buttons', () => {
+    fixture.componentInstance.activeTab.set('groups');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.tour-themed-card')).toBeTruthy();
+    expect(el.querySelector('.tour-mx-table')).toBeTruthy();
+    expect(el.querySelector('.tour-matches-table')).toBeTruthy();
+    expect(el.textContent).toContain('Matriz cruzada');
+    expect(el.textContent).toContain('Partidos (1)');
+    expect(el.textContent?.toLowerCase()).not.toContain('pdf');
+  });
+
+  it('opens read-only match detail modal when clicking a matrix cell or match row', () => {
+    fixture.componentInstance.activeTab.set('groups');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const mxBtn = el.querySelector<HTMLButtonElement>('.tour-mx-btn');
+    expect(mxBtn).toBeTruthy();
+    mxBtn!.click();
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('Detalle del partido');
+    expect(el.textContent).toContain('Ganador: Carlos Mendoza');
+    expect(el.textContent).toContain('12');
+
+    fixture.componentInstance.closeMatchDetail();
+    fixture.detectChanges();
+
+    const matchRow = el.querySelector<HTMLTableRowElement>('.match-tr');
+    expect(matchRow).toBeTruthy();
+    matchRow!.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Ganador: Carlos Mendoza');
+  });
+});

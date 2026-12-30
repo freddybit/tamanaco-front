@@ -10,7 +10,7 @@
       <app-error-state
         [message]="err"
         [compact]="true"
-        (retry)="loadStats(tourKey(), participationKey(), selfMode())"
+        (retry)="loadStats(tourKey(), participationKey(), selfMode(), portalMode())"
       />
     } @else if (loading()) {
       <app-skeleton variant="detail" />

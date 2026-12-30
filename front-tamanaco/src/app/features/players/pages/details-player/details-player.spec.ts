@@ -36,6 +36,13 @@ describe('DetailsPlayer (SPEC-031)', () => {
           photoTwoUrl: 'https://cdn.tamanaco.test/players/second.webp',
         }),
       ),
+      getPlayerMatches: vi.fn().mockReturnValue(
+        of({
+          profileKey: 10,
+          summary: { total: 0, played: 0, won: 0, lost: 0, pending: 0, byes: 0 },
+          matches: [],
+        }),
+      ),
     };
 
     await TestBed.configureTestingModule({

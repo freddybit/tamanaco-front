@@ -24,6 +24,7 @@ export class ParticipantStatsModal {
   readonly tourKey = input.required<number>();
   readonly participationKey = input<number | null>(null);
   readonly selfMode = input<boolean>(false);
+  readonly portalMode = input<boolean>(false);
 
   readonly closed = output<void>();
 
@@ -40,8 +41,9 @@ export class ParticipantStatsModal {
       const tour = this.tourKey();
       const parKey = this.participationKey();
       const isSelf = this.selfMode();
+      const isPortal = this.portalMode();
       if (isOpen && tour > 0 && (isSelf || (parKey != null && parKey > 0))) {
-        untracked(() => this.loadStats(tour, parKey, isSelf));
+        untracked(() => this.loadStats(tour, parKey, isSelf, isPortal));
       } else if (!isOpen) {
         untracked(() => {
           this.stats.set(null);
@@ -52,12 +54,14 @@ export class ParticipantStatsModal {
     });
   }
 
-  loadStats(tour: number, parKey: number | null, isSelf: boolean): void {
+  loadStats(tour: number, parKey: number | null, isSelf: boolean, isPortal = false): void {
     this.loading.set(true);
     this.errorMessage.set(null);
     const req$ = isSelf
       ? this.tournamentsService.getMyTournamentStats(tour)
-      : this.tournamentsService.getParticipantStats(tour, parKey!);
+      : isPortal
+        ? this.tournamentsService.getPortalParticipantStats(tour, parKey!)
+        : this.tournamentsService.getParticipantStats(tour, parKey!);
 
     req$.subscribe({
       next: (data) => {

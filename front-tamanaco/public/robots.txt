@@ -3,3 +3,4 @@ Allow: /
 Allow: /legal/
 Disallow: /backoffice/
 Disallow: /my-profile
+Disallow: /portal/

@@ -1,0 +1,119 @@
+<app-finance-modal
+  [open]="open() && match() !== null"
+  title="Detalle del partido"
+  [subtitle]="subtitle()"
+  size="md"
+  (closed)="closed.emit()"
+>
+  @if (match(); as m) {
+    <div class="mdm-body">
+      <div class="mdm-meta">
+        <span
+          class="ui-badge"
+          [class.ui-badge-success]="m.status === 'COMPLETED'"
+          [class.ui-badge-warning]="m.status === 'IN_PROGRESS' || m.status === 'PENDING' || m.status === 'SCHEDULED'"
+          [class.ui-badge-danger]="m.status === 'WALKOVER' || m.status === 'RETIRED' || m.status === 'CANCELLED'"
+          [class.ui-badge-neutral]="m.status === 'BYE'"
+        >
+          {{ statusLabels[m.status] || m.status }}
+        </span>
+        @if (m.isWalkover) {
+          <span class="ui-badge ui-badge-danger">W.O.</span>
+        }
+        @if (m.isRetired) {
+          <span class="ui-badge ui-badge-warning">Retiro</span>
+        }
+        @if (m.scheduledAt) {
+          <span class="mdm-chip">
+            <app-icon name="calendar" [size]="13" />
+            {{ m.scheduledAt | date: 'dd/MM/yyyy HH:mm' : 'UTC' }}
+          </span>
+        }
+        @if (m.pitchName) {
+          <span class="mdm-chip">
+            <app-icon name="map-pin" [size]="13" />
+            {{ m.pitchName }}
+          </span>
+        }
+      </div>
+
+      @if (isByeMatch()) {
+        <div class="mdm-banner is-bye">
+          <app-icon name="trophy" [size]="16" />
+          <span>Avanza por BYE@if (winnerLabel(); as w) {: <strong>{{ w }}</strong>}</span>
+        </div>
+      } @else if (winnerLabel(); as w) {
+        <div class="mdm-banner is-win">
+          <app-icon name="trophy" [size]="16" />
+          <span>Ganador: <strong>{{ w }}</strong></span>
+        </div>
+      } @else {
+        <div class="mdm-banner is-pending">
+          <app-icon name="info" [size]="16" />
+          <span>Partido pendiente de resultado oficial.</span>
+        </div>
+      }
+
+      <div class="ui-table-scroll mdm-table-wrap">
+        <table class="ui-table ui-table-compact mdm-table">
+          <thead>
+            <tr>
+              <th>Participante</th>
+              @for (st of sortedSets(); track st.setNumber; let i = $index) {
+                <th class="ui-num">{{ setColumnLabel(st, i) }}</th>
+              }
+              <th class="ui-num">Sets</th>
+              <th class="ui-num">Games</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr [class.is-winner]="winnerSlot() === 1">
+              <td>
+                <div class="mdm-player">
+                  @if (winnerSlot() === 1) {
+                    <app-icon name="check-circle" [size]="14" />
+                  }
+                  <strong>{{ slot1().label }}</strong>
+                </div>
+              </td>
+              @for (st of sortedSets(); track st.setNumber) {
+                <td class="ui-num" [class.set-win]="st.gamesPlayerOne > st.gamesPlayerTwo">
+                  {{ st.gamesPlayerOne }}@if (tieScore(st, 1) !== null) {<sup class="mdm-tb">{{ tieScore(st, 1) }}</sup>}
+                </td>
+              }
+              <td class="ui-num mdm-total">{{ totals().setsP1 }}</td>
+              <td class="ui-num mdm-total">{{ totals().gamesP1 }}</td>
+            </tr>
+            <tr [class.is-winner]="winnerSlot() === 2">
+              <td>
+                <div class="mdm-player">
+                  @if (winnerSlot() === 2) {
+                    <app-icon name="check-circle" [size]="14" />
+                  }
+                  <strong>{{ slot2().label }}</strong>
+                </div>
+              </td>
+              @for (st of sortedSets(); track st.setNumber) {
+                <td class="ui-num" [class.set-win]="st.gamesPlayerTwo > st.gamesPlayerOne">
+                  {{ st.gamesPlayerTwo }}@if (tieScore(st, 2) !== null) {<sup class="mdm-tb">{{ tieScore(st, 2) }}</sup>}
+                </td>
+              }
+              <td class="ui-num mdm-total">{{ totals().setsP2 }}</td>
+              <td class="ui-num mdm-total">{{ totals().gamesP2 }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      @if (sortedSets().length === 0 && !isByeMatch()) {
+        <p class="ui-muted mdm-note">Aún no se han cargado parciales (sets/games) para este partido.</p>
+      }
+
+      <footer class="mdm-footer">
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="closed.emit()">
+          Cerrar
+        </button>
+      </footer>
+    </div>
+  }
+</app-finance-modal>

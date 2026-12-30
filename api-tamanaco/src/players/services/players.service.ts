@@ -1,22 +1,28 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
   Optional,
+  UnauthorizedException,
 } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 import { StorageService } from '../../storage/services/storage.service';
 import { CreatePlayerDto } from '../dto/create-player.dto';
 import { UpdatePlayerDto } from '../dto/update-player.dto';
+import { UpdateMyPlayerProfileDto } from '../dto/update-my-player-profile.dto';
+import { DeactivateMyProfileDto } from '../dto/deactivate-my-profile.dto';
+import { DirectoryQueryDto } from '../dto/directory-query.dto';
 import { PlayerRepository } from '../repositories/player.repository';
 import { Player } from '../entities/player.entity';
 import { IdentityDocumentService } from '../../shared/services/identity-document.service';
 import { EmailService } from '../../shared/services/email.service';
 import { PhoneService } from '../../shared/services/phone.service';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource, In, QueryFailedError } from 'typeorm';
 import { StatsService } from '../../shared/services/stats.service';
 import { PlayerClub } from '../../shared/entities/player-club.entity';
 import { PlayerTennisCategory } from '../../tennis-categories/entities/player-tennis-category.entity';
@@ -26,11 +32,62 @@ import { PlayerStatus } from '../../shared/entities/player-status.entity';
 import { Email } from '../../shared/entities/email.entity';
 import { Phone } from '../../shared/entities/phone.entity';
 import { IdentityDocument } from '../../shared/entities/identity-document.entity';
+import { Profile } from '../../shared/entities/profile.entity';
+import { PlayerDouble } from '../entities/player-double.entity';
+import { Match } from '../../tournaments/entities/match.entity';
+import { PlayerMatch } from '../../tournaments/entities/player-match.entity';
+import { TERMINAL_MATCH_STATUSES } from '../../tournaments/interfaces/tournament.interfaces';
+import { latestMatchStatusName } from '../../tournaments/utils/tournament-helpers.util';
 
 export type PlayerWithPhotoUrls = Player & {
   photoOneUrl: string | null;
   photoTwoUrl: string | null;
 };
+
+export interface PlayerMatchHistoryPerson {
+  profileKey: number;
+  fullName: string;
+  isActive: boolean;
+}
+
+export interface PlayerMatchHistoryItem {
+  matchKey: number;
+  tourKey: number;
+  tourName: string;
+  modality: string;
+  stageKey: number;
+  stageName: string;
+  stageFormat: string;
+  roundNumber: number;
+  matchOrder: number;
+  matchDate: string | null;
+  status: string;
+  outcome: 'WIN' | 'LOSS' | 'PENDING' | 'BYE';
+  isBye: boolean;
+  isWalkover: boolean;
+  isRetired: boolean;
+  partner: PlayerMatchHistoryPerson | null;
+  opponents: PlayerMatchHistoryPerson[];
+  opponentLabel: string;
+  scoreFormatted: string;
+  setsFor: number;
+  setsAgainst: number;
+  gamesFor: number;
+  gamesAgainst: number;
+}
+
+export interface PlayerMatchHistoryResponse {
+  profileKey: number;
+  summary: {
+    total: number;
+    played: number;
+    won: number;
+    lost: number;
+    pending: number;
+    byes: number;
+  };
+  matches: PlayerMatchHistoryItem[];
+}
 
 @Injectable()
 export class PlayersService {
@@ -609,5 +666,495 @@ async create(
     }
 
     return { deleted: true, profileKey: id };
+  }
+
+  private computeAgeUtc(birthday: Date | string | null | undefined): number | null {
+    if (!birthday) return null;
+    const raw =
+      typeof birthday === 'string'
+        ? birthday.slice(0, 10)
+        : birthday.toISOString().slice(0, 10);
+    const parts = raw.split('-').map(Number);
+    if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+    const [birthYear, birthMonth, birthDay] = parts;
+    const now = new Date();
+    let age = now.getUTCFullYear() - birthYear;
+    const monthDiff = now.getUTCMonth() + 1 - birthMonth;
+    if (monthDiff < 0 || (monthDiff === 0 && now.getUTCDate() < birthDay)) {
+      age -= 1;
+    }
+    return age >= 0 && age <= 130 ? age : null;
+  }
+
+  private formatDirectoryPlayer(player: Player, includeSecondaryPhoto: boolean) {
+    const fullName = [
+      player.firstName,
+      player.secondName,
+      player.firstLastname,
+      player.secondLastname,
+    ]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .join(' ');
+
+    const base = {
+      profileKey: player.profileKey,
+      firstName: player.firstName,
+      secondName: player.secondName ?? null,
+      firstLastname: player.firstLastname,
+      secondLastname: player.secondLastname ?? null,
+      fullName,
+      sex: player.sex,
+      age: this.computeAgeUtc(player.birthday),
+      photoOneUrl: this.resolvePhotoUrl(player.photoOne),
+      identityDocument: player.identityDocument
+        ? {
+            type: player.identityDocument.type,
+            docNumber: player.identityDocument.docNumber,
+          }
+        : null,
+      clubs: (player.playerClubs ?? [])
+        .filter((pc) => pc.club)
+        .map((pc) => ({
+          clubKey: pc.club.clubKey,
+          clubName: pc.club.clubName,
+        })),
+      tennisCategories: (player.playerTennisCategories ?? [])
+        .filter((ptc) => ptc.tennisCategory)
+        .map((ptc) => ({
+          catKey: ptc.tennisCategory.catKey,
+          categoryName: ptc.tennisCategory.categoryName,
+          rankingName: ptc.tennisCategory.ranking?.name ?? null,
+          rankingPosition: ptc.rankingPosition ?? 0,
+        })),
+      stats: player.stats
+        ? {
+            matchesPlayed: player.stats.matchesPlayed,
+            matchesWon: player.stats.matchesWon,
+            matchesLost: player.stats.matchesLost,
+            setsWon: player.stats.setsWon,
+            setsLost: player.stats.setsLost,
+            gamesWon: player.stats.gamesWon,
+            gamesLost: player.stats.gamesLost,
+          }
+        : null,
+    };
+
+    if (includeSecondaryPhoto) {
+      return {
+        ...base,
+        photoTwoUrl: this.resolvePhotoUrl(player.photoTwo),
+      };
+    }
+
+    return base;
+  }
+
+  private assertLinkedActivePlayerKey(user?: AuthUserDto): number {
+    if (!user || user.playerKey == null) {
+      throw new ForbiddenException(
+        'Tu cuenta no está vinculada a una ficha de jugador.',
+      );
+    }
+    return user.playerKey;
+  }
+
+  async getMyProfile(user?: AuthUserDto): Promise<PlayerWithPhotoUrls> {
+    const playerKey = this.assertLinkedActivePlayerKey(user);
+    const player = await this.playerRepository.findById(playerKey);
+    if (!player || !player.isActive) {
+      throw new NotFoundException('No se encontró una ficha de jugador activa.');
+    }
+    return this.attachPhotoUrls(player);
+  }
+
+  async updateMyProfile(
+    user: AuthUserDto | undefined,
+    dto: UpdateMyPlayerProfileDto,
+  ): Promise<PlayerWithPhotoUrls | null> {
+    const playerKey = this.assertLinkedActivePlayerKey(user);
+    const existing = await this.playerRepository.findById(playerKey);
+    if (!existing || !existing.isActive) {
+      throw new NotFoundException('No se encontró una ficha de jugador activa.');
+    }
+
+    // Explicitly forward ONLY self-editable fields (never tennisCategories/emails/status/isActive)
+    return this.update(
+      playerKey,
+      {
+        firstName: dto.firstName,
+        secondName: dto.secondName,
+        firstLastname: dto.firstLastname,
+        secondLastname: dto.secondLastname,
+        birthday: dto.birthday,
+        sex: dto.sex,
+        place_placeKey: dto.place_placeKey,
+        photoOne: dto.photoOne,
+        photoTwo: dto.photoTwo,
+        identityDocuments: dto.identityDocuments,
+        phones: dto.phones,
+        clubsKeys: dto.clubsKeys,
+      },
+      user,
+    );
+  }
+
+  async deactivateMyProfile(
+    user: AuthUserDto | undefined,
+    dto: DeactivateMyProfileDto,
+  ): Promise<{ deactivated: true }> {
+    const playerKey = this.assertLinkedActivePlayerKey(user);
+    if (!user) {
+      throw new UnauthorizedException('Sesión no autenticada');
+    }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const profile = await queryRunner.manager
+        .createQueryBuilder(Profile, 'profile')
+        .addSelect('profile.hashPassword')
+        .where('profile.profileKey = :profileKey', { profileKey: user.profileKey })
+        .getOne();
+
+      if (!profile || !profile.isActive) {
+        throw new UnauthorizedException('La cuenta ya se encuentra desactivada.');
+      }
+
+      const passwordOk = await bcrypt.compare(dto.currentPassword, profile.hashPassword);
+      if (!passwordOk) {
+        throw new UnauthorizedException('La contraseña actual es incorrecta.');
+      }
+
+      const now = new Date();
+      await queryRunner.manager.update(
+        Profile,
+        { profileKey: user.profileKey },
+        { isActive: false, deletedAt: now },
+      );
+      await queryRunner.manager.update(
+        Player,
+        { profileKey: playerKey },
+        { isActive: false, deletedAt: now },
+      );
+
+      await queryRunner.commitTransaction();
+      return { deactivated: true };
+    } catch (error) {
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
+      this.handleDatabaseError(error, 'Error al dar de baja el perfil');
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async listDirectory(filters: DirectoryQueryDto) {
+    const players = await this.playerRepository.findDirectoryPlayers({
+      search: filters.search,
+      sex: filters.sex,
+      clubKey: filters.clubKey,
+      categoryKey: filters.categoryKey,
+    });
+    return players.map((p) => this.formatDirectoryPlayer(p, false));
+  }
+
+  async getDirectoryProfile(profileKey: number) {
+    const player = await this.playerRepository.findDirectoryPlayerById(profileKey);
+    if (!player) {
+      throw new NotFoundException('No se encontró un jugador activo en el directorio.');
+    }
+    return this.formatDirectoryPlayer(player, true);
+  }
+
+  private formatPublicPerson(player: Player): PlayerMatchHistoryPerson {
+    const fullName = [
+      player.firstName,
+      player.secondName,
+      player.firstLastname,
+      player.secondLastname,
+    ]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .join(' ');
+    return {
+      profileKey: player.profileKey,
+      fullName: fullName || `Jugador #${player.profileKey}`,
+      isActive: player.isActive !== false,
+    };
+  }
+
+  async getMyMatchHistory(user?: AuthUserDto): Promise<PlayerMatchHistoryResponse> {
+    const playerKey = this.assertLinkedActivePlayerKey(user);
+    return this.getPlayerMatchHistory(playerKey, { requireActive: true });
+  }
+
+  async getPlayerMatchHistory(
+    playerKey: number,
+    options?: { requireActive?: boolean },
+  ): Promise<PlayerMatchHistoryResponse> {
+    if (options?.requireActive) {
+      const activePlayer = await this.playerRepository.findDirectoryPlayerById(playerKey);
+      if (!activePlayer) {
+        throw new NotFoundException('No se encontró un jugador activo en el directorio.');
+      }
+    } else {
+      const exists = await this.dataSource
+        .getRepository(Player)
+        .existsBy({ profileKey: playerKey });
+      if (!exists) {
+        throw new NotFoundException(`No se encontró un jugador con el ID ${playerKey}`);
+      }
+    }
+
+    const playerDoubles = await this.dataSource.getRepository(PlayerDouble).find({
+      where: { player_profileKey: playerKey },
+      select: { double_doubleKey: true },
+    });
+    const doubleKeys = Array.from(
+      new Set(
+        playerDoubles
+          .map((pd) => pd.double_doubleKey)
+          .filter((k): k is number => typeof k === 'number'),
+      ),
+    );
+    const doubleKeySet = new Set<number>(doubleKeys);
+
+    const pmQb = this.dataSource
+      .getRepository(PlayerMatch)
+      .createQueryBuilder('pm')
+      .select('DISTINCT pm.match_matchKey', 'matchKey')
+      .where('pm.player_profileKey = :playerKey', { playerKey });
+
+    if (doubleKeys.length > 0) {
+      pmQb.orWhere('pm.double_doubleKey IN (:...doubleKeys)', { doubleKeys });
+    }
+
+    const rawRows = await pmQb.getRawMany<{ matchKey: number }>();
+    const matchKeys = Array.from(
+      new Set(
+        rawRows
+          .map((r) => Number(r.matchKey))
+          .filter((k) => Number.isInteger(k) && k > 0),
+      ),
+    );
+
+    if (matchKeys.length === 0) {
+      return {
+        profileKey: playerKey,
+        summary: { total: 0, played: 0, won: 0, lost: 0, pending: 0, byes: 0 },
+        matches: [],
+      };
+    }
+
+    const matches = await this.dataSource.getRepository(Match).find({
+      where: { matchKey: In(matchKeys) },
+      relations: {
+        tournamentStage: {
+          parentStage: true,
+          Tournament: true,
+        },
+        playerMatches: {
+          player: true,
+          double: {
+            playerDoubles: {
+              player: true,
+            },
+          },
+        },
+        sets: true,
+        recordStatusMatches: {
+          matchStatus: true,
+        },
+        winnerParticipation: {
+          double: {
+            playerDoubles: true,
+          },
+        },
+      },
+    });
+
+    const items: PlayerMatchHistoryItem[] = [];
+    let won = 0;
+    let lost = 0;
+    let pending = 0;
+    let byes = 0;
+
+    for (const m of matches) {
+      const pms = m.playerMatches ?? [];
+      const myPm = pms.find(
+        (pm) =>
+          pm.player_profileKey === playerKey ||
+          (pm.double_doubleKey != null && doubleKeySet.has(pm.double_doubleKey)),
+      );
+      if (!myPm) continue;
+
+      const oppPm = pms.find((pm) => pm.slotNumber !== myPm.slotNumber);
+      const isSlot1 = myPm.slotNumber === 1;
+
+      let partner: PlayerMatchHistoryPerson | null = null;
+      if (myPm.double?.playerDoubles) {
+        const partnerPd = myPm.double.playerDoubles.find(
+          (pd) => pd.player && pd.player.profileKey !== playerKey,
+        );
+        if (partnerPd?.player) {
+          partner = this.formatPublicPerson(partnerPd.player);
+        }
+      }
+
+      let opponents: PlayerMatchHistoryPerson[] = [];
+      if (oppPm?.player) {
+        opponents = [this.formatPublicPerson(oppPm.player)];
+      } else if (oppPm?.double?.playerDoubles) {
+        opponents = oppPm.double.playerDoubles
+          .map((pd) => pd.player)
+          .filter((p): p is Player => Boolean(p))
+          .map((p) => this.formatPublicPerson(p))
+          .sort((a, b) => a.fullName.localeCompare(b.fullName, 'es'));
+      }
+
+      const status = latestMatchStatusName(m.recordStatusMatches);
+      const isBye = Boolean(m.isBye) || status === 'BYE';
+      const isWalkover = Boolean(m.isWalkover) || status === 'WALKOVER';
+      const isRetired = Boolean(m.isRetired) || status === 'RETIRED';
+      const isTerminal = TERMINAL_MATCH_STATUSES.has(status) && !isBye;
+
+      const sortedSets = [...(m.sets ?? [])].sort((a, b) => a.setNumber - b.setNumber);
+      let setsFor = 0;
+      let setsAgainst = 0;
+      let gamesFor = 0;
+      let gamesAgainst = 0;
+      const formattedSets: string[] = [];
+
+      for (const st of sortedSets) {
+        const gFor = isSlot1 ? st.gamesPlayerOne : st.gamesPlayerTwo;
+        const gAg = isSlot1 ? st.gamesPlayerTwo : st.gamesPlayerOne;
+        gamesFor += gFor;
+        gamesAgainst += gAg;
+
+        const tFor = isSlot1 ? st.tiePlayerOne : st.tiePlayerTwo;
+        const tAg = isSlot1 ? st.tiePlayerTwo : st.tiePlayerOne;
+
+        if (st.superTieBreak) {
+          if (gFor > gAg || (gFor === gAg && (tFor ?? 0) > (tAg ?? 0))) {
+            setsFor += 1;
+          } else if (gAg > gFor || (gFor === gAg && (tAg ?? 0) > (tFor ?? 0))) {
+            setsAgainst += 1;
+          }
+          formattedSets.push(`[${gFor}-${gAg}]`);
+        } else {
+          if (gFor > gAg) {
+            setsFor += 1;
+          } else if (gAg > gFor) {
+            setsAgainst += 1;
+          } else if (st.tieBreak) {
+            if ((tFor ?? 0) > (tAg ?? 0)) {
+              setsFor += 1;
+            } else if ((tAg ?? 0) > (tFor ?? 0)) {
+              setsAgainst += 1;
+            }
+          }
+          if (st.tieBreak && tFor != null && tAg != null) {
+            formattedSets.push(`${gFor}-${gAg}(${Math.min(tFor, tAg)})`);
+          } else {
+            formattedSets.push(`${gFor}-${gAg}`);
+          }
+        }
+      }
+
+      let scoreFormatted = '—';
+      if (isBye) {
+        scoreFormatted = 'BYE';
+      } else if (formattedSets.length > 0) {
+        const suffix = isWalkover ? ' (W.O.)' : isRetired ? ' (Ret.)' : '';
+        scoreFormatted = `${formattedSets.join(', ')}${suffix}`;
+      } else if (isWalkover) {
+        scoreFormatted = 'W.O.';
+      } else if (isRetired) {
+        scoreFormatted = 'Retiro';
+      }
+
+      if (isBye || !isTerminal) {
+        continue;
+      }
+
+      let didWin: boolean;
+      if (m.winnerParticipation) {
+        didWin =
+          m.winnerParticipation.player_profileKey === playerKey ||
+          (m.winnerParticipation.double_doubleKey != null &&
+            doubleKeySet.has(m.winnerParticipation.double_doubleKey));
+      } else {
+        didWin = setsFor > setsAgainst;
+      }
+      const outcome: 'WIN' | 'LOSS' = didWin ? 'WIN' : 'LOSS';
+      if (didWin) {
+        won += 1;
+      } else {
+        lost += 1;
+      }
+
+      const stage = m.tournamentStage;
+      const stageName = stage?.parentStage
+        ? `${stage.parentStage.stageName} · ${stage.stageName}`
+        : stage?.stageName ?? 'Fase';
+      const tournament = stage?.Tournament;
+      const rawDate = myPm.matchDate ?? oppPm?.matchDate ?? null;
+      const matchDate = rawDate ? new Date(rawDate).toISOString() : null;
+      const opponentLabel = isBye
+        ? 'BYE'
+        : opponents.length > 0
+          ? opponents.map((o) => o.fullName).join(' / ')
+          : 'Por definir';
+
+      items.push({
+        matchKey: m.matchKey,
+        tourKey: tournament?.tourKey ?? stage?.tournament_tourKey ?? 0,
+        tourName: tournament?.tourName ?? 'Torneo',
+        modality: tournament?.modality ?? (partner || myPm.double_doubleKey != null ? 'DOUBLES' : 'SINGLES'),
+        stageKey: stage?.tournamentStageKey ?? m.tournamentStage_tournamentStageKey,
+        stageName,
+        stageFormat: stage?.format ?? 'CUSTOM',
+        roundNumber: m.roundNumber,
+        matchOrder: m.matchOrder,
+        matchDate,
+        status,
+        outcome,
+        isBye,
+        isWalkover,
+        isRetired,
+        partner,
+        opponents,
+        opponentLabel,
+        scoreFormatted,
+        setsFor,
+        setsAgainst,
+        gamesFor,
+        gamesAgainst,
+      });
+    }
+
+    items.sort((a, b) => {
+      const timeA = a.matchDate ? new Date(a.matchDate).getTime() : Number.NEGATIVE_INFINITY;
+      const timeB = b.matchDate ? new Date(b.matchDate).getTime() : Number.NEGATIVE_INFINITY;
+      if (timeA !== timeB) return timeB - timeA;
+      if (a.tourKey !== b.tourKey) return b.tourKey - a.tourKey;
+      if (a.roundNumber !== b.roundNumber) return b.roundNumber - a.roundNumber;
+      return b.matchKey - a.matchKey;
+    });
+
+    return {
+      profileKey: playerKey,
+      summary: {
+        total: items.length,
+        played: won + lost,
+        won,
+        lost,
+        pending,
+        byes,
+      },
+      matches: items,
+    };
   }
 }

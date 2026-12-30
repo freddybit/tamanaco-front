@@ -1,0 +1,14 @@
+:host{display:block;width:100%;min-width:0}
+.dir-filters{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);width:100%}
+.dir-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:var(--space-3)}
+.dir-card{display:flex;flex-direction:column;gap:var(--space-2);text-decoration:none;color:inherit}
+.dir-head{display:flex;align-items:center;gap:var(--space-3);min-width:0}
+.dir-avatar{width:48px;height:48px;border-radius:var(--radius-md);object-fit:cover;object-position:top;flex-shrink:0;border:1px solid var(--border-color)}
+.dir-avatar.is-fallback{display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--primary-hover),var(--primary));color:#fff;font-weight:800;font-size:.95rem}
+.dir-meta{min-width:0}
+.dir-meta h2{font-size:var(--text-lg);color:var(--primary-hover);line-height:1.25;overflow-wrap:anywhere}
+.dir-meta p{font-size:.8rem;margin-top:2px}
+.dir-chips{display:flex;flex-wrap:wrap;gap:4px}
+.dir-clubs{display:inline-flex;align-items:center;gap:5px;font-size:.78rem}
+.empty-grid{grid-column:1/-1}
+@media(max-width:640px){.dir-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.dir-filters .ui-search-box{grid-column:1/-1}.dir-filters .ui-select,.dir-filters .ui-btn{width:100%;min-width:0}}

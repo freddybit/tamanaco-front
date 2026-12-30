@@ -1,6 +1,6 @@
 -- Semilla idempotente de Roles y Permisos RBAC (SPEC-013)
 -- 3 roles iniciales: ADMIN, STAFF, PLAYER
--- 28 permisos por módulo (backoffice, accounts, players, payments, categories, tournaments, matches, storage)
+-- 32 permisos por módulo (backoffice, accounts, players, payments, categories, tournaments, matches, storage)
 
 INSERT INTO Role (roleName, roleDescription) VALUES
     ('ADMIN', 'Administrador general del Club Tamanaco con control total sobre todos los módulos y gestión de cuentas'),
@@ -22,6 +22,9 @@ INSERT INTO Permission (module, slug, description) VALUES
     ('players', 'players:update', 'Editar datos y relaciones de jugadores'),
     ('players', 'players:delete', 'Eliminar jugadores'),
     ('players', 'players:read_self', 'Consultar únicamente su propia ficha de jugador'),
+    ('players', 'players:update_self', 'Editar únicamente su propia ficha deportiva de jugador'),
+    ('players', 'players:delete_self', 'Dar de baja lógica únicamente su propio perfil y acceso'),
+    ('players', 'players:read_directory', 'Consultar el directorio deportivo público de jugadores activos'),
 
     -- Pagos y Finanzas
     ('payments', 'payments:read', 'Consultar pagos, cuentas corrientes, cargos y productos'),
@@ -42,6 +45,7 @@ INSERT INTO Permission (module, slug, description) VALUES
     ('tournaments', 'tournaments:update', 'Actualizar torneos, fases e inscripciones'),
     ('tournaments', 'tournaments:delete', 'Eliminar torneos, fases e inscripciones'),
     ('tournaments', 'tournaments:read_self', 'Consultar únicamente sus propios torneos, grupos y llaves'),
+    ('tournaments', 'tournaments:read_portal', 'Explorar torneos y consultar detalles sanitizados en modo solo lectura'),
 
     -- Partidos y Canchas
     ('matches', 'matches:read', 'Consultar partidos, sets, estadísticas y canchas'),
@@ -54,7 +58,7 @@ INSERT INTO Permission (module, slug, description) VALUES
     ('storage', 'storage:cleanup', 'Ejecutar limpieza administrativa de objetos huérfanos o pendientes de borrado')
 ON CONFLICT (slug) DO NOTHING;
 
--- ADMIN: todos los permisos (28)
+-- ADMIN: todos los permisos (32)
 INSERT INTO RolePermission (Permission_permissionKey, Role_roleKey)
 SELECT p.permissionKey, r.roleKey
 FROM Permission p
@@ -87,10 +91,19 @@ WHERE p.slug IN (
 )
 ON CONFLICT (Permission_permissionKey, Role_roleKey) DO NOTHING;
 
--- PLAYER: solo lectura de su propia ficha, cuenta financiera y torneos (3)
+-- PLAYER: portal del jugador (8) — autoservicio propio, directorio público, torneos solo lectura y foto propia
 INSERT INTO RolePermission (Permission_permissionKey, Role_roleKey)
 SELECT p.permissionKey, r.roleKey
 FROM Permission p
 JOIN Role r ON r.roleName = 'PLAYER'
-WHERE p.slug IN ('players:read_self', 'payments:read_self', 'tournaments:read_self')
+WHERE p.slug IN (
+    'players:read_self',
+    'players:update_self',
+    'players:delete_self',
+    'players:read_directory',
+    'payments:read_self',
+    'tournaments:read_self',
+    'tournaments:read_portal',
+    'storage:upload'
+)
 ON CONFLICT (Permission_permissionKey, Role_roleKey) DO NOTHING;

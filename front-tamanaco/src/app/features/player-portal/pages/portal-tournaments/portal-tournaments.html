@@ -1,0 +1,117 @@
+<article class="ui-page ui-page-wide">
+  <header class="ui-page-header">
+    <div>
+      <h1>{{ pageTitle() }}</h1>
+      <p class="ui-page-subtitle">{{ pageSubtitle() }}</p>
+    </div>
+    <div class="ui-header-actions">
+      @if (mode() === 'my') {
+        <a routerLink="/portal/tournaments" class="ui-btn ui-btn-secondary">
+          <app-icon name="compass" [size]="16" />
+          <span>Explorar otros torneos</span>
+        </a>
+      } @else {
+        <a routerLink="/portal/my-tournaments" class="ui-btn ui-btn-secondary">
+          <app-icon name="trophy" [size]="16" />
+          <span>Ver mis torneos</span>
+        </a>
+      }
+    </div>
+  </header>
+
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadTournaments()" />
+  }
+
+  <section class="ui-toolbar">
+    <div class="ui-search-box">
+      <app-icon name="search" [size]="16" />
+      <input
+        type="search"
+        placeholder="Buscar por nombre o categoría..."
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+        aria-label="Buscar torneos"
+      />
+    </div>
+    <div class="filters-row">
+      <select class="ui-select" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" aria-label="Filtrar por estado">
+        <option value="">Todos los estados</option>
+        <option value="OPEN">Inscripción abierta</option>
+        <option value="IN_PROGRESS">En progreso</option>
+        <option value="COMPLETED">Finalizado</option>
+        <option value="DRAFT">Borrador</option>
+      </select>
+      <select class="ui-select" [ngModel]="modalityFilter()" (ngModelChange)="modalityFilter.set($event)" aria-label="Filtrar por modalidad">
+        <option value="">Todas las modalidades</option>
+        <option value="SINGLES">Singles</option>
+        <option value="DOUBLES">Dobles</option>
+      </select>
+    </div>
+  </section>
+
+  @if (isLoading()) {
+    <app-skeleton variant="cards" [count]="4" />
+  } @else {
+    <section class="tournaments-grid">
+      @for (tour of filteredTournaments(); track tour.tourKey) {
+        <article class="ui-card ui-card-interactive tour-card" [style]="themeVars(tour)">
+          <div class="card-banner" [class.is-fallback]="!tour.bannerUrl">
+            @if (tour.bannerUrl) {
+              <img [src]="tour.bannerUrl" [alt]="'Portada de ' + tour.tourName" loading="lazy" decoding="async" appImgFallback="hide" />
+            }
+          </div>
+          <header class="tour-head">
+            <div class="tour-logo">
+              <img [src]="logoSrc(tour)" [alt]="'Logo de ' + tour.tourName" width="46" height="46" loading="lazy" decoding="async" appImgFallback />
+            </div>
+            <div class="head-text">
+              <h2>{{ tour.tourName }}</h2>
+              <div class="pills">
+                <span class="ui-badge tour-badge-secondary">{{ modalityLabels[tour.modality] || tour.modality }}</span>
+                <span class="ui-badge ui-badge-neutral">{{ statusLabels[tour.status] || tour.status }}</span>
+                @if (tour.isEnrolled) {
+                  <span class="ui-badge ui-badge-success">Inscrito</span>
+                }
+              </div>
+            </div>
+          </header>
+
+          @if (tour.myLabel) {
+            <p class="my-entry"><strong>Participación:</strong> {{ tour.myLabel }}</p>
+          }
+
+          <p class="tour-desc">{{ tour.tourDescription || 'Torneo oficial de Tamanaco Asociación Deportiva.' }}</p>
+
+          <div class="card-bottom">
+            <div class="tour-meta">
+              <span><app-icon name="users" [size]="14" /> {{ tour.participantsCount }} inscritos</span>
+              <span>{{ tour.categoryName || 'Categoría' }}</span>
+            </div>
+            @if (tour.startDate) {
+              <div class="tour-dates ui-muted">
+                {{ tour.startDate | date: 'dd/MM/yyyy' : 'UTC' }}
+                @if (tour.endDate) { — {{ tour.endDate | date: 'dd/MM/yyyy' : 'UTC' }} }
+              </div>
+            }
+            <a [routerLink]="['/portal/tournaments', tour.tourKey]" class="ui-btn tour-btn-primary">
+              <span>Ver torneo</span>
+              <app-icon name="arrow-right" [size]="15" />
+            </a>
+          </div>
+        </article>
+      } @empty {
+        <div class="empty-grid">
+          <app-empty-state
+            icon="trophy"
+            [title]="mode() === 'my' ? 'No participas en torneos todavía' : 'No hay otros torneos disponibles'"
+            [description]="mode() === 'my' ? 'Explora los demás torneos del club para ver sus tablas y llaves.' : 'Ajusta los filtros de búsqueda para ver más resultados.'"
+            [actionLabel]="search() || statusFilter() || modalityFilter() ? 'Limpiar filtros' : null"
+            actionIcon="refresh-cw"
+            (action)="clearFilters()"
+          />
+        </div>
+      }
+    </section>
+  }
+</article>

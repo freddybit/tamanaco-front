@@ -1,7 +1,10 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { PlaceService } from '../services/place.service';
 import { CreatePlaceDto } from '../dto/create-place.dto';
-import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
+import {
+  RequireAnyPermission,
+  RequirePermissions,
+} from '../../auth/decorators/require-permissions.decorator';
 
 @Controller('place')
 export class PlaceController {
@@ -13,19 +16,19 @@ export class PlaceController {
     return await this.placeService.create(place);
   }
 
-  @RequirePermissions('backoffice:access')
+  @RequireAnyPermission('backoffice:access', 'players:update_self')
   @Get()
   async findAll() {
     return await this.placeService.findAll();
   }
 
-  @RequirePermissions('backoffice:access')
+  @RequireAnyPermission('backoffice:access', 'players:update_self')
   @Get(':placeKey')
   async findById(@Param('placeKey', ParseIntPipe) placeKey: number) {
     return await this.placeService.findById(placeKey);
   }
 
-  @RequirePermissions('backoffice:access')
+  @RequireAnyPermission('backoffice:access', 'players:update_self')
   @Get('parent/:parentKey')
   async findByParent(@Param('parentKey', ParseIntPipe) parentKey: number) {
     return await this.placeService.findByParent(parentKey);

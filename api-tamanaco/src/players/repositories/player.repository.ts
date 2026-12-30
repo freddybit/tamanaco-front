@@ -109,4 +109,73 @@ export class PlayerRepository {
         );
     }
 
+    async findDirectoryPlayers(filters: {
+        search?: string;
+        sex?: string;
+        clubKey?: number;
+        categoryKey?: number;
+    }): Promise<Player[]> {
+        const qb = this.typeOrmRepository
+            .createQueryBuilder('player')
+            .leftJoinAndSelect('player.identityDocument', 'identityDocument')
+            .leftJoinAndSelect('player.playerClubs', 'playerClub')
+            .leftJoinAndSelect('playerClub.club', 'club')
+            .leftJoinAndSelect('player.playerTennisCategories', 'ptc')
+            .leftJoinAndSelect('ptc.tennisCategory', 'tennisCategory')
+            .leftJoinAndSelect('tennisCategory.ranking', 'ranking')
+            .leftJoinAndSelect('player.stats', 'stats')
+            .where('player.isActive = true');
+
+        if (filters.search?.trim()) {
+            const like = `%${filters.search.trim().toLowerCase()}%`;
+            qb.andWhere(
+                `(LOWER(player.firstName) LIKE :like OR LOWER(COALESCE(player.secondName, '')) LIKE :like OR LOWER(player.firstLastname) LIKE :like OR LOWER(COALESCE(player.secondLastname, '')) LIKE :like OR LOWER(COALESCE(identityDocument.docNumber, '')) LIKE :like)`,
+                { like },
+            );
+        }
+
+        if (filters.sex?.trim()) {
+            const normalized = filters.sex.trim().toLowerCase();
+            if (normalized === 'm' || normalized === 'masculino') {
+                qb.andWhere(`LOWER(player.sex) IN ('m', 'masculino')`);
+            } else if (normalized === 'f' || normalized === 'femenino') {
+                qb.andWhere(`LOWER(player.sex) IN ('f', 'femenino')`);
+            }
+        }
+
+        if (filters.clubKey) {
+            qb.andWhere(
+                'EXISTS (SELECT 1 FROM playerclub pc_f WHERE pc_f.player_profilekey = player.profileKey AND pc_f.club_clubkey = :clubKey)',
+                { clubKey: filters.clubKey },
+            );
+        }
+
+        if (filters.categoryKey) {
+            qb.andWhere(
+                'EXISTS (SELECT 1 FROM playertenniscategory ptc_f WHERE ptc_f.player_profilekey = player.profileKey AND ptc_f.tenniscategory_catkey = :categoryKey)',
+                { categoryKey: filters.categoryKey },
+            );
+        }
+
+        return qb
+            .orderBy('player.firstLastname', 'ASC')
+            .addOrderBy('player.firstName', 'ASC')
+            .getMany();
+    }
+
+    async findDirectoryPlayerById(profileKey: number): Promise<Player | null> {
+        return this.typeOrmRepository
+            .createQueryBuilder('player')
+            .leftJoinAndSelect('player.identityDocument', 'identityDocument')
+            .leftJoinAndSelect('player.playerClubs', 'playerClub')
+            .leftJoinAndSelect('playerClub.club', 'club')
+            .leftJoinAndSelect('player.playerTennisCategories', 'ptc')
+            .leftJoinAndSelect('ptc.tennisCategory', 'tennisCategory')
+            .leftJoinAndSelect('tennisCategory.ranking', 'ranking')
+            .leftJoinAndSelect('player.stats', 'stats')
+            .where('player.profileKey = :profileKey', { profileKey })
+            .andWhere('player.isActive = true')
+            .getOne();
+    }
+
 }
