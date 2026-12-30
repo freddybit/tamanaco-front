@@ -75,6 +75,9 @@
         <button type="button" class="ui-tab" [class.active]="activeTab() === 'bracket'" (click)="activeTab.set('bracket')">
           Árbol de Llaves
         </button>
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'disputes'" (click)="activeTab.set('disputes')">
+          Disputas ({{ openDisputesCount() }})
+        </button>
       </nav>
 
       @if (activeTab() === 'inscriptions') {
@@ -183,7 +186,7 @@
         (editRules)="onEditGroupRules($event)"
         (createGroupStage)="activeTab.set('pipeline')"
       />
-    } @else {
+    } @else if (activeTab() === 'bracket') {
       @if (bracketStages().length > 1) {
         <div class="stage-picker">
           @for (bs of bracketStages(); track bs.tournamentStageKey) {
@@ -207,6 +210,14 @@
         (exportPdf)="downloadActiveBracketPdf()"
         (matchSelected)="activeMatch.set($event)"
         (flyerRequested)="flyerMatch.set($event)"
+      />
+    } @else if (activeTab() === 'disputes') {
+      <app-tournament-disputes-board
+        [tourKey]="tour.tourKey"
+        [canResolve]="authService.hasPermission('matches:update')"
+        (countChanged)="openDisputesCount.set($event)"
+        (openCustomResult)="onOpenDisputedMatch($event)"
+        (resolved)="reloadAll()"
       />
     }
 
@@ -232,6 +243,7 @@
       [match]="activeMatch()"
       [participations]="tour.participations"
       [allowManualSlots]="canEditActiveMatch()"
+      [hasActiveProposal]="activeMatchHasProposal()"
       (closed)="activeMatch.set(null)"
       (saved)="reloadAll()"
       (flyerRequested)="activeMatch.set(null); flyerMatch.set($event)"

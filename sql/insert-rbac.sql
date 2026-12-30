@@ -1,6 +1,6 @@
 -- Semilla idempotente de Roles y Permisos RBAC (SPEC-013)
 -- 3 roles iniciales: ADMIN, STAFF, PLAYER
--- 32 permisos por módulo (backoffice, accounts, players, payments, categories, tournaments, matches, storage)
+-- 33 permisos por módulo (backoffice, accounts, players, payments, categories, tournaments, matches, storage)
 
 INSERT INTO Role (roleName, roleDescription) VALUES
     ('ADMIN', 'Administrador general del Club Tamanaco con control total sobre todos los módulos y gestión de cuentas'),
@@ -52,13 +52,14 @@ INSERT INTO Permission (module, slug, description) VALUES
     ('matches', 'matches:create', 'Crear partidos, sets y asignaciones de cancha'),
     ('matches', 'matches:update', 'Actualizar resultados, estados de partido y sets'),
     ('matches', 'matches:delete', 'Eliminar partidos y registros asociados'),
+    ('matches', 'matches:report_self', 'Proponer, confirmar o disputar resultados únicamente en partidos propios'),
 
     -- Almacenamiento de Objetos (NOS / SPEC-033)
     ('storage', 'storage:upload', 'Solicitar URLs prefirmadas de subida hacia el almacenamiento de objetos'),
     ('storage', 'storage:cleanup', 'Ejecutar limpieza administrativa de objetos huérfanos o pendientes de borrado')
 ON CONFLICT (slug) DO NOTHING;
 
--- ADMIN: todos los permisos (32)
+-- ADMIN: todos los permisos (33)
 INSERT INTO RolePermission (Permission_permissionKey, Role_roleKey)
 SELECT p.permissionKey, r.roleKey
 FROM Permission p
@@ -91,7 +92,7 @@ WHERE p.slug IN (
 )
 ON CONFLICT (Permission_permissionKey, Role_roleKey) DO NOTHING;
 
--- PLAYER: portal del jugador (8) — autoservicio propio, directorio público, torneos solo lectura y foto propia
+-- PLAYER: portal del jugador (9) — autoservicio propio, directorio público, torneos solo lectura, autorregistro y foto propia
 INSERT INTO RolePermission (Permission_permissionKey, Role_roleKey)
 SELECT p.permissionKey, r.roleKey
 FROM Permission p
@@ -104,6 +105,7 @@ WHERE p.slug IN (
     'payments:read_self',
     'tournaments:read_self',
     'tournaments:read_portal',
+    'matches:report_self',
     'storage:upload'
 )
 ON CONFLICT (Permission_permissionKey, Role_roleKey) DO NOTHING;

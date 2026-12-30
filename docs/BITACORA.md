@@ -21,6 +21,70 @@
 
 ---
 
+## 2026-12-29 — [SPEC-040] Selector bidireccional Vista de jugador ↔ Vista administrador en sidebars
+- **Equipo / Fase**: Mejora rápida Frontend (`front-tamanaco/`, sin cambios DDL ni Backend)
+- **Rama**: `feature/SPEC-040-match-result-self-reporting`
+- **Cambios realizados**:
+  - `backoffice-sidebar.html`: agregado enlace **`Vista de jugador`** (`→ /portal/my-tournaments`) dentro del menú desplegable del perfil, justo encima de **`Desconectarse`**, visible únicamente cuando `authService.canAccessSelfProfile()` es `true`.
+  - `player-sidebar.html`: agregado enlace de retorno **`Vista administrador`** (`→ /backoffice/tournaments`) justo encima de **`Desconectarse`**, visible únicamente cuando `authService.canAccessBackoffice()` es `true` (la barra inferior móvil mantiene sus 4 iconos intactos).
+  - Specs actualizadas: `backoffice-sidebar.spec.ts` y `player-sidebar.spec.ts`.
+- **Verificación**: `tsc --noEmit`, `ng build --configuration production` (`0` warnings `anyComponentStyle`) y Vitest en verde para ambos sidebars.
+
+---
+
+## 2026-12-29 — [SPEC-040] Implementación, Verificación Paralela y SQA en Verde (Autorregistro de Resultados, Doble Confirmación y Disputas)
+- **Equipo / Fase**: Equipo 3 (Implementación + Verificadores solo-lectura) y Equipo 4 (SQA Estático y Dinámico) — **Pendiente Gate 3**
+- **Rama / Commits**: `feature/SPEC-040-match-result-self-reporting` (`3729b82` Gate 2 + `ADR-0010`, `32b0ba3` SQL + Backend, `7de8e65` Frontend)
+- **Spec / Diseño**: `docs/specs/SPEC-040-match-result-self-reporting/{spec,design}.md` · [ADR-0010](adr/0010-match-result-proposals-jsonb-and-admin-supremacy.md)
+- **Notion**: https://app.notion.com/p/44639948fd4481a09110c4c8bed87022?pvs=204 (`Listo para Despliegue`)
+- **Cambios realizados**:
+  - **BD (`sql/` — `32b0ba3`)**: nueva tabla `MatchResultProposal` (20 columnas, `proposedSets`/`counterSets` en `JSONB`, 8 `CHECK`, índice único parcial `MatchResultProposal_ActiveMatch_UQ`, índice `MatchResultProposal_Status_UpdatedAt_IDX`, 4 FKs en `sql/alter.sql`, drop en `sql/drop.sql`); nuevo permiso `matches:report_self` en `sql/insert-rbac.sql` (`32 → 33` permisos, asignado a `ADMIN` y `PLAYER` `8 → 9`); script aditivo idempotente `sql/apply-match-proposals-update.sql` para Neon dev/prod (**41 tablas, 61 FKs**).
+  - **Backend (`api-tamanaco/` — `32b0ba3`)**:
+    - Entidad `MatchResultProposal`, DTOs (`CreateMatchProposalDto`, `DisputeMatchProposalDto`, `ResolveDisputeDto`, `DisputesQueryDto`), `MatchProposalsService` y refactor transaccional de `MatchesService` (`validateResultPayload`, `recordResultWithManager`, `closeActiveProposalsWithManager` con cierre automático `RESOLVED_BY_ADMIN` en sobrescritura directa o cancelación).
+    - 8 endpoints nuevos (`GET /tournaments/portal/pending-results` antes de `portal/:tourKey`, `POST/PATCH/DELETE .../proposal`, `POST .../proposal/confirm`, `POST .../proposal/dispute`, `GET /tournaments/:tourKey/disputes`, `POST /tournaments/:tourKey/disputes/:proposalKey/resolve` con `@HttpCode(200)`), `openDisputesCount` en `GET /tournaments` y `activeProposal`/`actions` en `PortalTournamentDetail.myMatches`.
+    - Tests: nuevos `match-proposals.service.spec.ts` y `match-proposals-rbac-anti-idor.integration.spec.ts` + caso de supremacía admin en `matches.service.spec.ts` + mocks actualizados en 3 integration specs de `TournamentsController`.
+  - **Frontend (`front-tamanaco/` — `7de8e65`)**:
+    - Modelos y métodos en `PlayerPortalService` (incl. signal `pendingActionableCount` / `refreshPendingCount()`) y `TournamentsService`.
+    - Portal del Jugador: ruta `/portal/pending-results` (`PortalPendingResults`), `PlayerMatchReportModal`, `PlayerMatchReviewModal`, badge en `PlayerSidebar` (manteniendo 4 iconos móviles) y acciones contextuales en `PortalTournamentDetail` (`Mis Partidos`).
+    - Backoffice Admin: `TournamentDisputesBoard` (comparativa lado a lado Versión A vs B, `Aceptar A`/`Aceptar B`/`Resultado personalizado`), pestaña `Disputas (N)` y `?tab=disputes` en `TournamentWorkspace`, badge de disputas en `ManageTournaments` y aviso preventivo en `MatchResultModal`.
+    - Tests Vitest: nuevos `player-match-review-modal.spec.ts`, `portal-pending-results.spec.ts`, `tournament-disputes-board.spec.ts` + `player-sidebar.spec.ts` actualizado.
+- **Verificación y SQA**:
+  - `verify-schema-sync.js`: **`SCHEMA_SYNC_PASS`** (`41/41` tablas, `41` drop tables, `61/61` FKs, `0` errores).
+  - `nest build`: exit `0` | Jest Backend: **`47/47` suites, `266/266` tests PASSED**.
+  - `tsc --noEmit`: exit `0` | `ng build --configuration production`: exit `0` (**`813.29 kB`** inicial, **`0` warnings `anyComponentStyle`**, `6` rutas SSR prerenderizadas).
+  - Vitest Frontend: **`73/75` suites, `190/192` tests PASSED** (solo los 2 fallos preexistentes `app.spec.ts` y `players-table.spec.ts`; **`0` regresiones**).
+  - **Equipo 3b (`verify_implementation.py`)**: **`PASS`** (`db: PASS`, `backend: PASS`, `frontend: PASS`, **`0` bloqueantes**).
+  - **Equipo 4 (`run_sqa_pipeline.py`)**: **`PASS`** (`static: PASS`, `dynamic: PASS`, **`0` defectos**; E2E live-DB omitido por Docker/`DATABASE_URL_TEST` offline).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 3 (`SPEC-040`)** para push, PR hacia `dev`, aplicar `sql/apply-match-proposals-update.sql` en Neon y redesplegar Cloud Run. Advertencias no bloqueantes (incl. ventana TOCTOU en `resolveDispute` y `catch {}` silencioso en `TournamentsService.findAll`) registradas en `PROJECT_CONTEXT.md`.
+
+---
+
+## 2026-12-29 — [DESIGN-040] Diseño Técnico: Autorregistro de Resultados, Doble Confirmación y Disputas (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Detenido en Gate 2**
+- **Rama**: `main` / `dev` (sin cambios de código ni rama aún; rama objetivo `feature/SPEC-040-match-result-self-reporting`)
+- **Spec / Diseño**: `docs/specs/SPEC-040-match-result-self-reporting/{spec,design}.md` (`Gate 1 Aprobado` / `Pendiente Gate 2`)
+- **ADR**: `docs/adr/0010-match-result-proposals-jsonb-and-admin-supremacy.md`
+- **Notion**: https://app.notion.com/p/44639948fd4481a09110c4c8bed87022?pvs=204 (`Pendiente Gate 2`)
+- **Cambios realizados**:
+  - Diseñada tabla `MatchResultProposal` (20 columnas, parciales `JSONB` aislados de `Set`, `proposerSlot` para autorización determinista Singles/Dobles, índice único parcial `MatchResultProposal_ActiveMatch_UQ`, 4 FKs en `alter.sql`) reflejada en `sql/create.sql`, `sql/alter.sql`, `sql/drop.sql`, `sql/insert-rbac.sql` (`32 → 33` permisos, nuevo `matches:report_self`) y script aditivo idempotente `sql/apply-match-proposals-update.sql`.
+  - Diseñada arquitectura transaccional (`MatchesService.recordResultWithManager()` + cierre automático `RESOLVED_BY_ADMIN` garantizando supremacía del administrador), 8 endpoints REST (autoservicio Anti-IDOR + administración de disputas) y enriquecimientos en `GET /tournaments` (`openDisputesCount`) y `GET /tournaments/portal/:tourKey` (`activeProposal` + `actions`).
+  - Diseñados componentes Frontend standalone (`PortalPendingResults`, `PlayerMatchReportModal`, `PlayerMatchReviewModal`, `TournamentDisputesBoard`, badge en `ManageTournaments` y `PlayerSidebar`) y matriz completa de pruebas para Equipo 4.
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 2 (`SPEC-040`)** antes de crear la rama e iniciar Equipo 3 (`team-3-implement`).
+
+---
+
+## 2026-12-29 — [SPEC-040] Análisis de Requisitos: Autorregistro de Resultados, Doble Confirmación y Disputas (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`) — **Detenido en Gate 1**
+- **Rama**: `main` / `dev` sincronizadas tras PR #34 (`4f9eacb`); rama objetivo `feature/SPEC-040-match-result-self-reporting` (sin cambios de código aún)
+- **Spec / Diseño**: `docs/specs/SPEC-040-match-result-self-reporting/spec.md` (`Pendiente Gate 1`)
+- **Notion**: https://app.notion.com/p/44639948fd4481a09110c4c8bed87022?pvs=204 (`Pendiente Gate 1`)
+- **Cambios realizados**:
+  - Auditados `matches.controller.ts`, `matches.service.ts`, `match-result.dto.ts`, `sql/insert-rbac.sql`, `sql/insert-match-statuses.sql`, `match-result-modal.ts` y `tournament-workspace.html`.
+  - Redactado `spec.md` con decisiones confirmadas por el Product Owner: motivo obligatorio + contramarcador opcional en disputas, edición/cancelación por el proponente mientras esté pendiente, regla de 1 integrante rival en Dobles, soporte para `COMPLETED`/`WALKOVER`/`RETIRED` sobre `PENDING`/`IN_PROGRESS`, pestaña `Disputas (N)` + alerta en lista de torneos (admin), acceso rápido `Resultados pendientes` (portal jugador), supremacía absoluta del administrador (`RESOLVED_BY_ADMIN`) y actualización completa de `sql/create.sql`, `sql/alter.sql`, `sql/drop.sql`, `sql/insert-rbac.sql` + script aditivo `sql/apply-match-proposals-update.sql`.
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 1 (`SPEC-040`)** para iniciar Equipo 2 (`team-2-design`).
+
+---
+
 ## 2026-12-29 — [SPEC-039] Pulido UX del Portal del Jugador: Historial Finalizado, Ficha Propia, Tablas con Color y Modal de Partido
 - **Equipo / Fase**: Implementación Backend + Frontend + Tests (sobre `feature/SPEC-039-player-portal-core`, sin cambios DDL)
 - **Cambios realizados**:

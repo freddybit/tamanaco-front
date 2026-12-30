@@ -14,6 +14,7 @@ import type {
   PlayerDetailsApiItem,
   PlayerTournamentView,
   ReplaceParticipantResponse,
+  ResolveDisputePayload,
   StageConfig,
   StageControlMode,
   StageFormat,
@@ -21,6 +22,7 @@ import type {
   StageStandings,
   TournamentDeleteImpact,
   TournamentDetail,
+  TournamentDisputeItem,
   TournamentGraph,
   TournamentItem,
   TournamentModality,
@@ -443,5 +445,26 @@ export class TournamentsService {
 
   getPlayers(): Observable<PlayerDetailsApiItem[]> {
     return this.http.get<PlayerDetailsApiItem[]>(`${environment.apiUrl}/players/details`);
+  }
+
+  getTournamentDisputes(
+    tourKey: number,
+    includeResolved = false,
+  ): Observable<TournamentDisputeItem[]> {
+    const params = includeResolved ? new HttpParams().set('includeResolved', 'true') : undefined;
+    return this.http.get<TournamentDisputeItem[]>(`${this.apiUrl}/${tourKey}/disputes`, {
+      params,
+    });
+  }
+
+  resolveDispute(
+    tourKey: number,
+    proposalKey: number,
+    payload: ResolveDisputePayload,
+  ): Observable<{ proposal: TournamentDisputeItem; officialResult: unknown }> {
+    return this.http.post<{ proposal: TournamentDisputeItem; officialResult: unknown }>(
+      `${this.apiUrl}/${tourKey}/disputes/${proposalKey}/resolve`,
+      payload,
+    );
   }
 }

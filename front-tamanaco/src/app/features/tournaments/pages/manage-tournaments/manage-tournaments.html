@@ -107,6 +107,16 @@
                 @if (tour.tennisCategory?.categoryName; as cat) {
                   <span class="ui-badge tour-badge-secondary">{{ cat }}</span>
                 }
+                @if ((tour.openDisputesCount ?? 0) > 0) {
+                  <a
+                    [routerLink]="['/backoffice/tournaments', tour.tourKey]"
+                    [queryParams]="{ tab: 'disputes' }"
+                    class="ui-badge ui-badge-danger"
+                    style="text-decoration:none"
+                  >
+                    {{ tour.openDisputesCount }} {{ tour.openDisputesCount === 1 ? 'disputa abierta' : 'disputas abiertas' }}
+                  </a>
+                }
               </div>
             </div>
           </header>

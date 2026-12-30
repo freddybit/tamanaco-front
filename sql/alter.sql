@@ -87,3 +87,7 @@ ALTER TABLE RolePermission ADD CONSTRAINT RolePermission_Role_FK FOREIGN KEY (Ro
 ALTER TABLE ProfileRole ADD CONSTRAINT ProfileRole_Profile_FK FOREIGN KEY (Profile_profileKey) REFERENCES Profile (profileKey) ON DELETE CASCADE;
 ALTER TABLE ProfileRole ADD CONSTRAINT ProfileRole_Role_FK FOREIGN KEY (Role_roleKey) REFERENCES Role (roleKey) ON DELETE CASCADE;
 ALTER TABLE MediaObject ADD CONSTRAINT MediaObject_Profile_FK FOREIGN KEY (uploadedByProfileKey) REFERENCES Profile (profileKey) ON DELETE SET NULL;
+ALTER TABLE MatchResultProposal ADD CONSTRAINT MatchResultProposal_Match_FK FOREIGN KEY (Match_matchKey) REFERENCES Match (matchKey) ON DELETE CASCADE;
+ALTER TABLE MatchResultProposal ADD CONSTRAINT MatchResultProposal_ProposedBy_FK FOREIGN KEY (proposedByProfileKey) REFERENCES Profile (profileKey) ON DELETE SET NULL;
+ALTER TABLE MatchResultProposal ADD CONSTRAINT MatchResultProposal_RespondedBy_FK FOREIGN KEY (respondedByProfileKey) REFERENCES Profile (profileKey) ON DELETE SET NULL;
+ALTER TABLE MatchResultProposal ADD CONSTRAINT MatchResultProposal_ResolvedBy_FK FOREIGN KEY (resolvedByProfileKey) REFERENCES Profile (profileKey) ON DELETE SET NULL;

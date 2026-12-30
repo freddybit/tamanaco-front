@@ -93,6 +93,14 @@ export const routes: Routes = [
           ).then((m) => m.PortalTournamentDetail),
       },
       {
+        path: 'pending-results',
+        title: 'Resultados pendientes',
+        loadComponent: () =>
+          import(
+            '../features/player-portal/pages/portal-pending-results/portal-pending-results'
+          ).then((m) => m.PortalPendingResults),
+      },
+      {
         path: 'players',
         title: 'Directorio de Jugadores',
         loadComponent: () =>

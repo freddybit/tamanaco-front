@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
 import { AuthService } from '../../../auth/services/auth.service';
 import { ToastService } from '../../../../shared/services/toast.service';
@@ -40,6 +40,7 @@ import { MatchResultModal } from '../../components/match-result-modal/match-resu
 import { MatchFlyerModal } from '../../components/match-flyer-modal/match-flyer-modal';
 import { ParticipantStatsModal } from '../../components/participant-stats-modal/participant-stats-modal';
 import { DeleteTournamentModal } from '../../components/delete-tournament-modal/delete-tournament-modal';
+import { TournamentDisputesBoard } from '../../components/tournament-disputes-board/tournament-disputes-board';
 
 @Component({
   selector: 'app-tournament-workspace',
@@ -57,6 +58,7 @@ import { DeleteTournamentModal } from '../../components/delete-tournament-modal/
     MatchFlyerModal,
     ParticipantStatsModal,
     DeleteTournamentModal,
+    TournamentDisputesBoard,
     AppIcon,
     AppSkeleton,
     EmptyState,
@@ -68,6 +70,7 @@ import { DeleteTournamentModal } from '../../components/delete-tournament-modal/
 export class TournamentWorkspace implements OnInit {
   private readonly tournamentsService = inject(TournamentsService);
   private readonly toastService = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly authService = inject(AuthService);
 
@@ -76,7 +79,9 @@ export class TournamentWorkspace implements OnInit {
   readonly tournament = signal<TournamentDetail | null>(null);
   readonly graph = signal<TournamentGraph>({ stages: [], links: [] });
   readonly players = signal<PlayerOption[]>([]);
-  readonly activeTab = signal<'inscriptions' | 'pipeline' | 'groups' | 'global-standings' | 'bracket'>('inscriptions');
+  readonly activeTab = signal<'inscriptions' | 'pipeline' | 'groups' | 'global-standings' | 'bracket' | 'disputes'>('inscriptions');
+  readonly openDisputesCount = signal<number>(0);
+  readonly disputedMatchKeys = signal<Set<number>>(new Set());
   readonly selectedBracketStageKey = signal<number | null>(null);
   readonly selectedGroupStageKey = signal<number | null>(null);
   readonly reloadCounter = signal<number>(0);
@@ -127,7 +132,16 @@ export class TournamentWorkspace implements OnInit {
     return stage?.controlMode === 'SEMI_MANUAL' || stage?.controlMode === 'MANUAL';
   });
 
+  readonly activeMatchHasProposal = computed(() => {
+    const m = this.activeMatch();
+    return Boolean(m && this.disputedMatchKeys().has(m.matchKey));
+  });
+
   ngOnInit(): void {
+    const tabParam = this.route.snapshot.queryParamMap.get('tab');
+    if (tabParam === 'disputes') {
+      this.activeTab.set('disputes');
+    }
     this.reloadAll();
   }
 
@@ -156,6 +170,14 @@ export class TournamentWorkspace implements OnInit {
         this.isLoading.set(false);
         this.errorMessage.set(err?.error?.message || 'No se pudo cargar el torneo.');
       },
+    });
+
+    this.tournamentsService.getTournamentDisputes(key, false).subscribe({
+      next: (rows) => {
+        this.openDisputesCount.set(rows.length);
+        this.disputedMatchKeys.set(new Set(rows.map((r) => r.matchKey)));
+      },
+      error: () => {},
     });
 
     if (this.players().length === 0) {
@@ -225,6 +247,17 @@ export class TournamentWorkspace implements OnInit {
     this.deleteModalOpen.set(false);
     this.toastService.success(res.message || 'Torneo eliminado correctamente.');
     void this.router.navigate(['/backoffice/tournaments']);
+  }
+
+  onOpenDisputedMatch(matchKey: number): void {
+    for (const st of this.graph().stages) {
+      const found = (st.matches ?? []).find((m) => m.matchKey === matchKey);
+      if (found) {
+        this.activeMatch.set(found);
+        return;
+      }
+    }
+    this.toastService.error('No se encontró el partido en el grafo del torneo.');
   }
 
   downloadActiveBracketPdf(): void {

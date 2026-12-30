@@ -1,8 +1,9 @@
-import { Component, computed, DestroyRef, ElementRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../../../../features/auth/services/auth.service';
+import { PlayerPortalService } from '../../../../features/player-portal/services/player-portal.service';
 import { AppIcon } from '../../atoms/app-icon/app-icon';
 
 @Component({
@@ -11,13 +12,15 @@ import { AppIcon } from '../../atoms/app-icon/app-icon';
   templateUrl: './player-sidebar.html',
   styleUrl: './player-sidebar.css',
 })
-export class PlayerSidebar {
+export class PlayerSidebar implements OnInit {
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   readonly authService = inject(AuthService);
+  private readonly portalService = inject(PlayerPortalService);
 
   readonly mobileMenuOpen = signal(false);
+  readonly pendingCount = this.portalService.pendingActionableCount;
 
   readonly myProfileViewRoute = computed<string | (string | number)[]>(() => {
     const pk = this.authService.currentUser()?.playerKey;
@@ -40,6 +43,12 @@ export class PlayerSidebar {
     if (typeof document !== 'undefined') {
       document.addEventListener('keydown', onKeyDown);
       this.destroyRef.onDestroy(() => document.removeEventListener('keydown', onKeyDown));
+    }
+  }
+
+  ngOnInit(): void {
+    if (this.authService.hasPermission?.('matches:report_self')) {
+      this.portalService.refreshPendingCount();
     }
   }
 

@@ -335,18 +335,49 @@
         <section class="ui-card stages-stack">
           <h2 class="ui-section-title">Mis partidos en este torneo</h2>
           @for (m of d.myMatches; track m.matchKey) {
-            <button type="button" class="match-card-row" (click)="openMatchDetail(m, m.stageName)">
+            <article class="match-card-row" (click)="openMatchDetail(m, m.stageName)">
               <div>
                 <p class="ui-subhead">{{ m.stageName }} · Ronda {{ m.roundNumber }}</p>
                 <strong>{{ m.slots[0]?.label || 'TBD' }} vs {{ m.slots[1]?.label || 'TBD' }}</strong>
+                @if (m.activeProposal; as prop) {
+                  <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+                    @if (prop.status === 'DISPUTED') {
+                      <span class="ui-badge ui-badge-danger">En disputa</span>
+                    } @else if (m.actions?.canConfirm) {
+                      <span class="ui-badge ui-badge-warning">Requiere tu confirmación</span>
+                    } @else {
+                      <span class="ui-badge ui-badge-info">Pendiente del rival</span>
+                    }
+                  </div>
+                }
               </div>
-              <div class="match-right">
+              <div class="match-right" style="flex-wrap:wrap;justify-content:flex-end" (click)="$event.stopPropagation()">
                 <span class="ui-badge ui-badge-neutral">{{ matchStatusLabels[m.status] || m.status }}</span>
                 @if (m.sets.length > 0) {
                   <strong class="score">{{ formatSetSummary(m.sets) }}</strong>
                 }
+                @if (m.actions?.canPropose) {
+                  <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="reportingMatch.set(m)">
+                    Reportar resultado
+                  </button>
+                }
+                @if (m.actions?.canConfirm) {
+                  <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="reviewingMatch.set(m)">
+                    Revisar y confirmar
+                  </button>
+                }
+                @if (m.actions?.canEdit) {
+                  <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="reportingMatch.set(m)">
+                    Editar
+                  </button>
+                }
+                @if (m.actions?.canCancel) {
+                  <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-sm" (click)="cancelMyProposal(m)">
+                    Cancelar
+                  </button>
+                }
               </div>
-            </button>
+            </article>
           } @empty {
             <app-empty-state icon="trophy" title="Sin partidos asignados" description="Aún no tienes partidos programados en este torneo." [compact]="true" />
           }
@@ -366,6 +397,28 @@
         [stageName]="selectedMatchCtx()?.stageName ?? ''"
         [groupName]="selectedMatchCtx()?.groupName ?? ''"
         (closed)="closeMatchDetail()"
+      />
+
+      <app-player-match-report-modal
+        [open]="reportingMatch() !== null"
+        [tourKey]="d.tournament.tourKey"
+        [matchKey]="reportingMatch()?.matchKey ?? 0"
+        [slot1Label]="reportingMatch()?.slots?.[0]?.label || 'Slot 1'"
+        [slot2Label]="reportingMatch()?.slots?.[1]?.label || 'Slot 2'"
+        [editingProposal]="reportingMatch()?.activeProposal ?? null"
+        (closed)="reportingMatch.set(null)"
+        (submitted)="loadDetail()"
+      />
+
+      <app-player-match-review-modal
+        [open]="reviewingMatch() !== null"
+        [tourKey]="d.tournament.tourKey"
+        [matchKey]="reviewingMatch()?.matchKey ?? 0"
+        [slot1Label]="reviewingMatch()?.slots?.[0]?.label || 'Slot 1'"
+        [slot2Label]="reviewingMatch()?.slots?.[1]?.label || 'Slot 2'"
+        [proposal]="reviewingMatch()?.activeProposal ?? null"
+        (closed)="reviewingMatch.set(null)"
+        (resolved)="loadDetail()"
       />
     </div>
 

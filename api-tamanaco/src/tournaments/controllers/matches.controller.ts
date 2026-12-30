@@ -11,7 +11,9 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
+import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 import {
   ManualTiebreakDto,
   PromoteStageDto,
@@ -91,8 +93,9 @@ export class MatchesController {
     @Param('tourKey', ParseIntPipe) tourKey: number,
     @Param('matchKey', ParseIntPipe) matchKey: number,
     @Body() dto: RecordMatchResultDto,
+    @CurrentUser() user?: AuthUserDto,
   ) {
-    return this.matchesService.recordResult(tourKey, matchKey, dto);
+    return this.matchesService.recordResult(tourKey, matchKey, dto, user);
   }
 
   @RequirePermissions('matches:update')
@@ -101,8 +104,9 @@ export class MatchesController {
     @Param('tourKey', ParseIntPipe) tourKey: number,
     @Param('matchKey', ParseIntPipe) matchKey: number,
     @Body() dto: UpdateMatchStatusDto,
+    @CurrentUser() user?: AuthUserDto,
   ) {
-    return this.matchesService.updateStatus(tourKey, matchKey, dto);
+    return this.matchesService.updateStatus(tourKey, matchKey, dto, user);
   }
 
   @RequirePermissions('tournaments:read')
