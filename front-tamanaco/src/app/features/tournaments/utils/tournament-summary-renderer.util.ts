@@ -67,13 +67,40 @@ function roundRectPath(
   ctx.closePath();
 }
 
-function wrapText(
+function truncateToWidth(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string {
+  const clean = (text || '').trim();
+  if (!clean || ctx.measureText(clean).width <= maxWidth) return clean;
+  const ellipsis = '…';
+  let lo = 0;
+  let hi = clean.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const candidate = `${clean.slice(0, mid).trimEnd()}${ellipsis}`;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return lo > 0 ? `${clean.slice(0, lo).trimEnd()}${ellipsis}` : ellipsis;
+}
+
+export function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
   maxLines = 2,
 ): string[] {
-  const words = (text || '').trim().split(/\s+/).filter(Boolean);
+  const clean = (text || '').trim();
+  if (!clean) return [''];
+  if (maxLines <= 1) {
+    return [truncateToWidth(ctx, clean, maxWidth)];
+  }
+  const words = clean.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [''];
   const lines: string[] = [];
   let current = words[0];
@@ -82,19 +109,16 @@ function wrapText(
     if (ctx.measureText(candidate).width <= maxWidth) {
       current = candidate;
     } else {
-      lines.push(current);
+      lines.push(truncateToWidth(ctx, current, maxWidth));
       if (lines.length === maxLines - 1) {
         const rest = words.slice(i).join(' ');
-        current =
-          ctx.measureText(rest).width <= maxWidth
-            ? rest
-            : `${rest.slice(0, Math.max(4, Math.floor(maxWidth / 22)))}…`;
+        current = truncateToWidth(ctx, rest, maxWidth);
         break;
       }
       current = words[i];
     }
   }
-  lines.push(current);
+  lines.push(truncateToWidth(ctx, current, maxWidth));
   return lines;
 }
 
@@ -124,9 +148,11 @@ async function drawCircularAvatar(
   if (photoUrl) {
     const img = await loadImageSafeForCanvas(photoUrl, blobLoader);
     if (img) {
-      const scale = Math.max((radius * 2) / img.width, (radius * 2) / img.height);
-      const dw = img.width * scale;
-      const dh = img.height * scale;
+      const iw = img.naturalWidth || img.width || 1;
+      const ih = img.naturalHeight || img.height || 1;
+      const scale = Math.max((radius * 2) / iw, (radius * 2) / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
       ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
       ctx.restore();
       return false;
@@ -240,6 +266,9 @@ export async function renderTournamentSummaryToPngBlob(
   summary: TournamentSummaryResponse,
   blobLoader?: (url: string) => Promise<Blob | null>,
 ): Promise<{ blob: Blob; hadImageFallback: boolean }> {
+  if (typeof document === 'undefined') {
+    throw new Error('Canvas no disponible fuera del navegador');
+  }
   const canvas = document.createElement('canvas');
   canvas.width = FLYER_WIDTH;
   canvas.height = FLYER_HEIGHT;
@@ -296,14 +325,16 @@ export async function renderTournamentSummaryToPngBlob(
   const logoImg = await loadImageSafeForCanvas(logoUrl, blobLoader);
   if (logoImg) {
     const size = 132;
+    const lw = logoImg.naturalWidth || logoImg.width || 1;
+    const lh = logoImg.naturalHeight || logoImg.height || 1;
     ctx.save();
     roundRectPath(ctx, (FLYER_WIDTH - size) / 2, 158, size, size, 28);
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.fill();
     ctx.clip();
-    const scale = Math.min((size - 16) / logoImg.width, (size - 16) / logoImg.height);
-    const dw = logoImg.width * scale;
-    const dh = logoImg.height * scale;
+    const scale = Math.min((size - 16) / lw, (size - 16) / lh);
+    const dw = lw * scale;
+    const dh = lh * scale;
     ctx.drawImage(logoImg, (FLYER_WIDTH - dw) / 2, 158 + (size - dh) / 2, dw, dh);
     ctx.restore();
   }
@@ -393,11 +424,18 @@ export async function renderTournamentSummaryToPngBlob(
     );
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '800 34px Inter, system-ui, sans-serif';
-    const matchup = wrapText(ctx, `${cm.slot1Label} vs ${cm.slot2Label}`, cardW - 80, 1)[0];
-    ctx.fillText(matchup, padX + 40, y + 136);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '900 48px Inter, system-ui, sans-serif';
-    ctx.fillText(cm.scoreFormatted, padX + 40, y + 202);
+    const matchup = wrapText(ctx, `${cm.slot1Label} vs ${cm.slot2Label}`, cardW - 80, 2);
+    if (matchup.length >= 2) {
+      ctx.font = '800 30px Inter, system-ui, sans-serif';
+      ctx.fillText(matchup[0], padX + 40, y + 126);
+      ctx.fillText(matchup[1], padX + 40, y + 160);
+      ctx.font = '900 44px Inter, system-ui, sans-serif';
+      ctx.fillText(cm.scoreFormatted, padX + 40, y + 214);
+    } else {
+      ctx.fillText(matchup[0], padX + 40, y + 136);
+      ctx.font = '900 48px Inter, system-ui, sans-serif';
+      ctx.fillText(cm.scoreFormatted, padX + 40, y + 202);
+    }
   } else {
     ctx.fillStyle = 'rgba(255,255,255,0.72)';
     ctx.font = '600 30px Inter, system-ui, sans-serif';
@@ -445,11 +483,15 @@ export async function renderTournamentSummaryToPngBlob(
       blobLoader,
     );
     if (spImg) {
+      const sw = spImg.naturalWidth || spImg.width || 1;
+      const sh = spImg.naturalHeight || spImg.height || 1;
       const maxH = 62;
-      const scale = Math.min(200 / spImg.width, maxH / spImg.height);
-      const dw = spImg.width * scale;
-      const dh = spImg.height * scale;
+      const scale = Math.min(200 / sw, maxH / sh);
+      const dw = sw * scale;
+      const dh = sh * scale;
       ctx.drawImage(spImg, FLYER_WIDTH - padX - dw, footerY - dh / 2, dw, dh);
+    } else {
+      hadImageFallback = true;
     }
   }
 

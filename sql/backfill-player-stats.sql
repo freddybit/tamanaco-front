@@ -11,7 +11,7 @@ WITH latest_status AS (
         ms.statusName AS status_name
     FROM RecordStatusMatch rsm
     JOIN MatchStatus ms ON ms.matchStatusKey = rsm.MatchStatus_matchStatusKey
-    ORDER BY rsm.Match_matchKey, rsm.dateRecordStatusMatch DESC, rsm.recordStatusKey DESC
+    ORDER BY rsm.Match_matchKey, rsm.dateRecordStatusMatch DESC, rsm.recordStatusMatchKey DESC
 ),
 terminal_matches AS (
     SELECT
@@ -27,11 +27,11 @@ match_sets_by_slot AS (
         s.Match_matchKey AS match_key,
         COUNT(*) FILTER (
             WHERE (s.gamesPlayerOne > s.gamesPlayerTwo)
-               OR (s.gamesPlayerOne = s.gamesPlayerTwo AND (s.tieBreak OR s.superTieBreak) AND COALESCE(s.tiePlayerOne, 0) > COALESCE(s.tiePlayerTwo, 0))
+               OR (s.gamesPlayerOne = s.gamesPlayerTwo AND (COALESCE(s.tieBreak, FALSE) OR COALESCE(s.superTieBreak, FALSE)) AND COALESCE(s.tiePlayerOne, 0) > COALESCE(s.tiePlayerTwo, 0))
         )::INT AS sets_s1,
         COUNT(*) FILTER (
             WHERE (s.gamesPlayerTwo > s.gamesPlayerOne)
-               OR (s.gamesPlayerOne = s.gamesPlayerTwo AND (s.tieBreak OR s.superTieBreak) AND COALESCE(s.tiePlayerTwo, 0) > COALESCE(s.tiePlayerOne, 0))
+               OR (s.gamesPlayerOne = s.gamesPlayerTwo AND (COALESCE(s.tieBreak, FALSE) OR COALESCE(s.superTieBreak, FALSE)) AND COALESCE(s.tiePlayerTwo, 0) > COALESCE(s.tiePlayerOne, 0))
         )::INT AS sets_s2,
         COALESCE(SUM(s.gamesPlayerOne), 0)::INT AS games_s1,
         COALESCE(SUM(s.gamesPlayerTwo), 0)::INT AS games_s2
@@ -53,7 +53,7 @@ player_match_entries AS (
         COALESCE(ms.games_s2, 0) AS games_s2
     FROM terminal_matches tm
     JOIN PlayerMatch pm ON pm.Match_matchKey = tm.match_key AND pm.Player_profileKey IS NOT NULL
-    LEFT JOIN Participation wp ON wp.partKey = tm.winner_par_key
+    LEFT JOIN Participation wp ON wp.parKey = tm.winner_par_key
     LEFT JOIN match_sets_by_slot ms ON ms.match_key = tm.match_key
 
     UNION ALL
@@ -73,7 +73,7 @@ player_match_entries AS (
     FROM terminal_matches tm
     JOIN PlayerMatch pm ON pm.Match_matchKey = tm.match_key AND pm.Double_doubleKey IS NOT NULL
     JOIN PlayerDouble pd ON pd.Double_doubleKey = pm.Double_doubleKey
-    LEFT JOIN Participation wp ON wp.partKey = tm.winner_par_key
+    LEFT JOIN Participation wp ON wp.parKey = tm.winner_par_key
     LEFT JOIN match_sets_by_slot ms ON ms.match_key = tm.match_key
 ),
 oriented_entries AS (
@@ -86,7 +86,8 @@ oriented_entries AS (
         CASE WHEN e.slot_number = 1 THEN e.games_s2 ELSE e.games_s1 END AS games_against,
         CASE
             WHEN e.winner_par_key IS NOT NULL THEN
-                (e.winner_player_key = e.player_key OR (e.my_double_key IS NOT NULL AND e.winner_double_key = e.my_double_key))
+                (COALESCE(e.winner_player_key = e.player_key, FALSE)
+                 OR COALESCE(e.my_double_key IS NOT NULL AND e.winner_double_key = e.my_double_key, FALSE))
             ELSE
                 (CASE WHEN e.slot_number = 1 THEN e.sets_s1 ELSE e.sets_s2 END)
                 > (CASE WHEN e.slot_number = 1 THEN e.sets_s2 ELSE e.sets_s1 END)
@@ -103,7 +104,7 @@ dedup_entries AS (
         games_against,
         did_win
     FROM oriented_entries
-    ORDER BY player_key, match_key
+    ORDER BY player_key, match_key, did_win DESC
 ),
 aggregated AS (
     SELECT

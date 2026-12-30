@@ -53,7 +53,7 @@ describe('PlayerStatsSyncService (SPEC-041)', () => {
         isBye: false,
         tournamentStage: { tournament_tourKey: 1 },
         recordStatusMatches: [
-          { dateRecordStatusMatch: new Date('2026-01-01'), recordStatusKey: 1, matchStatus: { statusName: 'COMPLETED' } },
+          { dateRecordStatusMatch: new Date('2026-01-01'), recordStatusMatchKey: 1, matchStatus: { statusName: 'COMPLETED' } },
         ],
         playerMatches: [
           { slotNumber: 1, player_profileKey: 10, double_doubleKey: null, matchDate: new Date('2026-01-01') },
@@ -72,7 +72,7 @@ describe('PlayerStatsSyncService (SPEC-041)', () => {
         isBye: true,
         tournamentStage: { tournament_tourKey: 1 },
         recordStatusMatches: [
-          { dateRecordStatusMatch: new Date('2026-01-02'), recordStatusKey: 2, matchStatus: { statusName: 'BYE' } },
+          { dateRecordStatusMatch: new Date('2026-01-02'), recordStatusMatchKey: 2, matchStatus: { statusName: 'BYE' } },
         ],
         playerMatches: [
           { slotNumber: 1, player_profileKey: 10, double_doubleKey: null, matchDate: new Date('2026-01-02') },
@@ -87,7 +87,7 @@ describe('PlayerStatsSyncService (SPEC-041)', () => {
         isBye: false,
         tournamentStage: { tournament_tourKey: 1 },
         recordStatusMatches: [
-          { dateRecordStatusMatch: new Date('2026-01-03'), recordStatusKey: 3, matchStatus: { statusName: 'WALKOVER' } },
+          { dateRecordStatusMatch: new Date('2026-01-03'), recordStatusMatchKey: 3, matchStatus: { statusName: 'WALKOVER' } },
         ],
         playerMatches: [
           { slotNumber: 2, player_profileKey: 10, double_doubleKey: null, matchDate: new Date('2026-01-03') },
@@ -103,7 +103,7 @@ describe('PlayerStatsSyncService (SPEC-041)', () => {
         isBye: false,
         tournamentStage: { tournament_tourKey: 2 },
         recordStatusMatches: [
-          { dateRecordStatusMatch: new Date('2026-01-04'), recordStatusKey: 4, matchStatus: { statusName: 'COMPLETED' } },
+          { dateRecordStatusMatch: new Date('2026-01-04'), recordStatusMatchKey: 4, matchStatus: { statusName: 'COMPLETED' } },
         ],
         playerMatches: [
           { slotNumber: 1, player_profileKey: null, double_doubleKey: 77, matchDate: new Date('2026-01-04') },
@@ -123,7 +123,7 @@ describe('PlayerStatsSyncService (SPEC-041)', () => {
         isBye: false,
         tournamentStage: { tournament_tourKey: 2 },
         recordStatusMatches: [
-          { dateRecordStatusMatch: new Date('2026-01-05'), recordStatusKey: 5, matchStatus: { statusName: 'RETIRED' } },
+          { dateRecordStatusMatch: new Date('2026-01-05'), recordStatusMatchKey: 5, matchStatus: { statusName: 'RETIRED' } },
         ],
         playerMatches: [
           { slotNumber: 1, player_profileKey: 10, double_doubleKey: null, matchDate: new Date('2026-01-05') },
@@ -141,7 +141,7 @@ describe('PlayerStatsSyncService (SPEC-041)', () => {
         isBye: false,
         tournamentStage: { tournament_tourKey: 2 },
         recordStatusMatches: [
-          { dateRecordStatusMatch: new Date('2026-01-06'), recordStatusKey: 6, matchStatus: { statusName: 'COMPLETED' } },
+          { dateRecordStatusMatch: new Date('2026-01-06'), recordStatusMatchKey: 6, matchStatus: { statusName: 'COMPLETED' } },
         ],
         playerMatches: [
           { slotNumber: 2, player_profileKey: 10, double_doubleKey: null, matchDate: new Date('2026-01-06') },
@@ -160,7 +160,7 @@ describe('PlayerStatsSyncService (SPEC-041)', () => {
         isBye: false,
         tournamentStage: { tournament_tourKey: 2 },
         recordStatusMatches: [
-          { dateRecordStatusMatch: new Date('2026-01-07'), recordStatusKey: 7, matchStatus: { statusName: 'PENDING' } },
+          { dateRecordStatusMatch: new Date('2026-01-07'), recordStatusMatchKey: 7, matchStatus: { statusName: 'PENDING' } },
         ],
         playerMatches: [
           { slotNumber: 1, player_profileKey: 10, double_doubleKey: null, matchDate: new Date('2026-01-07') },
@@ -217,7 +217,7 @@ describe('PlayerStatsSyncService (SPEC-041)', () => {
           isBye: false,
           tournamentStage: { tournament_tourKey: 1 },
           recordStatusMatches: [
-            { dateRecordStatusMatch: new Date('2026-02-01'), recordStatusKey: 1, matchStatus: { statusName: 'COMPLETED' } },
+            { dateRecordStatusMatch: new Date('2026-02-01'), recordStatusMatchKey: 1, matchStatus: { statusName: 'COMPLETED' } },
           ],
           playerMatches: [
             { slotNumber: 1, player_profileKey: 11, double_doubleKey: null, matchDate: new Date('2026-02-01') },

@@ -10,6 +10,7 @@ import {
   DEFAULT_TOURNAMENT_PRIMARY_COLOR,
   TERMINAL_MATCH_STATUSES,
 } from '../interfaces/tournament.interfaces';
+import { formatParticipationLabel } from '../utils/tournament-helpers.util';
 
 interface GraphSet {
   setNumber: number;
@@ -47,7 +48,6 @@ interface GraphStage {
   stageOrder?: number | null;
   matches?: GraphMatch[];
 }
-import { formatParticipationLabel } from '../utils/tournament-helpers.util';
 
 export interface TournamentSummaryPlayerInfo {
   profileKey: number;
