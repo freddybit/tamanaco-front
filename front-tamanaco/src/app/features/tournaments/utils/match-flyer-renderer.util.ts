@@ -15,6 +15,26 @@ import {
 export const FLYER_WIDTH = 1080;
 export const FLYER_HEIGHT = 1920;
 
+export interface MatchFlyerTournamentInput {
+  tourName: string;
+  modality: TournamentDetail['modality'];
+  logo?: string | null;
+  logoUrl?: string | null;
+  sponsorImageUrl?: string | null;
+  primaryColor?: string | null;
+  secondaryColor?: string | null;
+  tertiaryColor?: string | null;
+  tennisCategory?: { categoryName?: string | null } | null;
+  categoryName?: string | null;
+  participations: Array<{
+    partKey: number;
+    players: Array<{
+      fullName: string;
+      photoUrl?: string | null;
+    }>;
+  }>;
+}
+
 export interface MatchFlyerPlayer {
   fullName: string;
   initials: string;
@@ -77,7 +97,7 @@ export function buildMatchFlyerFilename(slot1Label: string, slot2Label: string):
 export function deriveMatchPhaseSubtitle(
   match: MatchNode,
   graph: TournamentGraph,
-  tournament: TournamentDetail,
+  tournament: MatchFlyerTournamentInput,
 ): string {
   const stage = graph.stages.find((s) => s.tournamentStageKey === match.stageKey) ?? null;
   const parent =
@@ -105,7 +125,11 @@ export function deriveMatchPhaseSubtitle(
     else phaseLabel = `RONDA ${match.roundNumber}`;
   }
 
-  const category = tournament.tennisCategory?.categoryName?.trim();
+  const category = (
+    tournament.tennisCategory?.categoryName ??
+    tournament.categoryName ??
+    ''
+  ).trim();
   const modality = tournament.modality === 'DOUBLES' ? 'DOBLES' : 'SINGLES';
   const parts = [phaseLabel, category, modality].filter(Boolean);
   return parts.join(' · ').toUpperCase();
@@ -158,12 +182,12 @@ export function formatScheduledDate(iso?: string | null): string {
 function resolveSlotPlayers(
   participationKey: number | null,
   fallbackLabel: string,
-  tournament: TournamentDetail,
+  tournament: MatchFlyerTournamentInput,
 ): MatchFlyerPlayer[] {
   if (participationKey != null) {
     const par = tournament.participations.find((p) => p.partKey === participationKey);
     if (par && par.players.length > 0) {
-      return par.players.slice(0, 2).map((pl: ParticipationPlayerInfo) => ({
+      return par.players.slice(0, 2).map((pl: Pick<ParticipationPlayerInfo, 'fullName' | 'photoUrl'>) => ({
         fullName: pl.fullName,
         initials: getPersonInitials(pl.fullName),
         photoUrl: pl.photoUrl || null,
@@ -187,7 +211,7 @@ function resolveSlotPlayers(
 
 export function buildMatchFlyerData(
   match: MatchNode,
-  tournament: TournamentDetail,
+  tournament: MatchFlyerTournamentInput,
   graph: TournamentGraph,
   overrides?: { scheduleText?: string; courtText?: string },
 ): MatchFlyerData {

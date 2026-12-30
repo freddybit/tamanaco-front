@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import type { PortalTournamentDetail as PortalDetailModel } from '../../../../shared/models/player-portal.model';
+import { StorageUploadService } from '../../../../shared/services/storage-upload.service';
+import { ToastService } from '../../../../shared/services/toast.service';
 import { PlayerPortalService } from '../../services/player-portal.service';
 import { PortalTournamentDetail } from './portal-tournament-detail';
 
@@ -195,6 +197,14 @@ describe('PortalTournamentDetail (themed tables, matrix & match modal)', () => {
             getPortalParticipantStats: vi.fn(),
           },
         },
+        {
+          provide: StorageUploadService,
+          useValue: { extractManagedObjectKey: () => null, getMediaBlob: vi.fn() },
+        },
+        {
+          provide: ToastService,
+          useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+        },
       ],
     }).compileComponents();
 
@@ -237,5 +247,30 @@ describe('PortalTournamentDetail (themed tables, matrix & match modal)', () => {
     matchRow!.click();
     fixture.detectChanges();
     expect(el.textContent).toContain('Ganador: Carlos Mendoza');
+  });
+
+  it('allows flyer download only for enrolled player non-BYE matches with both slots (SPEC-041)', () => {
+    const cmp = fixture.componentInstance;
+    const ownMatch = MOCK_DETAIL.graph.stages[1].matches[0];
+    expect(cmp.canDownloadMatchFlyer(ownMatch)).toBe(true);
+    expect(cmp.canDownloadMatchFlyer({ ...ownMatch, isBye: true, status: 'BYE' })).toBe(false);
+    expect(
+      cmp.canDownloadMatchFlyer({
+        ...ownMatch,
+        slots: [
+          ownMatch.slots[0],
+          { slotNumber: 2, participationKey: null, label: 'Por definir', seedNumber: null, entryType: null },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      cmp.canDownloadMatchFlyer({
+        ...ownMatch,
+        slots: [
+          { slotNumber: 1, participationKey: 2, label: 'Luis Díaz', seedNumber: 2, entryType: null },
+          { slotNumber: 2, participationKey: 3, label: 'Otro Jugador', seedNumber: 3, entryType: null },
+        ],
+      }),
+    ).toBe(false);
   });
 });

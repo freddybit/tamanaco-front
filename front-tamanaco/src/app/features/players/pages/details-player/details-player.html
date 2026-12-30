@@ -211,6 +211,16 @@
               <div class="stat-tile"><strong>{{ st.setsWon }}-{{ st.setsLost }}</strong><span>Sets</span></div>
               <div class="stat-tile"><strong>{{ st.gamesWon }}-{{ st.gamesLost }}</strong><span>Games</span></div>
             </div>
+            <div class="ui-streak-bar" aria-label="Rachas de victorias">
+              <span class="ui-streak-pill" [class.is-hot]="(st.currentWinStreak ?? 0) >= 2">
+                <app-icon name="flame" [size]="13" />
+                Racha actual: <strong>{{ st.currentWinStreak ?? 0 }}</strong>
+              </span>
+              <span class="ui-streak-pill">
+                <app-icon name="trophy" [size]="13" />
+                Mejor racha: <strong>{{ st.bestWinStreak ?? 0 }}</strong>
+              </span>
+            </div>
           } @else {
             <p class="empty-inline">Sin estadísticas registradas aún.</p>
           }

@@ -17,7 +17,10 @@ export class MatchDetailModal {
   readonly match = input<MatchNode | null>(null);
   readonly stageName = input<string>('');
   readonly groupName = input<string>('');
+  readonly canDownloadFlyer = input<boolean>(false);
+  readonly downloadingFlyer = input<boolean>(false);
   readonly closed = output<void>();
+  readonly downloadFlyer = output<MatchNode>();
 
   readonly statusLabels = MATCH_STATUS_LABELS;
 

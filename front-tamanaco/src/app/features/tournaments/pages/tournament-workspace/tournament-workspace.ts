@@ -41,6 +41,7 @@ import { MatchFlyerModal } from '../../components/match-flyer-modal/match-flyer-
 import { ParticipantStatsModal } from '../../components/participant-stats-modal/participant-stats-modal';
 import { DeleteTournamentModal } from '../../components/delete-tournament-modal/delete-tournament-modal';
 import { TournamentDisputesBoard } from '../../components/tournament-disputes-board/tournament-disputes-board';
+import { TournamentSummaryModal } from '../../components/tournament-summary-modal/tournament-summary-modal';
 
 @Component({
   selector: 'app-tournament-workspace',
@@ -59,6 +60,7 @@ import { TournamentDisputesBoard } from '../../components/tournament-disputes-bo
     ParticipantStatsModal,
     DeleteTournamentModal,
     TournamentDisputesBoard,
+    TournamentSummaryModal,
     AppIcon,
     AppSkeleton,
     EmptyState,
@@ -94,6 +96,7 @@ export class TournamentWorkspace implements OnInit {
 
   readonly inscriptionModalOpen = signal<boolean>(false);
   readonly deleteModalOpen = signal<boolean>(false);
+  readonly summaryModalOpen = signal<boolean>(false);
   readonly exportingBracket = signal<boolean>(false);
   readonly activeMatch = signal<MatchNode | null>(null);
   readonly flyerMatch = signal<MatchNode | null>(null);

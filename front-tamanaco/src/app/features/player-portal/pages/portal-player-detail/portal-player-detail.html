@@ -83,8 +83,19 @@
             <div class="stat-tile"><strong>{{ s.matchesPlayed }}</strong><span>Partidos jugados</span></div>
             <div class="stat-tile is-win"><strong>{{ s.matchesWon }}</strong><span>Victorias</span></div>
             <div class="stat-tile is-loss"><strong>{{ s.matchesLost }}</strong><span>Derrotas</span></div>
+            <div class="stat-tile"><strong>{{ winRate() }}%</strong><span>Efectividad</span></div>
             <div class="stat-tile"><strong>{{ s.setsWon }}-{{ s.setsLost }}</strong><span>Sets (G-P)</span></div>
             <div class="stat-tile"><strong>{{ s.gamesWon }}-{{ s.gamesLost }}</strong><span>Games (G-P)</span></div>
+          </div>
+          <div class="ui-streak-bar" aria-label="Rachas de victorias">
+            <span class="ui-streak-pill" [class.is-hot]="(s.currentWinStreak ?? 0) >= 2">
+              <app-icon name="flame" [size]="13" />
+              Racha actual: <strong>{{ s.currentWinStreak ?? 0 }}</strong>
+            </span>
+            <span class="ui-streak-pill">
+              <app-icon name="trophy" [size]="13" />
+              Mejor racha: <strong>{{ s.bestWinStreak ?? 0 }}</strong>
+            </span>
           </div>
         </section>
       }

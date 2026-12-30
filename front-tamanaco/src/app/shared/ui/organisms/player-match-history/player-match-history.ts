@@ -54,6 +54,31 @@ export class PlayerMatchHistory {
     };
   });
 
+  readonly streaks = computed(() => {
+    const backendSummary = this.history()?.summary;
+    if (
+      backendSummary?.currentWinStreak != null &&
+      backendSummary?.bestWinStreak != null
+    ) {
+      return {
+        current: backendSummary.currentWinStreak,
+        best: backendSummary.bestWinStreak,
+      };
+    }
+    const items = this.finishedMatches();
+    let run = 0;
+    let best = 0;
+    for (let i = items.length - 1; i >= 0; i -= 1) {
+      if (items[i].outcome === 'WIN') {
+        run += 1;
+        if (run > best) best = run;
+      } else {
+        run = 0;
+      }
+    }
+    return { current: run, best };
+  });
+
   readonly tournamentOptions = computed(() => {
     const map = new Map<number, string>();
     for (const m of this.finishedMatches()) {
