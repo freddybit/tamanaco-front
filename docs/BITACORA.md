@@ -21,6 +21,33 @@
 
 ---
 
+## 2026-12-29 — [DESIGN-039] Diseño Técnico: Portal del Jugador (Core) (Pendiente Gate 2)
+- **Equipo / Fase**: Equipo 2 — Diseño y Arquitectura (`team-2-design`) — **Detenido en Gate 2**
+- **Rama**: `dev` (sin cambios de código ni commit aún; rama objetivo `feature/SPEC-039-player-portal-core`)
+- **Spec / Diseño**: `docs/specs/SPEC-039-player-portal-core/{spec,design}.md` (`Gate 1 Aprobado` / `Pendiente Gate 2`)
+- **ADR**: `docs/adr/0009-player-portal-soft-delete-and-directory-isolation.md`
+- **Notion**: https://app.notion.com/p/44639948fd4481d9b16ff578df2224e1?pvs=204 (`Pendiente Gate 2`)
+- **Cambios realizados**:
+  - Diseñada la baja lógica aditiva (`isActive BOOLEAN NOT NULL DEFAULT TRUE`, `deletedAt TIMESTAMP NULL` en `Player` y `Profile` + índice parcial `Player_Active_IDX`, script idempotente `sql/apply-player-portal-update.sql`, sin `drop.sql`) con revocación inmediata en `AuthService`/`JwtAuthGuard`.
+  - Diseñada la ampliación RBAC (`28 → 32` permisos: `players:update_self`, `players:delete_self`, `players:read_directory`, `tournaments:read_portal`; `PLAYER` recibe `8` permisos incl. `storage:upload` acotado a `player-photo`).
+  - Definidos contratos REST completos (`/auth/me/email`, `/auth/me/password`, `/players/me`, `/players/directory`, `/tournaments/portal/**`), proyecciones sanitizadas (incl. `identityDocument` y `age` en directorio; sin correo/teléfono/finanzas/RBAC) y **bloqueo `403`** para `PLAYER` en exportaciones PDF de Finanzas y Torneos.
+  - Diseñada arquitectura Frontend (`/portal/**`, `RenderMode.Client`, redirect `/my-profile` → `/portal/my-tournaments`, `PlayerLayout` + `PlayerSidebar` desktop/móvil 4 iconos, 6 páginas standalone con signals y reutilización de `BracketTreeSvg`/`GlobalStandingsTable`/`ParticipantStatsModal` sin PDF).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 2 (`SPEC-039`)** antes de crear la rama e iniciar Equipo 3 (`team-3-implement`).
+
+---
+
+## 2026-12-29 — [SPEC-039] Análisis de Requisitos: Portal del Jugador (Core) (Pendiente Gate 1)
+- **Equipo / Fase**: Equipo 1 — Análisis de Requisitos (`team-1-requirements`) — **Detenido en Gate 1**
+- **Rama**: `dev` (sin cambios de código; rama objetivo `feature/SPEC-039-player-portal-core`)
+- **Spec / Diseño**: `docs/specs/SPEC-039-player-portal-core/spec.md` (`Pendiente Gate 1`)
+- **Notion**: https://app.notion.com/p/44639948fd4481d9b16ff578df2224e1?pvs=204 (`Pendiente Gate 1`)
+- **Cambios realizados**:
+  - Auditados `sql/insert-rbac.sql`, `sql/alter.sql` (hallazgo crítico `ON DELETE CASCADE` sobre `Player`), `tournaments-self.service.ts`, `tournaments.controller.ts`, `finances-accounts.controller.ts`, `players.controller.ts`, `auth.controller.ts`, `storage.controller.ts` y `app.routes.ts`.
+  - Redactado `spec.md` con decisiones confirmadas por el Product Owner: división en `SPEC-039` (Core) + `SPEC-040` (autorregistro/confirmación/disputas), baja lógica del perfil propio preservando historial financiero/deportivo, campos editables (incl. clubes; categorías/ranking solo lectura), ficha pública del directorio (incl. documento de identidad y edad calculada, sin correo/teléfono/finanzas/cuentas RBAC), exportación PDF deshabilitada para `PLAYER` en Finanzas y Torneos, y barra inferior móvil de 4 iconos (`Mis Torneos`, `Explorar Torneos`, `Directorio`, `Mi Estado de Cuenta`).
+- **Pendientes / Bloqueos**: **Esperando aprobación explícita de Gate 1 (`SPEC-039`)** para iniciar Equipo 2 (`team-2-design`). *(Nota: en Notion, la propiedad `Spec en Git` dio `property_not_found` en `notion-create-pages` y la ruta quedó registrada al inicio del cuerpo de la página.)*
+
+---
+
 ## 2026-12-29 — [UI/UX] Auditoría Móvil, Jerarquía Semántica HTML y Retiro de `finances-nav`
 - **Equipo / Fase**: Implementación Frontend (`front-tamanaco/`) — sin cambios en BD ni Backend
 - **Rama**: `feature/ui-mobile-typography-hierarchy` (desde `dev`; sin push ni merge aún)
