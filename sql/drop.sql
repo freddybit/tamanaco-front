@@ -4,6 +4,7 @@
 -- =============================================================================
 
 -- 1. Seguridad, Perfiles y RBAC
+DROP TABLE IF EXISTS device_tokens CASCADE;
 DROP TABLE IF EXISTS MediaObject CASCADE;
 DROP TABLE IF EXISTS ProfileRole CASCADE;
 DROP TABLE IF EXISTS RolePermission CASCADE;

@@ -91,3 +91,4 @@ ALTER TABLE MatchResultProposal ADD CONSTRAINT MatchResultProposal_Match_FK FORE
 ALTER TABLE MatchResultProposal ADD CONSTRAINT MatchResultProposal_ProposedBy_FK FOREIGN KEY (proposedByProfileKey) REFERENCES Profile (profileKey) ON DELETE SET NULL;
 ALTER TABLE MatchResultProposal ADD CONSTRAINT MatchResultProposal_RespondedBy_FK FOREIGN KEY (respondedByProfileKey) REFERENCES Profile (profileKey) ON DELETE SET NULL;
 ALTER TABLE MatchResultProposal ADD CONSTRAINT MatchResultProposal_ResolvedBy_FK FOREIGN KEY (resolvedByProfileKey) REFERENCES Profile (profileKey) ON DELETE SET NULL;
+ALTER TABLE device_tokens ADD CONSTRAINT device_tokens_profile_fk FOREIGN KEY (user_key) REFERENCES Profile (profileKey) ON DELETE CASCADE;
