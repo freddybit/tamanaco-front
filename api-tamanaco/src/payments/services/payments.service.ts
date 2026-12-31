@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
@@ -9,6 +10,7 @@ import { UpdatePaymentDto } from '../dto/update-payment.dto';
 import { PaymentAllocationInputDto } from '../dto/payment-allocation-input.dto';
 import { PaymentFilters, PaymentRepository } from '../repositories/payment.repository';
 import { FinancesLedgerService } from './finances-ledger.service';
+import { NotificationsService } from '../../notifications/services/notifications.service';
 import { Payment } from '../entities/payment.entity';
 import { PaymentMethod } from '../entities/payment-method.entity';
 import { Charge } from '../entities/charge.entity';
@@ -34,6 +36,8 @@ export class PaymentsService {
     private readonly paymentRepository: PaymentRepository,
     private readonly ledgerService: FinancesLedgerService,
     private readonly dataSource: DataSource,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   private async applyManualAllocations(
@@ -357,12 +361,19 @@ export class PaymentsService {
         }
       }
 
-      await this.ledgerService.recalculateAccountAndPlayerStatus(
+      const recalc = await this.ledgerService.recalculateAccountAndPlayerStatus(
         queryRunner.manager,
         existing.account_accountKey,
       );
 
       await queryRunner.commitTransaction();
+      if (this.notificationsService && recalc?.transitionedToDelinquent) {
+        void this.notificationsService
+          .notifyAccountPendingRegularization({
+            playerKey: recalc.account.player_profileKey,
+          })
+          .catch(() => undefined);
+      }
     } catch (error) {
       await queryRunner.rollbackTransaction();
       mapPgError(error, 'Error al actualizar el pago');
@@ -407,13 +418,20 @@ export class PaymentsService {
         await this.ledgerService.reconcileCharge(queryRunner.manager, chargeKey);
       }
 
-      const { account, delinquencyStatus } =
+      const { account, delinquencyStatus, transitionedToDelinquent } =
         await this.ledgerService.recalculateAccountAndPlayerStatus(
           queryRunner.manager,
           existing.account_accountKey,
         );
 
       await queryRunner.commitTransaction();
+      if (this.notificationsService && transitionedToDelinquent) {
+        void this.notificationsService
+          .notifyAccountPendingRegularization({
+            playerKey: account.player_profileKey,
+          })
+          .catch(() => undefined);
+      }
       return {
         message: `Pago #${paymentKey} eliminado exitosamente`,
         accountBalance: roundMoney(account.balance),

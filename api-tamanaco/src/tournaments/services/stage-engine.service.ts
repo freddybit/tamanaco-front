@@ -17,6 +17,7 @@ import { Participation } from '../entities/participation.entity';
 import { Tournament } from '../entities/tournament.entity';
 import { SeedingService } from './seeding.service';
 import { PlayerStatsSyncService } from '../../shared/services/player-stats-sync.service';
+import { NotificationsService } from '../../notifications/services/notifications.service';
 import {
   buildDoubleEliminationPlan,
   buildRoundRobinPairings,
@@ -31,7 +32,11 @@ import {
   type ReplaceParticipantResponseDto,
   type StageConfig,
 } from '../interfaces/tournament.interfaces';
-import { latestMatchStatusName } from '../utils/tournament-helpers.util';
+import {
+  extractPlayerKeysFromPlayerMatch,
+  formatPlayerMatchLabel,
+  latestMatchStatusName,
+} from '../utils/tournament-helpers.util';
 import { mapPgError } from '../../payments/utils/pg-error.util';
 import type {
   ReplaceGroupParticipantDto,
@@ -45,6 +50,8 @@ export class StageEngineService {
     private readonly seedingService: SeedingService,
     @Optional()
     private readonly playerStatsSyncService?: PlayerStatsSyncService,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   async resolveMatchStatus(manager: EntityManager, statusName: string): Promise<MatchStatus> {
@@ -432,6 +439,14 @@ export class StageEngineService {
 
       await queryRunner.commitTransaction();
 
+      if (this.notificationsService && stage.status === 'READY') {
+        void this.notifyStageMatchesAssigned(
+          tourKey,
+          [stage.tournamentStageKey, ...createdSubStages.map((s) => s.tournamentStageKey)],
+          tournament.tourName,
+        ).catch(() => undefined);
+      }
+
       return {
         stage: {
           tournamentStageKey: stage.tournamentStageKey,
@@ -486,6 +501,15 @@ export class StageEngineService {
       }
 
       await queryRunner.commitTransaction();
+      if (this.notificationsService) {
+        void this.notifyStageMatchesAssigned(
+          tourKey,
+          [
+            stage.tournamentStageKey,
+            ...(stage.SubStages ?? []).map((s) => s.tournamentStageKey),
+          ],
+        ).catch(() => undefined);
+      }
       return {
         tournamentStageKey: stage.tournamentStageKey,
         stageName: stage.stageName,
@@ -696,6 +720,12 @@ export class StageEngineService {
       }
 
       await queryRunner.commitTransaction();
+      if (this.notificationsService && updatedMatches > 0) {
+        void this.notifyStageMatchesAssigned(
+          tourKey,
+          [dto.groupStageKey],
+        ).catch(() => undefined);
+      }
       return {
         groupStageKey: dto.groupStageKey,
         outgoingParticipationKey: dto.outgoingParticipationKey,
@@ -890,6 +920,11 @@ export class StageEngineService {
       }
 
       await queryRunner.commitTransaction();
+      if (this.notificationsService && updatedMatches > 0) {
+        void this.notifyStageMatchesAssigned(tourKey, stageIds).catch(
+          () => undefined,
+        );
+      }
       return {
         updatedStages: stageIds,
         updatedMatches,
@@ -1085,12 +1120,111 @@ export class StageEngineService {
       }
 
       await queryRunner.commitTransaction();
+      if (this.notificationsService) {
+        const createdIds = created
+          .filter((m) => !m.isBye)
+          .map((m) => m.matchKey);
+        if (createdIds.length > 0) {
+          void this.notifyStageMatchesAssigned(
+            tourKey,
+            [stageKey],
+            tournament.tourName,
+            createdIds,
+          ).catch(() => undefined);
+        }
+      }
       return { roundNumber: nextRoundNumber, matchesCount: created.length };
     } catch (error) {
       await queryRunner.rollbackTransaction();
       mapPgError(error, 'Error al generar la siguiente ronda Suiza');
     } finally {
       await queryRunner.release();
+    }
+  }
+
+  private async notifyStageMatchesAssigned(
+    tourKey: number,
+    stageKeys: number[],
+    knownTourName?: string,
+    onlyMatchKeys?: number[],
+  ): Promise<void> {
+    if (!this.notificationsService || stageKeys.length === 0) return;
+    try {
+      const tourName =
+        knownTourName ??
+        (
+          await this.dataSource.manager.findOne(Tournament, {
+            where: { tourKey },
+          })
+        )?.tourName ??
+        `Torneo #${tourKey}`;
+
+      const whereClause =
+        onlyMatchKeys && onlyMatchKeys.length > 0
+          ? { matchKey: In(onlyMatchKeys) }
+          : { tournamentStage_tournamentStageKey: In(stageKeys) };
+
+      const matches = await this.dataSource.manager.find(Match, {
+        where: whereClause,
+        relations: {
+          playerMatches: {
+            player: true,
+            double: { playerDoubles: { player: true } },
+          },
+          recordStatusMatches: { matchStatus: true },
+        },
+      });
+
+      const matchesByPlayer = new Map<
+        number,
+        Array<{ matchKey: number; label: string | null }>
+      >();
+
+      for (const m of matches) {
+        if (m.isBye) continue;
+        const status = latestMatchStatusName(m.recordStatusMatches);
+        if (TERMINAL_MATCH_STATUSES.has(status)) continue;
+
+        const pms = m.playerMatches ?? [];
+        const pm1 = pms.find((pm) => pm.slotNumber === 1);
+        const pm2 = pms.find((pm) => pm.slotNumber === 2);
+        const label =
+          pm1 && pm2
+            ? `${formatPlayerMatchLabel(pm1)} vs ${formatPlayerMatchLabel(pm2)}`
+            : null;
+
+        const playerKeys = [
+          ...new Set(pms.flatMap((pm) => extractPlayerKeysFromPlayerMatch(pm))),
+        ];
+        for (const pk of playerKeys) {
+          const list = matchesByPlayer.get(pk) ?? [];
+          list.push({ matchKey: m.matchKey, label });
+          matchesByPlayer.set(pk, list);
+        }
+      }
+
+      for (const [playerKey, playerMatches] of matchesByPlayer.entries()) {
+        if (playerMatches.length === 1) {
+          await this.notificationsService.notifyMatchAssignedOrUpdated({
+            recipientPlayerKeys: [playerKey],
+            tourKey,
+            tourName,
+            matchKey: playerMatches[0].matchKey,
+            matchLabel: playerMatches[0].label,
+            isScheduleChange: false,
+          });
+        } else if (playerMatches.length > 1) {
+          await this.notificationsService.notifyMatchAssignedOrUpdated({
+            recipientPlayerKeys: [playerKey],
+            tourKey,
+            tourName,
+            matchCount: playerMatches.length,
+            isScheduleChange: false,
+          });
+        }
+      }
+    } catch {
+      // Fire-and-forget: never disrupt committed stage transitions
     }
   }
 }

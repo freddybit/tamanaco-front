@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
@@ -14,8 +15,12 @@ import { Match } from '../entities/match.entity';
 import { PlayerMatch } from '../entities/player-match.entity';
 import { MatchResultProposal } from '../entities/match-result-proposal.entity';
 import { MatchesService } from './matches.service';
+import { NotificationsService } from '../../notifications/services/notifications.service';
 import { mapPgError } from '../../payments/utils/pg-error.util';
 import {
+  extractPlayerKeysFromPlayerMatch,
+  formatMatchScoreSummary,
+  formatPlayerMatchLabel,
   formatPlayerShortName,
   latestMatchStatusName,
 } from '../utils/tournament-helpers.util';
@@ -42,6 +47,8 @@ export class MatchProposalsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly matchesService: MatchesService,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   private assertLinkedPlayerKey(user?: AuthUserDto): number {
@@ -289,6 +296,33 @@ export class MatchProposalsService {
       const saved = await queryRunner.manager.save(MatchResultProposal, entity);
       await queryRunner.commitTransaction();
 
+      if (this.notificationsService) {
+        const rivalSlot = mySlot === 1 ? 2 : 1;
+        const rivalPm = (match.playerMatches ?? []).find(
+          (pm) => pm.slotNumber === rivalSlot,
+        );
+        const myPm = (match.playerMatches ?? []).find(
+          (pm) => pm.slotNumber === mySlot,
+        );
+        const rivalPlayerKeys = extractPlayerKeysFromPlayerMatch(rivalPm);
+        const tourName =
+          match.tournamentStage?.Tournament?.tourName ?? `Torneo #${tourKey}`;
+        const proposerLabel =
+          (user.player ? formatPlayerShortName(user.player as Player) : null) ??
+          formatPlayerMatchLabel(myPm);
+
+        void this.notificationsService
+          .notifyMatchProposalCreated({
+            recipientPlayerKeys: rivalPlayerKeys,
+            tourKey,
+            tourName,
+            matchKey,
+            proposerLabel,
+            scoreSummary: formatMatchScoreSummary(dto.status, validated.sets),
+          })
+          .catch(() => undefined);
+      }
+
       return this.mapProposalSummary({
         ...saved,
         proposedByProfile: { player: user.player as Player | null },
@@ -364,6 +398,34 @@ export class MatchProposalsService {
       );
 
       await queryRunner.commitTransaction();
+
+      if (this.notificationsService) {
+        const rivalSlot = mySlot === 1 ? 2 : 1;
+        const rivalPm = (match.playerMatches ?? []).find(
+          (pm) => pm.slotNumber === rivalSlot,
+        );
+        const myPm = (match.playerMatches ?? []).find(
+          (pm) => pm.slotNumber === mySlot,
+        );
+        const rivalPlayerKeys = extractPlayerKeysFromPlayerMatch(rivalPm);
+        const tourName =
+          match.tournamentStage?.Tournament?.tourName ?? `Torneo #${tourKey}`;
+        const proposerLabel =
+          (user.player ? formatPlayerShortName(user.player as Player) : null) ??
+          formatPlayerMatchLabel(myPm);
+
+        void this.notificationsService
+          .notifyMatchProposalCreated({
+            recipientPlayerKeys: rivalPlayerKeys,
+            tourKey,
+            tourName,
+            matchKey,
+            proposerLabel,
+            scoreSummary: formatMatchScoreSummary(dto.status, validated.sets),
+          })
+          .catch(() => undefined);
+      }
+
       return this.mapProposalSummary({
         ...active,
         proposedStatus: dto.status,
@@ -513,6 +575,40 @@ export class MatchProposalsService {
       );
 
       await queryRunner.commitTransaction();
+
+      if (this.notificationsService) {
+        const pms = match.playerMatches ?? [];
+        const pm1 = pms.find((pm) => pm.slotNumber === 1);
+        const pm2 = pms.find((pm) => pm.slotNumber === 2);
+        const allPlayerKeys = [
+          ...new Set(pms.flatMap((pm) => extractPlayerKeysFromPlayerMatch(pm))),
+        ];
+        const tourName =
+          match.tournamentStage?.Tournament?.tourName ?? `Torneo #${tourKey}`;
+
+        void this.notificationsService
+          .notifyMatchResultOfficial({
+            recipientPlayerKeys: allPlayerKeys,
+            tourKey,
+            tourName,
+            matchKey,
+            slot1Label: formatPlayerMatchLabel(pm1),
+            slot2Label: formatPlayerMatchLabel(pm2),
+            scoreSummary: formatMatchScoreSummary(
+              officialDto.status,
+              officialDto.sets,
+            ),
+          })
+          .catch(() => undefined);
+
+        if ((officialResult.affectedMatches ?? []).length > 0) {
+          void this.notifyPropagatedMatches(
+            tourKey,
+            officialResult.affectedMatches ?? [],
+          ).catch(() => undefined);
+        }
+      }
+
       return {
         proposal: this.mapProposalSummary({
           ...active,
@@ -617,6 +713,33 @@ export class MatchProposalsService {
       );
 
       await queryRunner.commitTransaction();
+
+      if (this.notificationsService) {
+        const proposerPm = (match.playerMatches ?? []).find(
+          (pm) => pm.slotNumber === active.proposerSlot,
+        );
+        const myPm = (match.playerMatches ?? []).find(
+          (pm) => pm.slotNumber === mySlot,
+        );
+        const tourName =
+          match.tournamentStage?.Tournament?.tourName ?? `Torneo #${tourKey}`;
+        const disputerLabel =
+          (user.player ? formatPlayerShortName(user.player as Player) : null) ??
+          formatPlayerMatchLabel(myPm);
+
+        void this.notificationsService
+          .notifyMatchProposalDisputed({
+            recipientProfileKeys: [active.proposedByProfileKey],
+            recipientPlayerKeys: extractPlayerKeysFromPlayerMatch(proposerPm),
+            excludeProfileKey: user.profileKey,
+            tourKey,
+            tourName,
+            matchKey,
+            disputerLabel,
+          })
+          .catch(() => undefined);
+      }
+
       return this.mapProposalSummary({
         ...active,
         status: 'DISPUTED',
@@ -945,6 +1068,16 @@ export class MatchProposalsService {
       );
 
       await queryRunner.commitTransaction();
+
+      if (this.notificationsService) {
+        void this.notifyResolvedMatch(
+          tourKey,
+          existing.Match_matchKey,
+          resultDto,
+          officialResult.affectedMatches ?? [],
+        ).catch(() => undefined);
+      }
+
       return {
         proposal: this.mapProposalSummary({
           ...existing,
@@ -964,6 +1097,96 @@ export class MatchProposalsService {
       mapPgError(error, 'Error al resolver la disputa del partido');
     } finally {
       await queryRunner.release();
+    }
+  }
+
+  private async notifyResolvedMatch(
+    tourKey: number,
+    matchKey: number,
+    dto: RecordMatchResultDto,
+    affectedMatchKeys: number[],
+  ): Promise<void> {
+    if (!this.notificationsService) return;
+    try {
+      const loaded = await this.dataSource.manager.findOne(Match, {
+        where: { matchKey },
+        relations: {
+          tournamentStage: { Tournament: true },
+          playerMatches: {
+            player: true,
+            double: { playerDoubles: { player: true } },
+          },
+        },
+      });
+      if (loaded) {
+        const pms = loaded.playerMatches ?? [];
+        const pm1 = pms.find((pm) => pm.slotNumber === 1);
+        const pm2 = pms.find((pm) => pm.slotNumber === 2);
+        const allPlayerKeys = [
+          ...new Set(pms.flatMap((pm) => extractPlayerKeysFromPlayerMatch(pm))),
+        ];
+        if (allPlayerKeys.length > 0) {
+          await this.notificationsService.notifyMatchResultOfficial({
+            recipientPlayerKeys: allPlayerKeys,
+            tourKey,
+            tourName:
+              loaded.tournamentStage?.Tournament?.tourName ?? `Torneo #${tourKey}`,
+            matchKey,
+            slot1Label: formatPlayerMatchLabel(pm1),
+            slot2Label: formatPlayerMatchLabel(pm2),
+            scoreSummary: formatMatchScoreSummary(dto.status, dto.sets),
+          });
+        }
+      }
+
+      if (affectedMatchKeys.length > 0) {
+        await this.notifyPropagatedMatches(tourKey, affectedMatchKeys);
+      }
+    } catch {
+      // Fire-and-forget: never disrupt committed dispute resolution
+    }
+  }
+
+  private async notifyPropagatedMatches(
+    tourKey: number,
+    affectedMatchKeys: number[],
+  ): Promise<void> {
+    if (!this.notificationsService) return;
+    try {
+      for (const nextMatchKey of [...new Set(affectedMatchKeys)]) {
+        const nextMatch = await this.dataSource.manager.findOne(Match, {
+          where: { matchKey: nextMatchKey },
+          relations: {
+            tournamentStage: { Tournament: true },
+            playerMatches: {
+              player: true,
+              double: { playerDoubles: { player: true } },
+            },
+          },
+        });
+        if (!nextMatch || nextMatch.isBye) continue;
+        const pms = nextMatch.playerMatches ?? [];
+        const playerKeys = [
+          ...new Set(pms.flatMap((pm) => extractPlayerKeysFromPlayerMatch(pm))),
+        ];
+        if (playerKeys.length === 0) continue;
+        const pm1 = pms.find((pm) => pm.slotNumber === 1);
+        const pm2 = pms.find((pm) => pm.slotNumber === 2);
+        await this.notificationsService.notifyMatchAssignedOrUpdated({
+          recipientPlayerKeys: playerKeys,
+          tourKey,
+          tourName:
+            nextMatch.tournamentStage?.Tournament?.tourName ?? `Torneo #${tourKey}`,
+          matchKey: nextMatchKey,
+          matchLabel:
+            pm1 && pm2
+              ? `${formatPlayerMatchLabel(pm1)} vs ${formatPlayerMatchLabel(pm2)}`
+              : null,
+          isScheduleChange: false,
+        });
+      }
+    } catch {
+      // Fire-and-forget: never disrupt committed match confirmation
     }
   }
 }
