@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Charge } from '../entities/charge.entity';
@@ -11,6 +12,7 @@ import { Participation } from '../../tournaments/entities/participation.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { ChargeFilters, ChargeRepository } from '../repositories/charge.repository';
 import { FinancesLedgerService } from './finances-ledger.service';
+import { NotificationsService } from '../../notifications/services/notifications.service';
 import { CreateChargeDto } from '../dto/create-charge.dto';
 import { UpdateChargeDto } from '../dto/update-charge.dto';
 import { ChargeDetailDto, LedgerMutationResultDto } from '../interfaces/finance.interfaces';
@@ -24,6 +26,8 @@ export class ChargesService {
     private readonly chargeRepository: ChargeRepository,
     private readonly ledgerService: FinancesLedgerService,
     private readonly dataSource: DataSource,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   async create(dto: CreateChargeDto): Promise<ChargeDetailDto> {
@@ -42,6 +46,10 @@ export class ChargesService {
     await queryRunner.startTransaction();
 
     let savedChargeKey: number;
+    let postCommitPlayerKey = 0;
+    let postCommitCurrency = 'USD';
+    let postCommitAmount = 0;
+    let postCommitTransitioned = false;
 
     try {
       const account = await this.ledgerService.lockAccount(
@@ -125,12 +133,17 @@ export class ChargesService {
         savedCharge,
       );
 
-      await this.ledgerService.recalculateAccountAndPlayerStatus(
+      const recalc = await this.ledgerService.recalculateAccountAndPlayerStatus(
         queryRunner.manager,
         account.accountKey,
       );
 
       await queryRunner.commitTransaction();
+
+      postCommitPlayerKey = account.player_profileKey;
+      postCommitCurrency = account.currency || 'USD';
+      postCommitAmount = resolvedAmount;
+      postCommitTransitioned = Boolean(recalc?.transitionedToDelinquent);
     } catch (error) {
       await queryRunner.rollbackTransaction();
       mapPgError(error, 'Error al crear el cargo');
@@ -138,7 +151,26 @@ export class ChargesService {
       await queryRunner.release();
     }
 
-    return await this.findOne(savedChargeKey);
+    const detail = await this.findOne(savedChargeKey);
+    if (this.notificationsService) {
+      const concept = detail.description?.trim() || `Cargo #${savedChargeKey}`;
+      void this.notificationsService
+        .notifyChargeRegistered({
+          playerKey: postCommitPlayerKey,
+          chargeKey: savedChargeKey,
+          amount: postCommitAmount,
+          currency: postCommitCurrency,
+          concept,
+        })
+        .catch(() => undefined);
+
+      if (postCommitTransitioned) {
+        void this.notificationsService
+          .notifyAccountPendingRegularization({ playerKey: postCommitPlayerKey })
+          .catch(() => undefined);
+      }
+    }
+    return detail;
   }
 
   async findAll(filters?: ChargeFilters): Promise<ChargeDetailDto[]> {
@@ -232,12 +264,19 @@ export class ChargesService {
         }
       }
 
-      await this.ledgerService.recalculateAccountAndPlayerStatus(
+      const recalc = await this.ledgerService.recalculateAccountAndPlayerStatus(
         queryRunner.manager,
         existing.account_accountKey,
       );
 
       await queryRunner.commitTransaction();
+      if (this.notificationsService && recalc?.transitionedToDelinquent) {
+        void this.notificationsService
+          .notifyAccountPendingRegularization({
+            playerKey: recalc.account.player_profileKey,
+          })
+          .catch(() => undefined);
+      }
     } catch (error) {
       await queryRunner.rollbackTransaction();
       mapPgError(error, 'Error al actualizar el cargo');

@@ -17,6 +17,12 @@ import {
 import { StageEngineService } from './stage-engine.service';
 import { ProgressionService } from './progression.service';
 import { PlayerStatsSyncService } from '../../shared/services/player-stats-sync.service';
+import { NotificationsService } from '../../notifications/services/notifications.service';
+import {
+  extractPlayerKeysFromPlayerMatch,
+  formatMatchScoreSummary,
+  formatPlayerMatchLabel,
+} from '../utils/tournament-helpers.util';
 import { mapPgError } from '../../payments/utils/pg-error.util';
 import type {
   RecordMatchResultDto,
@@ -32,6 +38,8 @@ export class MatchesService {
     private readonly progressionService: ProgressionService,
     @Optional()
     private readonly playerStatsSyncService?: PlayerStatsSyncService,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   determineWinnerFromSets(
@@ -333,6 +341,14 @@ export class MatchesService {
       );
 
       await queryRunner.commitTransaction();
+      if (this.notificationsService) {
+        void this.notifyOfficialResultAndPropagated(
+          tourKey,
+          matchKey,
+          dto,
+          result.affectedMatches ?? [],
+        ).catch(() => undefined);
+      }
       return result;
     } catch (error) {
       if (queryRunner.isTransactionActive) {
@@ -341,6 +357,84 @@ export class MatchesService {
       mapPgError(error, 'Error al registrar el resultado del partido');
     } finally {
       await queryRunner.release();
+    }
+  }
+
+  private async notifyOfficialResultAndPropagated(
+    tourKey: number,
+    matchKey: number,
+    dto: RecordMatchResultDto,
+    affectedMatchKeys: number[],
+  ): Promise<void> {
+    if (!this.notificationsService) return;
+    try {
+      const loaded = await this.dataSource.manager.findOne(Match, {
+        where: { matchKey },
+        relations: {
+          tournamentStage: { Tournament: true },
+          playerMatches: {
+            player: true,
+            double: { playerDoubles: { player: true } },
+          },
+        },
+      });
+      if (loaded) {
+        const pms = loaded.playerMatches ?? [];
+        const pm1 = pms.find((pm) => pm.slotNumber === 1);
+        const pm2 = pms.find((pm) => pm.slotNumber === 2);
+        const playerKeys = [
+          ...new Set(pms.flatMap((pm) => extractPlayerKeysFromPlayerMatch(pm))),
+        ];
+        const tourName =
+          loaded.tournamentStage?.Tournament?.tourName ?? `Torneo #${tourKey}`;
+
+        if (playerKeys.length > 0) {
+          await this.notificationsService.notifyMatchResultOfficial({
+            recipientPlayerKeys: playerKeys,
+            tourKey,
+            tourName,
+            matchKey,
+            slot1Label: formatPlayerMatchLabel(pm1),
+            slot2Label: formatPlayerMatchLabel(pm2),
+            scoreSummary: formatMatchScoreSummary(dto.status, dto.sets),
+          });
+        }
+      }
+
+      for (const nextMatchKey of [...new Set(affectedMatchKeys)]) {
+        const nextMatch = await this.dataSource.manager.findOne(Match, {
+          where: { matchKey: nextMatchKey },
+          relations: {
+            tournamentStage: { Tournament: true },
+            playerMatches: {
+              player: true,
+              double: { playerDoubles: { player: true } },
+            },
+          },
+        });
+        if (!nextMatch || nextMatch.isBye) continue;
+        const pms = nextMatch.playerMatches ?? [];
+        const nextPlayerKeys = [
+          ...new Set(pms.flatMap((pm) => extractPlayerKeysFromPlayerMatch(pm))),
+        ];
+        if (nextPlayerKeys.length === 0) continue;
+        const pm1 = pms.find((pm) => pm.slotNumber === 1);
+        const pm2 = pms.find((pm) => pm.slotNumber === 2);
+        await this.notificationsService.notifyMatchAssignedOrUpdated({
+          recipientPlayerKeys: nextPlayerKeys,
+          tourKey,
+          tourName:
+            nextMatch.tournamentStage?.Tournament?.tourName ?? `Torneo #${tourKey}`,
+          matchKey: nextMatchKey,
+          matchLabel:
+            pm1 && pm2
+              ? `${formatPlayerMatchLabel(pm1)} vs ${formatPlayerMatchLabel(pm2)}`
+              : null,
+          isScheduleChange: false,
+        });
+      }
+    } catch {
+      // Fire-and-forget: never disrupt committed match results
     }
   }
 

@@ -2,11 +2,13 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Account } from '../entities/account.entity';
 import { AccountRepository } from '../repositories/account.repository';
 import { FinancesLedgerService } from './finances-ledger.service';
+import { NotificationsService } from '../../notifications/services/notifications.service';
 import { UpdateFinanceAccountDto } from '../dto/update-finance-account.dto';
 import type { AuthUserDto } from '../../auth/interfaces/auth.interfaces';
 import {
@@ -36,6 +38,8 @@ export class FinancesAccountsService {
     private readonly accountRepository: AccountRepository,
     private readonly ledgerService: FinancesLedgerService,
     private readonly dataSource: DataSource,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   private buildListItem(account: Account): FinanceAccountListItemDto {
@@ -495,12 +499,19 @@ export class FinancesAccountsService {
       account.updatedAt = new Date();
       await queryRunner.manager.save(Account, account);
 
-      await this.ledgerService.recalculateAccountAndPlayerStatus(
+      const recalc = await this.ledgerService.recalculateAccountAndPlayerStatus(
         queryRunner.manager,
         accountKey,
       );
 
       await queryRunner.commitTransaction();
+      if (this.notificationsService && recalc?.transitionedToDelinquent) {
+        void this.notificationsService
+          .notifyAccountPendingRegularization({
+            playerKey: recalc.account.player_profileKey,
+          })
+          .catch(() => undefined);
+      }
     } catch (error) {
       await queryRunner.rollbackTransaction();
       mapPgError(error, 'Error al actualizar la cuenta financiera');

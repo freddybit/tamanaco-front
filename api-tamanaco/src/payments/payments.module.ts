@@ -29,9 +29,11 @@ import { FinancesLedgerService } from './services/finances-ledger.service';
 import { FinancesExportService } from './services/finances-export.service';
 import { StatementExportService } from './services/statement-export.service';
 import { ChargesService } from './services/charges.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
+    NotificationsModule,
     TypeOrmModule.forFeature([
       Payment,
       PaymentMethod,

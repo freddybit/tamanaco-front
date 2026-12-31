@@ -16,6 +16,7 @@ import { PlayerMatch } from '../entities/player-match.entity';
 import { RecordStatusMatch } from '../entities/record-status-match.entity';
 import { StageEngineService } from './stage-engine.service';
 import { PlayerStatsSyncService } from '../../shared/services/player-stats-sync.service';
+import { NotificationsService } from '../../notifications/services/notifications.service';
 import { computeTopologicalLevels, wouldCreateCycle } from '../utils/dag-validator.util';
 import {
   DEFAULT_STAGE_CONFIG,
@@ -24,7 +25,9 @@ import {
   type StageConfig,
 } from '../interfaces/tournament.interfaces';
 import {
+  extractPlayerKeysFromPlayerMatch,
   formatParticipationLabel,
+  formatPlayerMatchLabel,
   latestMatchStatusName,
 } from '../utils/tournament-helpers.util';
 import { mapPgError } from '../../payments/utils/pg-error.util';
@@ -74,6 +77,8 @@ export class StagesService {
     private readonly stageEngineService: StageEngineService,
     @Optional()
     private readonly playerStatsSyncService?: PlayerStatsSyncService,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   async getTournamentGraph(tourKey: number) {
@@ -657,6 +662,11 @@ export class StagesService {
       );
 
       await queryRunner.commitTransaction();
+      if (this.notificationsService && !savedMatch.isBye) {
+        void this.notifyManualMatchPlayers(tourKey, savedMatch.matchKey, false).catch(
+          () => undefined,
+        );
+      }
       return savedMatch;
     } catch (error) {
       await queryRunner.rollbackTransaction();
@@ -737,6 +747,10 @@ export class StagesService {
 
       await queryRunner.manager.save(Match, match);
 
+      const slotsChanged =
+        dto.slot1ParticipationKey !== undefined ||
+        dto.slot2ParticipationKey !== undefined;
+
       for (const [slotNumber, parKey] of [
         [1, dto.slot1ParticipationKey],
         [2, dto.slot2ParticipationKey],
@@ -769,12 +783,68 @@ export class StagesService {
       }
 
       await queryRunner.commitTransaction();
+      if (
+        this.notificationsService &&
+        !match.isBye &&
+        (slotsChanged || dto.roundNumber !== undefined || dto.matchOrder !== undefined)
+      ) {
+        void this.notifyManualMatchPlayers(tourKey, match.matchKey, !slotsChanged).catch(
+          () => undefined,
+        );
+      }
       return match;
     } catch (error) {
       await queryRunner.rollbackTransaction();
       mapPgError(error, 'Error al actualizar partido');
     } finally {
       await queryRunner.release();
+    }
+  }
+
+  private async notifyManualMatchPlayers(
+    tourKey: number,
+    matchKey: number,
+    isScheduleChange: boolean,
+  ): Promise<void> {
+    if (!this.notificationsService) return;
+    try {
+      const loaded = await this.dataSource.manager.findOne(Match, {
+        where: { matchKey },
+        relations: {
+          tournamentStage: { Tournament: true },
+          playerMatches: {
+            player: true,
+            double: { playerDoubles: { player: true } },
+          },
+          pitchMatches: { pitch: true },
+        },
+      });
+      if (!loaded || loaded.isBye) return;
+      const pms = loaded.playerMatches ?? [];
+      const playerKeys = [
+        ...new Set(pms.flatMap((pm) => extractPlayerKeysFromPlayerMatch(pm))),
+      ];
+      if (playerKeys.length === 0) return;
+
+      const pm1 = pms.find((pm) => pm.slotNumber === 1);
+      const pm2 = pms.find((pm) => pm.slotNumber === 2);
+      const matchLabel =
+        pm1 && pm2
+          ? `${formatPlayerMatchLabel(pm1)} vs ${formatPlayerMatchLabel(pm2)}`
+          : null;
+      const tourName =
+        loaded.tournamentStage?.Tournament?.tourName ?? `Torneo #${tourKey}`;
+
+      await this.notificationsService.notifyMatchAssignedOrUpdated({
+        recipientPlayerKeys: playerKeys,
+        tourKey,
+        tourName,
+        matchKey,
+        matchLabel,
+        isScheduleChange,
+      });
+    } catch {
+      // Fire-and-forget: never disrupt committed match mutations
     }
   }
 
