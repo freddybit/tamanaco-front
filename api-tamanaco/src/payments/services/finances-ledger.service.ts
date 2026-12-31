@@ -129,7 +129,11 @@ export class FinancesLedgerService {
   async recalculateAccountAndPlayerStatus(
     manager: EntityManager,
     accountKey: number,
-  ): Promise<{ account: Account; delinquencyStatus: DelinquencyStatus }> {
+  ): Promise<{
+    account: Account;
+    delinquencyStatus: DelinquencyStatus;
+    transitionedToDelinquent: boolean;
+  }> {
     const account = await manager.findOne(Account, { where: { accountKey } });
     if (!account) {
       throw new NotFoundException(`Cuenta financiera #${accountKey} no encontrada`);
@@ -177,6 +181,8 @@ export class FinancesLedgerService {
     });
 
     const currentStatusName = latestPlayerStatus?.status?.statusName ?? null;
+    const transitionedToDelinquent =
+      currentStatusName !== 'Moroso' && delinquencyStatus === 'Moroso';
 
     if (currentStatusName !== delinquencyStatus) {
       const targetStatusRow =
@@ -195,6 +201,6 @@ export class FinancesLedgerService {
       }
     }
 
-    return { account: savedAccount, delinquencyStatus };
+    return { account: savedAccount, delinquencyStatus, transitionedToDelinquent };
   }
 }

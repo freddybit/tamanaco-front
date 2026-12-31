@@ -72,3 +72,76 @@ export function latestMatchStatusName(
   });
   return sorted[0]?.matchStatus?.statusName ?? 'PENDING';
 }
+
+export function extractPlayerKeysFromPlayerMatch(
+  pm?: {
+    player_profileKey?: number | null;
+    double?: { playerDoubles?: Array<{ player_profileKey?: number | null }> } | null;
+  } | null,
+): number[] {
+  if (!pm) return [];
+  if (pm.player_profileKey != null && Number.isInteger(pm.player_profileKey)) {
+    return [pm.player_profileKey];
+  }
+  const pds = pm.double?.playerDoubles ?? [];
+  return [
+    ...new Set(
+      pds
+        .map((pd) => pd.player_profileKey)
+        .filter((k): k is number => typeof k === 'number' && Number.isInteger(k) && k > 0),
+    ),
+  ];
+}
+
+export function formatMatchScoreSummary(
+  status: string,
+  sets?: Array<{
+    setNumber: number;
+    gamesPlayerOne: number;
+    gamesPlayerTwo: number;
+    tieBreak?: boolean;
+    superTieBreak?: boolean;
+    tiePlayerOne?: number | null;
+    tiePlayerTwo?: number | null;
+  }> | null,
+): string | null {
+  if (status === 'WALKOVER') return 'W.O.';
+  const list = [...(sets ?? [])].sort((a, b) => a.setNumber - b.setNumber);
+  const formatted = list.map((s) => {
+    if (s.superTieBreak && s.tiePlayerOne != null && s.tiePlayerTwo != null) {
+      return `${s.tiePlayerOne}-${s.tiePlayerTwo}`;
+    }
+    const base = `${s.gamesPlayerOne}-${s.gamesPlayerTwo}`;
+    if (s.tieBreak && s.tiePlayerOne != null && s.tiePlayerTwo != null) {
+      return `${base}(${Math.min(s.tiePlayerOne, s.tiePlayerTwo)})`;
+    }
+    return base;
+  });
+  if (status === 'RETIRED') {
+    return formatted.length > 0 ? `${formatted.join(', ')} (ret.)` : 'Retiro';
+  }
+  return formatted.length > 0 ? formatted.join(', ') : null;
+}
+
+export function formatPlayerMatchLabel(
+  pm?: {
+    player?: Player | null;
+    double?: { playerDoubles?: Array<{ player?: Player | null }> } | null;
+    player_profileKey?: number | null;
+    double_doubleKey?: number | null;
+  } | null,
+): string {
+  if (!pm) return 'Por definir';
+  if (pm.player) return formatPlayerShortName(pm.player);
+  const pds = pm.double?.playerDoubles ?? [];
+  if (pds.length > 0) {
+    return pds
+      .map((pd) => formatPlayerShortName(pd.player))
+      .sort()
+      .join(' / ');
+  }
+  if (pm.player_profileKey) return `Jugador #${pm.player_profileKey}`;
+  if (pm.double_doubleKey) return `Pareja #${pm.double_doubleKey}`;
+  return 'Por definir';
+}
+

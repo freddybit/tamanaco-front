@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentsModule } from '../payments/payments.module';
 import { SharedModule } from '../shared/shared.module';
 import { StorageModule } from '../storage/storage.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { TournamentsService } from './services/tournaments.service';
 import { ParticipationsService } from './services/participations.service';
 import { TournamentsController } from './controllers/tournaments.controller';
@@ -47,6 +48,7 @@ import { PlayerTennisCategory } from '../tennis-categories/entities/player-tenni
     PaymentsModule,
     SharedModule,
     StorageModule,
+    NotificationsModule,
     TypeOrmModule.forFeature([
       Tournament,
       Participation,

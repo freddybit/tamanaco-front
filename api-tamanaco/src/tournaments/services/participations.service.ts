@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { Tournament } from '../entities/tournament.entity';
@@ -16,6 +17,7 @@ import { Account } from '../../payments/entities/account.entity';
 import { Charge } from '../../payments/entities/charge.entity';
 import { PaymentAllocation } from '../../payments/entities/payment-allocation.entity';
 import { FinancesLedgerService } from '../../payments/services/finances-ledger.service';
+import { NotificationsService } from '../../notifications/services/notifications.service';
 import { roundMoney, toCents } from '../../payments/utils/money.util';
 import { mapPgError } from '../../payments/utils/pg-error.util';
 import { CreateParticipationDto } from '../dto/create-participation.dto';
@@ -37,6 +39,8 @@ export class ParticipationsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly ledgerService: FinancesLedgerService,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   private async findOrCreateDouble(
@@ -308,6 +312,13 @@ export class ParticipationsService {
       );
 
       const createdCharges: Charge[] = [];
+      const chargeNotifications: Array<{
+        playerKey: number;
+        chargeKey: number;
+        amount: number;
+        currency: string;
+        transitionedToDelinquent: boolean;
+      }> = [];
       if (toCents(amount) > 0) {
         const accountsByPlayer = new Map<number, Account>();
         for (const pl of players) {
@@ -358,11 +369,19 @@ export class ParticipationsService {
             account.accountKey,
             charge,
           );
-          await this.ledgerService.recalculateAccountAndPlayerStatus(
-            queryRunner.manager,
-            account.accountKey,
-          );
+          const recalc =
+            await this.ledgerService.recalculateAccountAndPlayerStatus(
+              queryRunner.manager,
+              account.accountKey,
+            );
           createdCharges.push(charge);
+          chargeNotifications.push({
+            playerKey: players[i].profileKey,
+            chargeKey: charge.chargeKey,
+            amount: splitAmount,
+            currency: account.currency || 'USD',
+            transitionedToDelinquent: Boolean(recalc?.transitionedToDelinquent),
+          });
         }
       }
 
@@ -372,6 +391,27 @@ export class ParticipationsService {
       );
 
       await queryRunner.commitTransaction();
+
+      if (this.notificationsService) {
+        const concept = `Inscripción · ${tournament.tourName}`;
+        for (const item of chargeNotifications) {
+          void this.notificationsService
+            .notifyChargeRegistered({
+              playerKey: item.playerKey,
+              chargeKey: item.chargeKey,
+              amount: item.amount,
+              currency: item.currency,
+              concept,
+            })
+            .catch(() => undefined);
+
+          if (item.transitionedToDelinquent) {
+            void this.notificationsService
+              .notifyAccountPendingRegularization({ playerKey: item.playerKey })
+              .catch(() => undefined);
+          }
+        }
+      }
 
       return {
         participation: detail,

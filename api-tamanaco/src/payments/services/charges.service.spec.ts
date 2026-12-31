@@ -205,4 +205,98 @@ describe('ChargesService (SPEC-017)', () => {
     chargeRepository.findById.mockResolvedValue(null);
     await expect(service.remove(999)).rejects.toThrow(NotFoundException);
   });
+
+  it('notifies charge registered and delinquency regularization post-commit without aborting on push error', async () => {
+    const notifications = {
+      notifyChargeRegistered: jest.fn().mockRejectedValue(new Error('fcm error')),
+      notifyAccountPendingRegularization: jest.fn().mockResolvedValue(undefined),
+    };
+    const svc = new ChargesService(
+      chargeRepository,
+      ledgerService,
+      dataSource,
+      notifications as any,
+    );
+
+    ledgerService.lockAccount.mockResolvedValue({
+      accountKey: 2,
+      statusAccount: 'ACTIVE',
+      player_profileKey: 20,
+      currency: 'USD',
+    } as any);
+    ledgerService.recalculateAccountAndPlayerStatus.mockResolvedValue({
+      account: { accountKey: 2, player_profileKey: 20 },
+      delinquencyStatus: 'Moroso',
+      transitionedToDelinquent: true,
+    } as any);
+    queryRunner.manager.findOne.mockImplementation(async (entity: any) => {
+      if (entity === Participation) {
+        return {
+          partKey: 7,
+          tournamentAmount: 50,
+          player_profileKey: 20,
+        };
+      }
+      return null;
+    });
+    chargeRepository.findById.mockResolvedValue(
+      new Charge({
+        chargeKey: 101,
+        chargeAmount: 50,
+        chargeDate: new Date(),
+        chargeStatus: 'PENDING',
+        paidAmount: 0,
+        balanceRemaining: 50,
+        currency: 'USD',
+        product_productKey: null,
+        participation_parKey: 7,
+        account_accountKey: 2,
+        paymentAllocations: [],
+      }),
+    );
+
+    const created = await svc.create({
+      account_accountKey: 2,
+      participation_parKey: 7,
+      chargeAmount: 50,
+    });
+    await new Promise((r) => setImmediate(r));
+
+    expect(created.chargeKey).toBe(101);
+    expect(queryRunner.commitTransaction).toHaveBeenCalledTimes(1);
+    expect(notifications.notifyChargeRegistered).toHaveBeenCalledWith(
+      expect.objectContaining({
+        playerKey: 20,
+        amount: 50,
+        currency: 'USD',
+      }),
+    );
+    expect(notifications.notifyAccountPendingRegularization).toHaveBeenCalledWith({
+      playerKey: 20,
+    });
+  });
+
+  it('does not notify when charge creation rolls back', async () => {
+    const notifications = {
+      notifyChargeRegistered: jest.fn().mockResolvedValue(undefined),
+      notifyAccountPendingRegularization: jest.fn().mockResolvedValue(undefined),
+    };
+    const svc = new ChargesService(
+      chargeRepository,
+      ledgerService,
+      dataSource,
+      notifications as any,
+    );
+    ledgerService.lockAccount.mockResolvedValue({
+      accountKey: 1,
+      statusAccount: 'SUSPENDED',
+      player_profileKey: 10,
+    } as any);
+
+    await expect(
+      svc.create({ account_accountKey: 1, participation_parKey: 5 }),
+    ).rejects.toThrow(ConflictException);
+    expect(notifications.notifyChargeRegistered).not.toHaveBeenCalled();
+    expect(notifications.notifyAccountPendingRegularization).not.toHaveBeenCalled();
+  });
 });

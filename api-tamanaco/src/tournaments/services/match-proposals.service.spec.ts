@@ -22,6 +22,7 @@ const makeUser = (profileKey: number, playerKey: number | null, name = 'User'): 
 
 describe('MatchProposalsService (SPEC-040)', () => {
   let service: MatchProposalsService;
+  let dataSource: DataSource;
   let matchesService: jest.Mocked<MatchesService>;
   let queryRunner: any;
   let currentMatch: any;
@@ -80,7 +81,7 @@ describe('MatchProposalsService (SPEC-040)', () => {
       },
     };
 
-    const dataSource = {
+    dataSource = {
       createQueryRunner: jest.fn(() => queryRunner),
       getRepository: jest.fn(),
     } as unknown as DataSource;
@@ -237,5 +238,41 @@ describe('MatchProposalsService (SPEC-040)', () => {
     });
     expect(ret?.proposedStatus).toBe('RETIRED');
     expect(ret?.proposedWinnerSlot).toBe(2);
+  });
+
+  it('notifies rival(s) post-commit on propose and does not notify on conflict rollback', async () => {
+    const notifications = {
+      notifyMatchProposalCreated: jest.fn().mockRejectedValue(new Error('fcm down')),
+      notifyMatchProposalDisputed: jest.fn().mockResolvedValue(undefined),
+      notifyMatchResultOfficial: jest.fn().mockResolvedValue(undefined),
+      notifyMatchAssignedOrUpdated: jest.fn().mockResolvedValue(undefined),
+    };
+    const svc = new MatchProposalsService(
+      dataSource,
+      matchesService,
+      notifications as any,
+    );
+
+    const created = await svc.propose(userA1, 1, 50, {
+      status: 'WALKOVER',
+      winnerSlot: 1,
+    });
+    await new Promise((r) => setImmediate(r));
+
+    expect(created?.status).toBe('PENDING_CONFIRMATION');
+    expect(notifications.notifyMatchProposalCreated).toHaveBeenCalledTimes(1);
+    expect(notifications.notifyMatchProposalCreated).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tourKey: 1,
+        matchKey: 50,
+        recipientPlayerKeys: expect.arrayContaining([201]),
+      }),
+    );
+
+    notifications.notifyMatchProposalCreated.mockClear();
+    await expect(
+      svc.propose(userB1, 1, 50, { status: 'WALKOVER', winnerSlot: 2 }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(notifications.notifyMatchProposalCreated).not.toHaveBeenCalled();
   });
 });
