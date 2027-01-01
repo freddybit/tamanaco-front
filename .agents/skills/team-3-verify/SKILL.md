@@ -1,47 +1,41 @@
 ---
 name: team-3-verify
 description: >-
-  Team 3 Read-Only Verifiers (Database, Backend, Frontend) for
-  tamanaco-tennis-management. Use after implementation to audit all three
-  layers independently in parallel via run_workflow before SQA.
+  Team 3 Read-Only Verifiers (Architecture & Contracts/UI) for tamanaco-front.
+  Use after implementation to audit both perspectives independently in parallel
+  via run_workflow before SQA.
 ---
 
-# Equipo 3b — Verificadores Independientes Solo-Lectura (BD, Backend y Frontend)
+# Equipo 3b — Verificadores Independientes Solo-Lectura (`tamanaco-front`)
 
-Los verificadores **NUNCA editan código ni SQL**. Su único trabajo es auditar la implementación contra `spec.md`, `design.md` y las reglas `AGENTS.md`, emitiendo un veredicto estructurado (`PASS` o `FAIL`).
+Los verificadores **NUNCA editan código**. Su único trabajo es auditar la implementación contra `spec.md`, `design.md` y `AGENTS.md`, emitiendo un veredicto estructurado (`PASS` o `FAIL`).
 
 ## Modo de Ejecución Recomendado
 Ejecuta el workflow paralelo con `run_workflow`:
 - **Script**: `.agents/workflows/verify_implementation.py`
 - **Args**: `{ "spec_path": "docs/specs/SPEC-XXX-<slug>/spec.md", "design_path": "docs/specs/SPEC-XXX-<slug>/design.md", "base_branch": "dev" }`
-- **Modelo**: `"pro"` para los 3 verificadores; con tope `with_budget`.
+- **Modelo**: `"pro"` para ambos verificadores; con tope `with_budget`.
 
 ## Checklist por Verificador
 
-### 1. DB Verifier (Solo-Lectura)
-- Todas las tablas de `sql/create.sql` están en `sql/drop.sql`.
-- Todas las FKs viven en `sql/alter.sql` y apuntan a tablas/columnas válidas con `ON DELETE` coherente.
-- PKs simples en tablas con clave subrogada, `UNIQUE` en pares asociativos y relaciones 1:1, arcos `CHECK` (XOR) correctos.
-- Cambios fieles a `design.md` y semillas actualizadas.
+### 1. `frontend-architecture` (Solo-Lectura)
+- `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit` pasa con `0` errores.
+- Componentes standalone + signals (`input`, `output`, `computed`, `inject()`), sin `NgModule`.
+- Sin imports de servidor (`express`, `fs`, etc.) en código de cliente/SSR-unsafe.
+- Rutas con `:id` o privadas correctamente declaradas en `app.routes.server.ts` y protegidas con guards.
+- Sin warnings nuevos `anyComponentStyle` (`> 4.00 kB`) ni `NG8xxx`.
 
-### 2. Backend Verifier (Solo-Lectura)
-- `node .agents/scripts/verify-schema-sync.js` reporta `0` diferencias entre `sql/` y TypeORM.
-- `nest build` pasa con `0` errores.
-- Separación estricta `controller → service → repository → entity`.
-- Validación de entradas/DTOs, manejo de errores HTTP, transacciones seguras y `synchronize: false`.
-- Cumplimiento exacto de los contratos API de `design.md`.
-
-### 3. Frontend Verifier (Solo-Lectura)
-- `tsc -p tsconfig.app.json --noEmit` pasa con `0` errores.
-- Modelos TypeScript alineados con los DTOs reales del backend.
-- Componentes standalone + signals, sin imports de servidor (`express`, etc.) en código de cliente, sin warnings nuevos de plantilla.
-- Formularios validan los mismos campos obligatorios/formatos que el backend y cumplen el `design.md`.
+### 2. `frontend-contracts-ui` (Solo-Lectura)
+- Modelos TypeScript y payloads alineados 1:1 con los DTOs reales de `tamanaco-back` (sin campos inventados).
+- Formularios reactivos validan los mismos obligatorios/formatos que la API.
+- Estados obligatorios (`loading`, `empty`, `error`), RBAC en UI (ocultar acciones sin permiso), accesibilidad básica (`aria-*`, contraste, focus) y diseño responsive (`≤ 768px`).
+- Cumplimiento fiel de los criterios de `spec.md` y `design.md`.
 
 ## Contrato de Veredicto
 Cada verificador debe devolver estrictamente:
 ```json
 {
-  "verifier": "db | backend | frontend",
+  "verifier": "frontend-architecture | frontend-contracts-ui",
   "status": "PASS | FAIL",
   "blocking_issues": ["[archivo:linea] descripción accionable"],
   "warnings": ["observaciones no bloqueantes"]

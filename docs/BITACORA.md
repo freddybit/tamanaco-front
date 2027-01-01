@@ -21,6 +21,19 @@
 
 ---
 
+## 2027-01-01 — [REPO-SPLIT] Separación desde monorepo, subida a raíz y adaptación agéntica (`tamanaco-front`)
+- **Equipo / Fase**: Refactor / Infraestructura Agéntica
+- **Rama / PR**: `main` y `dev` (historial completo heredado desde `tamanaco-tennis-management` `ffcbd93`, 238 commits)
+- **Spec / Diseño**: N/A (solicitud directa del usuario)
+- **Cambios realizados**:
+  - **Estructura**: eliminados `api-tamanaco/`, `sql/`, `docker-compose*.yml`, `.agents/scripts/`, `docs/tamanaco_er.pdf` y `docs/TESTING_RBAC_GUIDE.md`; movido contenido de `front-tamanaco/*` a la raíz del repositorio (`src/`, `public/`, `angular.json`, `vercel.json`, etc.) con `git mv` preservando historial.
+  - **CI**: actualizado `.github/workflows/ci.yml` dejando únicamente el job `frontend-check` en la raíz.
+  - **Documentación Agéntica**: actualizados `AGENTS.md` (con reglas Angular 21 y prohibición estricta de tocar `tamanaco-back`), los 7 `SKILL.md` en `.agents/skills/`, `.agents/workflows/verify_implementation.py` (verificadores `frontend-architecture` + `frontend-contracts-ui`), `.agents/workflows/run_sqa_pipeline.py`, `docs/specs/_TEMPLATE_*.md`, `docs/PROJECT_CONTEXT.md` y `README.md`.
+- **Verificación y SQA**: `npm ci`, `tsc -p tsconfig.app.json --noEmit` (`0` errores) y `ng test --watch=false --include=src/app/core/guards/auth.guard.spec.ts` (`6/6` passed).
+- **Pendientes / Bloqueos**: push forzado autorizado a `origin/main` y `origin/dev`.
+
+---
+
 ## 2026-12-31 — [PUSH-FCM] Notificaciones Push en Segundo Plano con FCM (Android) + APNs vía FCM (iOS)
 - **Equipo / Fase**: Implementación + Pruebas Unitarias (Backend `sql/` + `api-tamanaco/` + Docs; sin cambios en `front-tamanaco/`)
 - **Rama / PR**: `feature/push-notifications-fcm` desde `dev` (PR hacia `dev`; `main` intacto)

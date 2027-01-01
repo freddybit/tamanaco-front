@@ -9,7 +9,7 @@
 ---
 
 ## 1. Problema y Objetivo
-Describe qué necesidad del Club Tamanaco resuelve esta funcionalidad y el valor esperado.
+Describe qué necesidad de UX o negocio del Club Tamanaco resuelve esta funcionalidad en la web y el valor esperado.
 
 ## 2. Alcance
 ### Incluido (In Scope)
@@ -18,16 +18,17 @@ Describe qué necesidad del Club Tamanaco resuelve esta funcionalidad y el valor
 ### Excluido (Out of Scope)
 - ...
 
-## 3. Actores y Permisos (RBAC)
-| Rol | Acciones permitidas | Restricciones |
+## 3. Actores y Permisos (RBAC en UI)
+| Rol | Vistas / Acciones permitidas | Restricciones |
 | :--- | :--- | :--- |
-| Admin | ... | ... |
-| Jugador | ... | ... |
+| ADMIN | ... | ... |
+| STAFF | ... | ... |
+| PLAYER | ... | ... |
 
 ## 4. Historias de Usuario
 - **HU-1**: Como `<rol>`, quiero `<acción>`, para `<beneficio>`.
 
-## 5. Reglas de Negocio
+## 5. Reglas de Negocio y UX
 1. **RN-1**: ...
 2. **RN-2**: ...
 
@@ -42,10 +43,9 @@ Describe qué necesidad del Club Tamanaco resuelve esta funcionalidad y el valor
 - **When** ...
 - **Then** ...
 
-## 7. Impacto Estimado por Capa
-- **BD (`sql/`)**: ¿requiere nuevas tablas/columnas/semillas?
-- **Backend (`api-tamanaco/`)**: módulos/endpoints impactados.
-- **Frontend (`front-tamanaco/`)**: vistas/formularios/tablas impactadas.
+## 7. Impacto y Dependencias
+- **Frontend (`src/`)**: rutas, páginas, modales, servicios y modelos impactados.
+- **Dependencias de API (`tamanaco-back`)**: confirmar que todos los endpoints y campos requeridos existen (si falta alguno, detenerse y escalar).
 
 ## 8. Preguntas Abiertas y Aprobación (Gate 1)
 - [ ] Todas las ambigüedades resueltas con el Product Owner.

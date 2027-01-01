@@ -1,7 +1,8 @@
 """
-Workflow de Verificación Paralela Solo-Lectura (Equipo 3b).
-Lanza en paralelo DB Verifier, Backend Verifier y Frontend Verifier usando
-run_workflow, valida sus veredictos contra JSON Schema y acota costo con with_budget.
+Workflow de Verificación Paralela Solo-Lectura (Equipo 3b) — tamanaco-front.
+Lanza en paralelo frontend-architecture y frontend-contracts-ui usando
+run_workflow, valida sus veredictos contra JSON Schema y acota costo con
+with_budget.
 
 Args esperados (opcionales):
   - spec_path: ruta relativa al spec.md (ej. "docs/specs/SPEC-001-.../spec.md")
@@ -17,7 +18,10 @@ base_branch = args.get("base_branch", "dev")
 VERIFIER_SCHEMA = {
     "type": "object",
     "properties": {
-        "verifier": {"type": "string", "enum": ["db", "backend", "frontend"]},
+        "verifier": {
+            "type": "string",
+            "enum": ["frontend-architecture", "frontend-contracts-ui"],
+        },
         "status": {"type": "string", "enum": ["PASS", "FAIL"]},
         "blocking_issues": {"type": "array", "items": {"type": "string"}},
         "warnings": {"type": "array", "items": {"type": "string"}},
@@ -27,48 +31,34 @@ VERIFIER_SCHEMA = {
 
 verifiers = [
     {
-        "key": "db",
-        "role": "DB Verifier (Read-Only)",
+        "key": "frontend-architecture",
+        "role": "Frontend Architecture Verifier (Read-Only)",
         "prompt": (
-            f"DB Verifier — Auditoría SOLO-LECTURA de sql/.\n"
+            f"Frontend Architecture Verifier — Auditoría SOLO-LECTURA de src/.\n"
             f"NO modifiques ningún archivo.\n"
-            f"1. Lee sql/AGENTS.md, {design_path} y ejecuta `git diff {base_branch}..HEAD -- sql/` (en 1-2 llamadas).\n"
-            f"2. Verifica: todas las tablas de create.sql existen en drop.sql; todas las FKs viven en alter.sql "
-            f"con referencias y ON DELETE válidos; PKs simples en claves subrogadas; UNIQUE en pares asociativos y 1:1; "
-            f"arcos CHECK (XOR) correctos; semillas consistentes.\n"
-            f"3. Devuelve el JSON estricto con verifier='db', status='PASS' solo si blocking_issues está vacío."
+            f"1. Lee AGENTS.md, {design_path} y ejecuta `git diff {base_branch}..HEAD -- src/`.\n"
+            f"2. Ejecuta desde la raíz: `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`.\n"
+            f"3. Audita: standalone + signals + inject(), ausencia de imports de servidor (express, fs) "
+            f"en código cliente, RenderMode en app.routes.server.ts, guards RBAC y presupuesto CSS < 4kB.\n"
+            f"4. Devuelve JSON estricto con verifier='frontend-architecture', status='PASS' solo si blocking_issues está vacío."
         ),
     },
     {
-        "key": "backend",
-        "role": "Backend Verifier (Read-Only)",
+        "key": "frontend-contracts-ui",
+        "role": "Frontend Contracts & UI Verifier (Read-Only)",
         "prompt": (
-            f"Backend Verifier — Auditoría SOLO-LECTURA de api-tamanaco/.\n"
+            f"Frontend Contracts & UI Verifier — Auditoría SOLO-LECTURA de contratos, validaciones y UX.\n"
             f"NO modifiques ningún archivo.\n"
-            f"1. Lee api-tamanaco/AGENTS.md, {design_path} y ejecuta `git diff {base_branch}..HEAD -- api-tamanaco/` (en 1-2 llamadas).\n"
-            f"2. Ejecuta en api-tamanaco/: `node ./node_modules/@nestjs/cli/bin/nest.js build` y luego "
-            f"`node .agents/scripts/verify-schema-sync.js` desde la raíz.\n"
-            f"3. Audita: separación controller -> service -> repository -> entity, DTOs validados, "
-            f"synchronize: false, transacciones y manejo de errores HTTP.\n"
-            f"4. Devuelve el JSON estricto con verifier='backend', status='PASS' solo si blocking_issues está vacío."
-        ),
-    },
-    {
-        "key": "frontend",
-        "role": "Frontend Verifier (Read-Only)",
-        "prompt": (
-            f"Frontend Verifier — Auditoría SOLO-LECTURA de front-tamanaco/.\n"
-            f"NO modifiques ningún archivo.\n"
-            f"1. Lee front-tamanaco/AGENTS.md, {design_path} y ejecuta `git diff {base_branch}..HEAD -- front-tamanaco/` (en 1-2 llamadas).\n"
-            f"2. Ejecuta en front-tamanaco/: `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`.\n"
-            f"3. Audita: alineación modelos TS <-> DTOs backend, standalone + signals, ausencia de imports de servidor "
-            f"en código cliente, validaciones de formularios y cumplimiento de diseño UI.\n"
-            f"4. Devuelve el JSON estricto con verifier='frontend', status='PASS' solo si blocking_issues está vacío."
+            f"1. Lee AGENTS.md, {spec_path}, {design_path} y ejecuta `git diff {base_branch}..HEAD -- src/`.\n"
+            f"2. Audita: alineación 1:1 modelos TS <-> DTOs reales de tamanaco-back (sin campos inventados), "
+            f"validaciones de formularios, estados obligatorios (loading/empty/error), ocultación RBAC en UI, "
+            f"reutilización de tokens .ui-* / <app-icon>, accesibilidad y responsive móvil.\n"
+            f"3. Devuelve JSON estricto con verifier='frontend-contracts-ui', status='PASS' solo si blocking_issues está vacío."
         ),
     },
 ]
 
-phase("Parallel Read-Only Verification (DB + Backend + Frontend)")
+phase("Parallel Read-Only Verification (Architecture + Contracts/UI)")
 
 
 async def run_verifiers(scope):
@@ -87,8 +77,8 @@ async def run_verifiers(scope):
 
 results = await with_budget(
     run_verifiers,
-    max_tokens=5_000_000,
-    max_agents=3,
+    max_tokens=4_000_000,
+    max_agents=2,
     max_seconds=420,
 )
 

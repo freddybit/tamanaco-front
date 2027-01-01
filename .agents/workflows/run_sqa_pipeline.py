@@ -1,7 +1,7 @@
 """
-Workflow de SQA Estático + Dinámico en Paralelo (Equipo 4).
-Ejecuta análisis estático y pruebas dinámicas sobre BD aislada, devolviendo
-un reporte consolidado con JSON Schema estricto.
+Workflow de SQA Estático + Dinámico en Paralelo (Equipo 4) — tamanaco-front.
+Ejecuta análisis estático (tsc, build, seguridad) y pruebas dinámicas (Vitest +
+E2E navegador opcional), devolviendo un reporte consolidado con JSON Schema.
 
 Args esperados (opcionales):
   - spec_path: ruta relativa al spec.md con criterios Given/When/Then
@@ -27,32 +27,27 @@ SQA_SCHEMA = {
 }
 
 static_prompt = (
-    f"SQA Estático — Auditoría automatizada y de seguridad.\n"
+    f"SQA Estático — Auditoría automatizada y de seguridad en tamanaco-front.\n"
     f"NO modifiques código de producción.\n"
-    f"1. Ejecuta en api-tamanaco/: `node ./node_modules/@nestjs/cli/bin/nest.js build`.\n"
-    f"2. Ejecuta desde la raíz: `node .agents/scripts/verify-schema-sync.js`.\n"
-    f"3. Ejecuta en front-tamanaco/: `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`.\n"
-    f"4. Revisa `git diff {base_branch}..HEAD` buscando secretos hardcodeados, SQL sin parametrizar, "
-    f"DTOs sin validación, o archivos .env incluidos por error.\n"
-    f"5. Devuelve JSON estricto con track='static', status='PASS' solo si defects está vacío."
+    f"1. Ejecuta desde la raíz: `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`.\n"
+    f"2. Ejecuta build de verificación (`npx ng build --configuration development`) y revisa warnings anyComponentStyle/NG8xxx.\n"
+    f"3. Revisa `git diff {base_branch}..HEAD` buscando secretos hardcodeados, tokens, XSS (innerHTML/bypassSecurityTrust*), "
+    f"o imports de servidor en código de navegador.\n"
+    f"4. Devuelve JSON estricto con track='static', status='PASS' solo si defects está vacío."
 )
 
 browser_clause = (
-    "Incluye validación UI E2E de flujos críticos en navegador si los servidores pueden levantarse."
+    "Incluye validación UI E2E de flujos críticos en navegador si el servidor local puede levantarse."
     if run_browser_e2e
-    else "Omite pruebas E2E de navegador en esta corrida (enfócate en Unit + API E2E)."
+    else "Omite pruebas E2E de navegador en esta corrida (enfócate en tests unitarios Vitest)."
 )
 
 dynamic_prompt = (
-    f"SQA Dinámico — Pruebas Unitarias y API E2E sobre BD de pruebas aislada.\n"
-    f"REGLA CRÍTICA: NUNCA ejecutes drop.sql contra api-tamanaco/.env (DATABASE_URL de dev).\n"
+    f"SQA Dinámico — Pruebas Unitarias Vitest y UI E2E opcional en tamanaco-front.\n"
     f"1. Lee {spec_path} para mapear los criterios Given/When/Then.\n"
-    f"2. Ejecuta pruebas unitarias en api-tamanaco/: `node ./node_modules/jest/bin/jest.js --passWithNoTests`.\n"
-    f"3. Si DATABASE_URL_TEST o docker-compose.test.yml (puerto 5433) está disponible, inicializa la BD de pruebas "
-    f"con `node .agents/scripts/init-test-db.js` y ejecuta API E2E (`jest --config ./test/jest-e2e.json`). "
-    f"Si la BD de pruebas no está levantada, repórtalo en warnings o defects según corresponda al spec.\n"
-    f"4. {browser_clause}\n"
-    f"5. Devuelve JSON estricto con track='dynamic', status='PASS' solo si defects está vacío."
+    f"2. Ejecuta las pruebas unitarias con `npx ng test --watch=false` (verificando 0 regresiones respecto a docs/PROJECT_CONTEXT.md).\n"
+    f"3. {browser_clause}\n"
+    f"4. Devuelve JSON estricto con track='dynamic', status='PASS' solo si defects está vacío."
 )
 
 phase("Parallel SQA (Static + Dynamic)")
@@ -78,7 +73,7 @@ async def run_sqa(scope):
 
 results = await with_budget(
     run_sqa,
-    max_tokens=5_000_000,
+    max_tokens=4_000_000,
     max_agents=2,
     max_seconds=480,
 )
