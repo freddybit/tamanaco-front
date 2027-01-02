@@ -21,6 +21,7 @@ import type {
   StageFormat,
   StageLinkType,
   StageStandings,
+  TournamentBranch,
   TournamentDeleteImpact,
   TournamentDetail,
   TournamentDisputeItem,
@@ -46,12 +47,14 @@ export class TournamentsService {
   findAll(filters?: {
     status?: string;
     modality?: string;
+    branch?: TournamentBranch;
     categoryKey?: number | string;
     search?: string;
   }): Observable<TournamentItem[]> {
     let params = new HttpParams();
     if (filters?.status) params = params.set('status', filters.status);
     if (filters?.modality) params = params.set('modality', filters.modality);
+    if (filters?.branch) params = params.set('branch', filters.branch);
     if (filters?.categoryKey) params = params.set('categoryKey', String(filters.categoryKey));
     if (filters?.search?.trim()) params = params.set('search', filters.search.trim());
     return this.http.get<TournamentItem[]>(this.apiUrl, { params });
@@ -72,6 +75,7 @@ export class TournamentsService {
     endDate?: string | null;
     status?: TournamentStatus;
     modality: TournamentModality;
+    branch?: TournamentBranch;
     defaultFee?: number;
     logo: string;
     banner?: string | null;
@@ -93,6 +97,7 @@ export class TournamentsService {
       endDate: string | null;
       status: TournamentStatus;
       modality: TournamentModality;
+      branch: TournamentBranch;
       defaultFee: number;
       logo: string;
       banner: string | null;

@@ -97,9 +97,52 @@ describe('ManageTournaments (SPEC-022 / SPEC-034)', () => {
     expect(createSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         tourName: 'Copa Verano',
+        branch: 'MIXED',
         logo: 'tournaments/logos/new.webp',
         primaryColor: '#1E40AF',
       }),
+    );
+  });
+
+  it('allows selecting branch on create and edit, and shows branch badge on cards', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Mixto');
+
+    component.openCreateModal();
+    component.form.patchValue({
+      tourName: 'Copa Damas',
+      categoryKey: 1,
+      branch: 'FEMALE',
+      logo: 'tournaments/logos/damas.webp',
+    });
+    component.saveTournament();
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tourName: 'Copa Damas',
+        branch: 'FEMALE',
+      }),
+    );
+
+    const updateSpy = (TestBed.inject(TournamentsService).update as ReturnType<typeof vi.fn>);
+    component.openEditModal({
+      tourKey: 7,
+      tourName: 'Open Masculino',
+      tourDescription: null,
+      startDate: null,
+      endDate: null,
+      status: 'OPEN',
+      modality: 'SINGLES',
+      branch: 'MALE',
+      defaultFee: 30,
+      logo: 'tournaments/logos/m.webp',
+      tennisCategory_catKey: 1,
+      participantsCount: 0,
+    });
+    expect(component.form.controls.branch.value).toBe('MALE');
+    component.saveTournament();
+    expect(updateSpy).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ branch: 'MALE' }),
     );
   });
 

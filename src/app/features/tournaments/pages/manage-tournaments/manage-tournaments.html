@@ -103,6 +103,7 @@
               <h2>{{ tour.tourName }}</h2>
               <div class="pills">
                 <span class="ui-badge tour-badge-secondary">{{ modalityLabels[tour.modality] || tour.modality }}</span>
+                <span class="ui-badge tour-badge-secondary">{{ branchLabels[tour.branch ?? 'MIXED'] }}</span>
                 <span class="ui-badge ui-badge-info">{{ statusLabels[tour.status] || tour.status }}</span>
                 @if (tour.tennisCategory?.categoryName; as cat) {
                   <span class="ui-badge tour-badge-secondary">{{ cat }}</span>
@@ -197,6 +198,14 @@
           <option value="DOUBLES">Dobles</option>
         </select>
         @if (editingHasParticipants()) { <small class="ui-muted">No editable con inscritos</small> }
+      </label>
+      <label>
+        <span>Rama</span>
+        <select formControlName="branch">
+          <option value="MIXED">Mixto</option>
+          <option value="MALE">Masculino</option>
+          <option value="FEMALE">Femenino</option>
+        </select>
       </label>
       <label>
         <span>Categoría <span class="req" aria-hidden="true">*</span></span>

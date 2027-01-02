@@ -21,6 +21,39 @@
 
 ---
 
+## 2027-01-02 — [P-TAM-1] Sesión 6 — TAM-7, TAM-8 y TAM-9 (`tamanaco-front`)
+- **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back` ni `tamanaco-app`)
+- **Rama / PR**: `feature/P-TAM-1-session-6` (desde `dev`, sin push directo a `dev`/`main`)
+- **Commits**:
+  - `e5e96d6` — `feat(tournaments): add tournament branch selector and inscription branch filter (TAM-7)`
+  - `cab38af` — `feat(tournaments): add optional min/max age filters in inscription modal (TAM-8)`
+  - `9169e9d` — `feat(portal): align pending results and report/review modals with mobile app (TAM-9)`
+- **Spec / Diseño**: Plan aprobado P-TAM-1 (Sesión 6), alineado con `tamanaco-back` (`dev`, Sesión 4: `TAM-7`) y usando `tamanaco-app/lib/features/matches/` estrictamente como referencia de lectura.
+- **Cambios realizados**:
+  - **TAM-7 (`tournament.model`, `player-portal.model`, `tournament-labels.util`, `TournamentsService`, `ManageTournaments`, `TournamentWorkspace`, `InscriptionModal`)**:
+    - Tipo `TournamentBranch = 'MALE' | 'FEMALE' | 'MIXED'`, `TOURNAMENT_BRANCH_LABELS`, `normalizePlayerSex()` e `isPlayerCompatibleWithBranch()` replicando la normalización del backend.
+    - Campo opcional `branch` en `TournamentItem`, `PlayerTournamentView`, `PortalTournamentSummary`, `findAll`, `create` y `update`; `sex` en `PlayerOption` / `PlayerDetailsApiItem` mapeado en `TournamentWorkspace`.
+    - Selector de rama (`Mixto` / `Masculino` / `Femenino`) en el modal de creación/edición de torneos (habilitado también en edición para delegar la validación `409` al backend), badge de rama en tarjetas y eyebrow del workspace.
+    - Filtro de candidatos por rama en `InscriptionModal` con aviso contextual cuando `branch !== 'MIXED'` y limpieza de selecciones incompatibles al abrir.
+  - **TAM-8 (`tournament.model`, `tournament-labels.util`, `TournamentWorkspace`, `InscriptionModal`)**:
+    - Campo opcional `birthday` en `PlayerOption` / `PlayerDetailsApiItem` mapeado en `TournamentWorkspace` y utilidad `calculatePlayerAge()` segura ante zona horaria UTC y fechas inválidas/futuras.
+    - Filtros opcionales `Edad mínima` y `Edad máxima` (rango inclusivo `[min, max]`) con validación estricta de enteros no negativos y `min > max`, exclusión + aviso de cantidad de jugadores sin `birthday` cuando hay filtro activo y visualización de edad (`· N años`) en las opciones.
+  - **TAM-9 (`tournament-labels.util`, `player-portal.model`, `PlayerPortalService`, `PortalPendingResults`, `PlayerMatchReportModal`, `PlayerMatchReviewModal`)**:
+    - Actualizado `formatSetSummary()` para soportar `superTieBreak` (`t1-t2`).
+    - Agregado `PortalUpcomingMatchItem` y `PlayerPortalService.getMyTournamentsDetailed()` (`GET /tournaments/my-tournaments`).
+    - `PortalPendingResults`: pestañas **Por jugar** y **Resultados** con carga paralela resiliente (`forkJoin` + `catchError` individual), extracción/deduplicación/ordenamiento replicando `UpcomingMatchItem.extractFromMyTournaments` (excluyendo partidos con propuesta activa), filtros por torneo (chips), tarjeta destacada de próximo partido / en juego, estados `loading`/`empty`/`error` por pestaña, secciones *Esperando tu confirmación*, *Enviados por ti* y *En disputa* (incl. contramarcador), botón `Actualizar` y diseño responsive móvil/desktop (`tabular-nums`, sin botones PDF).
+    - `PlayerMatchReportModal`: control segmentado (`Normal` / `W.O.` / `Retiro`), límites `1..5` sets, exclusión mutua `Tie-break` / `Super TB`, etiquetas de rival por campo, vista previa de empate en sets (`warning`) y ganador previsto (`success`), modos crear y editar.
+    - `PlayerMatchReviewModal`: límites `1..5` sets, exclusión mutua `TB` / `STB`, validaciones cliente del contramarcador alineadas con reporte y acciones responsive en móvil.
+  - **Pruebas Vitest**: actualizadas/creadas 5 suites (`manage-tournaments.spec.ts`, `inscription-modal.spec.ts`, `portal-pending-results.spec.ts`, `player-match-report-modal.spec.ts`, `player-match-review-modal.spec.ts`).
+- **Verificación y SQA**:
+  - `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`: exit `0` (`0` errores).
+  - `npx.cmd ng build --configuration development`: exit `0` (`0` errores, `0` warnings `anyComponentStyle > 4.00 kB`, 6 rutas SSR prerenderizadas).
+  - `npx.cmd ng test --watch=false --include=...` (5 suites afectadas): **`5/5` archivos, `19/19` tests PASSED**.
+  - `git status` en `tamanaco-back` limpio y sin modificaciones en `tamanaco-app/lib/`.
+- **Pendientes / Bloqueos**: Sin push directo a `dev`/`main`; pendiente revisión y PR hacia `dev`.
+
+---
+
 ## 2027-01-02 — [P-TAM-1] Sesión 5 — TAM-4, TAM-5, TAM-6, TAM-13 y TAM-15 (`tamanaco-front`)
 - **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back` ni `tamanaco-app`)
 - **Rama / PR**: `feature/P-TAM-1-session-5` (desde `dev`, sin push directo a `dev`/`main`)

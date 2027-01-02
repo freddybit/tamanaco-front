@@ -23,12 +23,17 @@ import { DeleteTournamentModal } from '../../components/delete-tournament-modal/
 import type {
   CategoryOption,
   DeleteTournamentResponse,
+  TournamentBranch,
   TournamentItem,
   TournamentModality,
   TournamentStatus,
 } from '../../models/tournament.model';
 import { TournamentsService } from '../../services/tournaments.service';
-import { MODALITY_LABELS, TOURNAMENT_STATUS_LABELS } from '../../utils/tournament-labels.util';
+import {
+  MODALITY_LABELS,
+  TOURNAMENT_BRANCH_LABELS,
+  TOURNAMENT_STATUS_LABELS,
+} from '../../utils/tournament-labels.util';
 import {
   buildTournamentThemeVars,
   DEFAULT_TOURNAMENT_LOGO_URL,
@@ -126,6 +131,7 @@ export class ManageTournaments implements OnInit {
     }),
     tourDescription: new FormControl<string>('', { nonNullable: true }),
     modality: new FormControl<TournamentModality>('SINGLES', { nonNullable: true }),
+    branch: new FormControl<TournamentBranch>('MIXED', { nonNullable: true }),
     status: new FormControl<TournamentStatus>('DRAFT', { nonNullable: true }),
     defaultFee: new FormControl<string>('0', {
       nonNullable: true,
@@ -156,6 +162,7 @@ export class ManageTournaments implements OnInit {
 
   readonly statusLabels = TOURNAMENT_STATUS_LABELS;
   readonly modalityLabels = MODALITY_LABELS;
+  readonly branchLabels = TOURNAMENT_BRANCH_LABELS;
 
   readonly inProgressCount = computed(
     () => this.tournaments().filter((t) => t.status === 'IN_PROGRESS').length,
@@ -251,6 +258,7 @@ export class ManageTournaments implements OnInit {
       tourName: '',
       tourDescription: '',
       modality: 'SINGLES',
+      branch: 'MIXED',
       status: 'DRAFT',
       defaultFee: '0',
       categoryKey: this.categories()[0]?.catKey ?? null,
@@ -286,6 +294,7 @@ export class ManageTournaments implements OnInit {
       tourName: tour.tourName,
       tourDescription: tour.tourDescription ?? '',
       modality: tour.modality ?? 'SINGLES',
+      branch: tour.branch ?? 'MIXED',
       status: tour.status ?? 'DRAFT',
       defaultFee: String(Number(tour.defaultFee ?? 0)),
       categoryKey: tour.tennisCategory_catKey ?? tour.tennisCategory?.catKey ?? null,
@@ -426,6 +435,7 @@ export class ManageTournaments implements OnInit {
       tourName: raw.tourName.trim(),
       tourDescription: raw.tourDescription.trim() || null,
       modality: raw.modality,
+      branch: raw.branch,
       status: raw.status,
       defaultFee: Number(raw.defaultFee || 0),
       categoryKey: Number(raw.categoryKey),

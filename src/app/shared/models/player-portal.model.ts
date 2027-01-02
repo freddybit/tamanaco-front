@@ -2,6 +2,7 @@ import type {
   GlobalStandingsResponse,
   MatchNode,
   StageStandings,
+  TournamentBranch,
   TournamentGraph,
   TournamentModality,
   TournamentStatus,
@@ -59,6 +60,7 @@ export interface PortalTournamentSummary {
   tourDescription: string | null;
   status: TournamentStatus;
   modality: TournamentModality;
+  branch?: TournamentBranch;
   startDate: string | null;
   endDate: string | null;
   logo: string;
@@ -306,4 +308,20 @@ export interface CreateMatchProposalPayload {
 export interface DisputeMatchProposalPayload {
   disputeReason: string;
   counterResult?: CreateMatchProposalPayload;
+}
+
+export interface PortalUpcomingMatchItem {
+  tourKey: number;
+  tourName: string;
+  modality: TournamentModality;
+  stageName: string;
+  roundNumber: number;
+  matchKey: number;
+  status: 'PENDING' | 'IN_PROGRESS';
+  mySlot: 1 | 2;
+  slot1Label: string;
+  slot2Label: string;
+  scheduledAt: string | null;
+  pitchName: string | null;
+  hasBothSlots: boolean;
 }

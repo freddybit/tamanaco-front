@@ -1,23 +1,116 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
 import { ToastService } from '../../../../shared/services/toast.service';
+import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/molecules/error-state/error-state';
 import type {
   PendingResultMatchItem,
   PendingResultsSummaryResponse,
+  PortalUpcomingMatchItem,
 } from '../../../../shared/models/player-portal.model';
-import { formatSetSummary, MATCH_STATUS_LABELS } from '../../../tournaments/utils/tournament-labels.util';
+import type { PlayerTournamentView } from '../../../tournaments/models/tournament.model';
+import {
+  formatSetSummary,
+  MATCH_STATUS_LABELS,
+} from '../../../tournaments/utils/tournament-labels.util';
 import { PlayerMatchReportModal } from '../../components/player-match-report-modal/player-match-report-modal';
 import { PlayerMatchReviewModal } from '../../components/player-match-review-modal/player-match-review-modal';
 import { PlayerPortalService } from '../../services/player-portal.service';
+
+export interface UpcomingTournamentFacet {
+  tourKey: number;
+  tourName: string;
+  count: number;
+}
+
+function normalizeUpcomingStatus(raw?: string | null): string {
+  const upper = (raw ?? 'PENDING').trim().toUpperCase();
+  if (upper === 'PENDIENTE' || upper === 'PROGRAMADO') return 'PENDING';
+  if (upper === 'EN_JUEGO') return 'IN_PROGRESS';
+  return upper;
+}
+
+export function extractUpcomingMatches(
+  tournaments: PlayerTournamentView[],
+  excludeMatchKeys: Set<number>,
+): PortalUpcomingMatchItem[] {
+  const result: PortalUpcomingMatchItem[] = [];
+  const seen = new Set<number>();
+
+  for (const tour of tournaments ?? []) {
+    const myParKey = tour.myParticipationKey;
+    if (!myParKey) continue;
+
+    for (const stage of tour.stages ?? []) {
+      for (const match of stage.matches ?? []) {
+        if (match.isBye || match.isWalkover || match.isRetired) continue;
+        const status = normalizeUpcomingStatus(match.status);
+        if (status !== 'PENDING' && status !== 'IN_PROGRESS') continue;
+        if (excludeMatchKeys.has(match.matchKey)) continue;
+
+        const slots = match.slots ?? [];
+        const slot1 = slots.find((s) => s.slotNumber === 1) ?? slots[0] ?? null;
+        const slot2 = slots.find((s) => s.slotNumber === 2) ?? slots[1] ?? null;
+        const s1Key = slot1?.participationKey ?? null;
+        const s2Key = slot2?.participationKey ?? null;
+
+        const mySlot: 1 | 2 | null =
+          s1Key === myParKey ? 1 : s2Key === myParKey ? 2 : null;
+        if (!mySlot) continue;
+        if (match.matchKey > 0 && seen.has(match.matchKey)) continue;
+        if (match.matchKey > 0) seen.add(match.matchKey);
+
+        result.push({
+          tourKey: tour.tourKey,
+          tourName: tour.tourName || 'Torneo',
+          modality: tour.modality || 'SINGLES',
+          stageName: stage.stageName || 'Fase',
+          roundNumber: match.roundNumber ?? 1,
+          matchKey: match.matchKey,
+          status: status as 'PENDING' | 'IN_PROGRESS',
+          mySlot,
+          slot1Label: slot1?.label || 'Por definir',
+          slot2Label: slot2?.label || 'Por definir',
+          scheduledAt: match.scheduledAt ?? null,
+          pitchName: match.pitchName ?? null,
+          hasBothSlots: s1Key != null && s2Key != null,
+        });
+      }
+    }
+  }
+
+  result.sort((a, b) => {
+    const aDate = a.scheduledAt ?? '';
+    const bDate = b.scheduledAt ?? '';
+    if (aDate && bDate) {
+      const cmp = aDate.localeCompare(bDate);
+      if (cmp !== 0) return cmp;
+    } else if (aDate) {
+      return -1;
+    } else if (bDate) {
+      return 1;
+    }
+    const tCmp = a.tourName.localeCompare(b.tourName);
+    if (tCmp !== 0) return tCmp;
+    const rCmp = a.roundNumber - b.roundNumber;
+    if (rCmp !== 0) return rCmp;
+    return a.matchKey - b.matchKey;
+  });
+
+  return result;
+}
 
 @Component({
   selector: 'app-portal-pending-results',
   standalone: true,
   imports: [
+    DatePipe,
     RouterLink,
+    AppIcon,
     AppSkeleton,
     EmptyState,
     ErrorState,
@@ -31,33 +124,176 @@ export class PortalPendingResults implements OnInit {
   private readonly portalService = inject(PlayerPortalService);
   private readonly toastService = inject(ToastService);
 
+  private userSelectedTab = false;
+
   readonly data = signal<PendingResultsSummaryResponse | null>(null);
+  readonly upcomingMatches = signal<PortalUpcomingMatchItem[]>([]);
+  readonly activeTab = signal<'to-play' | 'results'>('to-play');
+  readonly selectedTourKey = signal<number | null>(null);
+
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly partialErrorMessage = signal<string | null>(null);
 
+  readonly reportingUpcoming = signal<PortalUpcomingMatchItem | null>(null);
   readonly reviewingItem = signal<PendingResultMatchItem | null>(null);
   readonly editingItem = signal<PendingResultMatchItem | null>(null);
 
   readonly statusLabels = MATCH_STATUS_LABELS;
   readonly formatSetSummary = formatSetSummary;
 
+  readonly toPlayCount = computed(() => this.upcomingMatches().length);
+
+  readonly resultsCount = computed(() => {
+    const d = this.data();
+    if (!d) return 0;
+    return d.awaitingMyConfirmation.length + d.submittedByMe.length + d.disputed.length;
+  });
+
+  readonly availableUpcomingTournaments = computed<UpcomingTournamentFacet[]>(() => {
+    const map = new Map<number, UpcomingTournamentFacet>();
+    for (const m of this.upcomingMatches()) {
+      const existing = map.get(m.tourKey);
+      if (existing) existing.count += 1;
+      else map.set(m.tourKey, { tourKey: m.tourKey, tourName: m.tourName, count: 1 });
+    }
+    return [...map.values()].sort((a, b) => {
+      const cmp = a.tourName.toLowerCase().localeCompare(b.tourName.toLowerCase());
+      return cmp !== 0 ? cmp : a.tourKey - b.tourKey;
+    });
+  });
+
+  readonly filteredUpcomingMatches = computed(() => {
+    const filterKey = this.selectedTourKey();
+    const list = this.upcomingMatches();
+    if (filterKey == null) return list;
+    return list.filter((m) => m.tourKey === filterKey);
+  });
+
+  readonly heroUpcomingMatch = computed(() => this.filteredUpcomingMatches()[0] ?? null);
+  readonly remainingUpcomingMatches = computed(() => this.filteredUpcomingMatches().slice(1));
+
+  readonly reportModalOpen = computed(
+    () => this.editingItem() !== null || this.reportingUpcoming() !== null,
+  );
+  readonly reportTourKey = computed(
+    () => this.editingItem()?.tourKey ?? this.reportingUpcoming()?.tourKey ?? 0,
+  );
+  readonly reportMatchKey = computed(
+    () => this.editingItem()?.matchKey ?? this.reportingUpcoming()?.matchKey ?? 0,
+  );
+  readonly reportSlot1Label = computed(
+    () => this.editingItem()?.slot1Label ?? this.reportingUpcoming()?.slot1Label ?? 'Slot 1',
+  );
+  readonly reportSlot2Label = computed(
+    () => this.editingItem()?.slot2Label ?? this.reportingUpcoming()?.slot2Label ?? 'Slot 2',
+  );
+
   ngOnInit(): void {
     this.loadData();
+  }
+
+  selectTab(tab: 'to-play' | 'results'): void {
+    this.userSelectedTab = true;
+    this.activeTab.set(tab);
+  }
+
+  selectTournamentFilter(tourKey: number | null): void {
+    this.selectedTourKey.set(tourKey);
+  }
+
+  closeReportModal(): void {
+    this.editingItem.set(null);
+    this.reportingUpcoming.set(null);
+  }
+
+  openReportUpcoming(item: PortalUpcomingMatchItem): void {
+    if (!item.hasBothSlots) return;
+    this.editingItem.set(null);
+    this.reportingUpcoming.set(item);
+  }
+
+  openEditProposal(item: PendingResultMatchItem): void {
+    this.reportingUpcoming.set(null);
+    this.editingItem.set(item);
   }
 
   loadData(): void {
     this.isLoading.set(true);
     this.errorMessage.set(null);
-    this.portalService.getPendingResults().subscribe({
-      next: (res) => {
-        this.data.set(res);
+    this.partialErrorMessage.set(null);
+
+    let pendingFailed = false;
+    let upcomingFailed = false;
+    let pendingErrText = 'No se pudieron cargar los resultados pendientes.';
+    let upcomingErrText = 'No se pudieron cargar los partidos por jugar.';
+
+    const pending$ = this.portalService.getPendingResults().pipe(
+      catchError((err) => {
+        pendingFailed = true;
+        pendingErrText = err?.error?.message || pendingErrText;
+        return of<PendingResultsSummaryResponse>({
+          awaitingMyConfirmation: [],
+          submittedByMe: [],
+          disputed: [],
+          totalActionable: 0,
+        });
+      }),
+    );
+
+    const hasDetailedFn = typeof this.portalService.getMyTournamentsDetailed === 'function';
+    const tournaments$ = hasDetailedFn
+      ? this.portalService.getMyTournamentsDetailed().pipe(
+          catchError((err) => {
+            upcomingFailed = true;
+            upcomingErrText = err?.error?.message || upcomingErrText;
+            return of<PlayerTournamentView[]>([]);
+          }),
+        )
+      : of<PlayerTournamentView[]>([]);
+
+    forkJoin({ pending: pending$, tournaments: tournaments$ }).subscribe({
+      next: ({ pending, tournaments }) => {
         this.isLoading.set(false);
-      },
-      error: (err) => {
-        this.isLoading.set(false);
-        this.errorMessage.set(
-          err?.error?.message || 'No se pudieron cargar los resultados pendientes.',
-        );
+        if (pendingFailed && (!hasDetailedFn || upcomingFailed)) {
+          this.errorMessage.set(pendingErrText);
+          this.data.set(null);
+          this.upcomingMatches.set([]);
+          return;
+        }
+
+        const excludeKeys = new Set<number>([
+          ...pending.awaitingMyConfirmation.map((i) => i.matchKey),
+          ...pending.submittedByMe.map((i) => i.matchKey),
+          ...pending.disputed.map((i) => i.matchKey),
+        ]);
+        const upcoming = extractUpcomingMatches(tournaments ?? [], excludeKeys);
+
+        this.data.set(pending);
+        this.upcomingMatches.set(upcoming);
+
+        const currentFilter = this.selectedTourKey();
+        if (currentFilter != null && !upcoming.some((m) => m.tourKey === currentFilter)) {
+          this.selectedTourKey.set(null);
+        }
+
+        if (pendingFailed) {
+          this.partialErrorMessage.set(pendingErrText);
+        } else if (upcomingFailed) {
+          this.partialErrorMessage.set(upcomingErrText);
+        }
+
+        if (!this.userSelectedTab) {
+          const totalResults =
+            pending.awaitingMyConfirmation.length +
+            pending.submittedByMe.length +
+            pending.disputed.length;
+          if (pending.awaitingMyConfirmation.length > 0 || (upcoming.length === 0 && totalResults > 0)) {
+            this.activeTab.set('results');
+          } else {
+            this.activeTab.set('to-play');
+          }
+        }
       },
     });
   }
@@ -81,5 +317,13 @@ export class PortalPendingResults implements OnInit {
     const p = item.proposal;
     if (p.proposedSets?.length) return this.formatSetSummary(p.proposedSets);
     return p.proposedStatus === 'WALKOVER' ? 'W.O.' : 'Retiro';
+  }
+
+  counterScoreLabel(item: PendingResultMatchItem): string | null {
+    const p = item.proposal;
+    if (p.counterSets?.length) return this.formatSetSummary(p.counterSets);
+    if (p.counterStatus === 'WALKOVER') return 'W.O.';
+    if (p.counterStatus === 'RETIRED') return 'Retiro';
+    return null;
   }
 }
