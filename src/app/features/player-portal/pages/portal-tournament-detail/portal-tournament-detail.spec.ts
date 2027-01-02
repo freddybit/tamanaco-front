@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import type { PortalTournamentDetail as PortalDetailModel } from '../../../../shared/models/player-portal.model';
 import { StorageUploadService } from '../../../../shared/services/storage-upload.service';
 import { ToastService } from '../../../../shared/services/toast.service';
+import { VenueService } from '../../../../shared/services/venue.service';
 import { PlayerPortalService } from '../../services/player-portal.service';
 import { PortalTournamentDetail } from './portal-tournament-detail';
 
@@ -180,8 +181,12 @@ const MOCK_DETAIL: PortalDetailModel = {
 
 describe('PortalTournamentDetail (themed tables, matrix & match modal)', () => {
   let fixture: ComponentFixture<PortalTournamentDetail>;
+  let respondMatchSchedule: ReturnType<typeof vi.fn>;
+  let getPortalTournamentDetail: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    respondMatchSchedule = vi.fn().mockReturnValue(of({}));
+    getPortalTournamentDetail = vi.fn().mockReturnValue(of(MOCK_DETAIL));
     await TestBed.configureTestingModule({
       imports: [PortalTournamentDetail],
       providers: [
@@ -193,8 +198,27 @@ describe('PortalTournamentDetail (themed tables, matrix & match modal)', () => {
         {
           provide: PlayerPortalService,
           useValue: {
-            getPortalTournamentDetail: vi.fn().mockReturnValue(of(MOCK_DETAIL)),
+            getPortalTournamentDetail,
             getPortalParticipantStats: vi.fn(),
+            respondMatchSchedule,
+          },
+        },
+        {
+          provide: VenueService,
+          useValue: {
+            getPitches: vi.fn().mockReturnValue(
+              of([
+                {
+                  pitchKey: 3,
+                  pitchNumber: 3,
+                  description: 'Cancha 3',
+                  place_placeKey: 1,
+                  club_clubKey: 9,
+                  headquarters_headquartersKey: null,
+                  club: { clubKey: 9, clubName: 'Club Tamanaco' },
+                },
+              ]),
+            ),
           },
         },
         {
@@ -316,7 +340,12 @@ describe('PortalTournamentDetail (themed tables, matrix & match modal)', () => {
             useValue: {
               getPortalTournamentDetail: vi.fn().mockReturnValue(of(notEnrolledDetail)),
               getPortalParticipantStats: vi.fn(),
+              respondMatchSchedule: vi.fn(),
             },
+          },
+          {
+            provide: VenueService,
+            useValue: { getPitches: vi.fn().mockReturnValue(of([])) },
           },
           {
             provide: StorageUploadService,
@@ -343,5 +372,77 @@ describe('PortalTournamentDetail (themed tables, matrix & match modal)', () => {
     expect(labels[1]).toBe('Tabla General');
     expect(labels[2]).toBe('Llaves');
     expect(labels[3]).toContain('Inscritos');
+  });
+
+  it('shows schedule info and Confirmar / No confirmo in Mis Partidos and hides them after response (TAM-19)', () => {
+    const recentIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const detailWithSchedule: PortalDetailModel = {
+      ...MOCK_DETAIL,
+      myMatches: [
+        {
+          matchKey: 99,
+          stageKey: 101,
+          stageName: 'Grupo A',
+          stageFormat: 'ROUND_ROBIN',
+          roundNumber: 2,
+          matchOrder: 1,
+          isBye: false,
+          isWalkover: false,
+          isRetired: false,
+          status: 'PENDING',
+          mySlot: 1,
+          pitchKey: 3,
+          pitchName: 'Cancha 3',
+          matchDate: '2027-01-15',
+          matchTime: '17:30:00',
+          scheduleStatus: 'PENDING_CONFIRMATION',
+          scheduledAt: recentIso,
+          slot1ConfirmedAt: null,
+          slot2ConfirmedAt: null,
+          nextWinnerMatchKey: null,
+          nextWinnerSlot: null,
+          nextLoserMatchKey: null,
+          nextLoserSlot: null,
+          winnerParticipationKey: null,
+          slots: [
+            { slotNumber: 1, participationKey: 1, label: 'Carlos Mendoza', seedNumber: 1, entryType: null },
+            { slotNumber: 2, participationKey: 2, label: 'Luis Díaz', seedNumber: 2, entryType: null },
+          ],
+          sets: [],
+        },
+      ],
+    };
+
+    getPortalTournamentDetail.mockReturnValue(of(detailWithSchedule));
+    fixture.componentInstance.loadDetail();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Club Tamanaco');
+    expect(el.textContent).toContain('Cancha 3');
+    expect(el.textContent).toContain('15/01/2027');
+    expect(el.textContent).toContain('17:30');
+    expect(el.textContent).toContain('Pendiente de confirmación');
+
+    const declineBtn = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'No confirmo',
+    ) as HTMLButtonElement;
+    expect(declineBtn).toBeTruthy();
+
+    declineBtn.click();
+    expect(respondMatchSchedule).toHaveBeenCalledWith(7, 99, 'DECLINE');
+
+    // Simulate declined status -> buttons hidden
+    detailWithSchedule.myMatches[0].scheduleStatus = 'DECLINED';
+    fixture.componentInstance.loadDetail();
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('Horario rechazado');
+    expect(
+      Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Confirmar'),
+    ).toBe(false);
+    expect(
+      Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'No confirmo'),
+    ).toBe(false);
   });
 });

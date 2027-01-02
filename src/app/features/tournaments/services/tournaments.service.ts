@@ -9,13 +9,17 @@ import type {
   DeleteTournamentResponse,
   EntryType,
   GlobalStandingsResponse,
+  MatchRescheduleReason,
+  MatchScheduleResponse,
   MatchSetScore,
   ParticipationDetail,
   ParticipantTournamentStats,
   PlayerDetailsApiItem,
   PlayerTournamentView,
   ReplaceParticipantResponse,
+  RescheduleMatchResponse,
   ResolveDisputePayload,
+  ScheduleMatchPayload,
   StageConfig,
   StageControlMode,
   StageFormat,
@@ -303,6 +307,28 @@ export class TournamentsService {
     },
   ): Observable<any> {
     return this.http.put(`${this.apiUrl}/${tourKey}/matches/${matchKey}/result`, payload);
+  }
+
+  scheduleMatch(
+    tourKey: number,
+    matchKey: number,
+    payload: ScheduleMatchPayload,
+  ): Observable<MatchScheduleResponse> {
+    return this.http.patch<MatchScheduleResponse>(
+      `${this.apiUrl}/${tourKey}/matches/${matchKey}/schedule`,
+      payload,
+    );
+  }
+
+  rescheduleMatch(
+    tourKey: number,
+    matchKey: number,
+    reason: MatchRescheduleReason,
+  ): Observable<RescheduleMatchResponse> {
+    return this.http.post<RescheduleMatchResponse>(
+      `${this.apiUrl}/${tourKey}/matches/${matchKey}/reschedule`,
+      { reason },
+    );
   }
 
   getStandings(tourKey: number, stageKey: number): Observable<StageStandings> {

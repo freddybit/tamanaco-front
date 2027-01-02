@@ -27,4 +27,7 @@
 .pr-score{font-variant-numeric:tabular-nums}
 .pr-btns{display:flex;flex-wrap:wrap;gap:6px}
 .pr-empty{margin:0;font-size:.84rem}
+.pr-sched-status{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.pr-btn-decline-hero{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.45);color:#fff}
+.pr-btn-decline-hero:hover{background:rgba(255,255,255,.24)}
 @media(max-width:640px){.pr-item{flex-direction:column;align-items:stretch}.pr-btns,.pr-hero-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}

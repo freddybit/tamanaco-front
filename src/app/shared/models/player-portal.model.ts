@@ -1,6 +1,7 @@
 import type {
   GlobalStandingsResponse,
   MatchNode,
+  MatchScheduleStatus,
   StageStandings,
   TournamentBranch,
   TournamentGraph,
@@ -327,6 +328,14 @@ export interface PortalUpcomingMatchItem {
   slot1Label: string;
   slot2Label: string;
   scheduledAt: string | null;
+  pitchKey?: number | null;
   pitchName: string | null;
+  matchDate?: string | null;
+  matchTime?: string | null;
+  scheduleStatus?: MatchScheduleStatus | null;
+  slot1ConfirmedAt?: string | null;
+  slot2ConfirmedAt?: string | null;
+  slot1RescheduleCount?: number;
+  slot2RescheduleCount?: number;
   hasBothSlots: boolean;
 }

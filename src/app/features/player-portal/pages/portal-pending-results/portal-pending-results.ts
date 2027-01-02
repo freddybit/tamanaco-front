@@ -3,6 +3,8 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { ToastService } from '../../../../shared/services/toast.service';
+import { formatPitchVenueLabel, VenueService } from '../../../../shared/services/venue.service';
+import type { PitchItem } from '../../../../shared/models/venue.model';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { AppSkeleton } from '../../../../shared/ui/atoms/app-skeleton/app-skeleton';
 import { EmptyState } from '../../../../shared/ui/molecules/empty-state/empty-state';
@@ -12,9 +14,17 @@ import type {
   PendingResultsSummaryResponse,
   PortalUpcomingMatchItem,
 } from '../../../../shared/models/player-portal.model';
-import type { PlayerTournamentView } from '../../../tournaments/models/tournament.model';
+import type {
+  MatchScheduleRespondAction,
+  PlayerTournamentView,
+} from '../../../tournaments/models/tournament.model';
 import {
+  canPlayerRespondToSchedule,
+  formatMatchDate,
+  formatMatchTime,
   formatSetSummary,
+  getEffectiveScheduleStatus,
+  hasPlayerConfirmedSchedule,
   MATCH_STATUS_LABELS,
 } from '../../../tournaments/utils/tournament-labels.util';
 import { PlayerMatchReportModal } from '../../components/player-match-report-modal/player-match-report-modal';
@@ -76,7 +86,15 @@ export function extractUpcomingMatches(
           slot1Label: slot1?.label || 'Por definir',
           slot2Label: slot2?.label || 'Por definir',
           scheduledAt: match.scheduledAt ?? null,
+          pitchKey: match.pitchKey ?? null,
           pitchName: match.pitchName ?? null,
+          matchDate: match.matchDate ?? null,
+          matchTime: match.matchTime ?? null,
+          scheduleStatus: match.scheduleStatus ?? null,
+          slot1ConfirmedAt: match.slot1ConfirmedAt ?? null,
+          slot2ConfirmedAt: match.slot2ConfirmedAt ?? null,
+          slot1RescheduleCount: match.slot1RescheduleCount ?? 0,
+          slot2RescheduleCount: match.slot2RescheduleCount ?? 0,
           hasBothSlots: s1Key != null && s2Key != null,
         });
       }
@@ -84,14 +102,14 @@ export function extractUpcomingMatches(
   }
 
   result.sort((a, b) => {
-    const aDate = a.scheduledAt ?? '';
-    const bDate = b.scheduledAt ?? '';
-    if (aDate && bDate) {
-      const cmp = aDate.localeCompare(bDate);
+    const aKey = a.matchDate ? `${a.matchDate}T${formatMatchTime(a.matchTime) ?? '00:00'}` : (a.scheduledAt ?? '');
+    const bKey = b.matchDate ? `${b.matchDate}T${formatMatchTime(b.matchTime) ?? '00:00'}` : (b.scheduledAt ?? '');
+    if (aKey && bKey) {
+      const cmp = aKey.localeCompare(bKey);
       if (cmp !== 0) return cmp;
-    } else if (aDate) {
+    } else if (aKey) {
       return -1;
-    } else if (bDate) {
+    } else if (bKey) {
       return 1;
     }
     const tCmp = a.tourName.localeCompare(b.tourName);
@@ -122,12 +140,15 @@ export function extractUpcomingMatches(
 })
 export class PortalPendingResults implements OnInit {
   private readonly portalService = inject(PlayerPortalService);
+  private readonly venueService = inject(VenueService);
   private readonly toastService = inject(ToastService);
 
   private userSelectedTab = false;
 
   readonly data = signal<PendingResultsSummaryResponse | null>(null);
   readonly upcomingMatches = signal<PortalUpcomingMatchItem[]>([]);
+  readonly pitchMap = signal<Map<number, PitchItem>>(new Map());
+  readonly respondingMatchKey = signal<number | null>(null);
   readonly activeTab = signal<'to-play' | 'results'>('to-play');
   readonly selectedTourKey = signal<number | null>(null);
 
@@ -252,9 +273,14 @@ export class PortalPendingResults implements OnInit {
         )
       : of<PlayerTournamentView[]>([]);
 
-    forkJoin({ pending: pending$, tournaments: tournaments$ }).subscribe({
-      next: ({ pending, tournaments }) => {
+    const pitches$ = this.venueService.getPitches().pipe(
+      catchError(() => of<PitchItem[]>([])),
+    );
+
+    forkJoin({ pending: pending$, tournaments: tournaments$, pitches: pitches$ }).subscribe({
+      next: ({ pending, tournaments, pitches }) => {
         this.isLoading.set(false);
+        this.pitchMap.set(new Map((pitches ?? []).map((p) => [p.pitchKey, p])));
         if (pendingFailed && (!hasDetailedFn || upcomingFailed)) {
           this.errorMessage.set(pendingErrText);
           this.data.set(null);
@@ -294,6 +320,63 @@ export class PortalPendingResults implements OnInit {
             this.activeTab.set('to-play');
           }
         }
+      },
+    });
+  }
+
+  venueLabel(pitchKey?: number | null): string | null {
+    if (pitchKey == null) return null;
+    return formatPitchVenueLabel(this.pitchMap().get(pitchKey));
+  }
+
+  formattedDate(matchDate?: string | null): string | null {
+    return formatMatchDate(matchDate);
+  }
+
+  formattedTime(matchTime?: string | null): string | null {
+    return formatMatchTime(matchTime);
+  }
+
+  scheduleBadge(
+    item: PortalUpcomingMatchItem,
+  ): { label: string; kind: 'success' | 'warning' | 'danger' | 'info' } | null {
+    const eff = getEffectiveScheduleStatus(item.scheduleStatus, item.scheduledAt);
+    if (!eff) return null;
+    if (eff === 'CONFIRMED') {
+      return { label: 'Horario confirmado', kind: 'success' };
+    }
+    if (eff === 'DECLINED') {
+      return { label: 'Horario rechazado', kind: 'danger' };
+    }
+    if (hasPlayerConfirmedSchedule(item, item.mySlot)) {
+      return { label: 'Confirmaste · Esperando rival', kind: 'info' };
+    }
+    return { label: 'Pendiente de confirmación', kind: 'warning' };
+  }
+
+  canRespondSchedule(item: PortalUpcomingMatchItem): boolean {
+    return canPlayerRespondToSchedule(item, item.mySlot);
+  }
+
+  respondSchedule(item: PortalUpcomingMatchItem, action: MatchScheduleRespondAction): void {
+    if (this.respondingMatchKey() !== null) return;
+    this.respondingMatchKey.set(item.matchKey);
+
+    this.portalService.respondMatchSchedule(item.tourKey, item.matchKey, action).subscribe({
+      next: () => {
+        this.respondingMatchKey.set(null);
+        this.toastService.success(
+          action === 'CONFIRM'
+            ? 'Horario confirmado.'
+            : 'Indicaste que no confirmas este horario.',
+        );
+        this.loadData();
+      },
+      error: (err) => {
+        this.respondingMatchKey.set(null);
+        this.toastService.error(
+          err?.error?.message || 'No se pudo registrar tu respuesta al horario.',
+        );
       },
     });
   }

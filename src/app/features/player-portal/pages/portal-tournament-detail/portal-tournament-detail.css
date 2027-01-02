@@ -29,6 +29,8 @@
 .match-card-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-2);width:100%;padding:12px 14px;border:1px solid var(--border-color);border-left:3px solid var(--t-p-line);border-radius:var(--radius-sm);background:var(--bg-subtle);text-align:left;cursor:pointer}
 .match-card-row:hover{background:var(--t-p-soft);border-color:var(--t-p-line)}
 .match-right{display:flex;align-items:center;gap:8px}
+.match-sched-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}
+.match-sched-chip{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:var(--text-secondary);font-variant-numeric:tabular-nums}
 .score{color:var(--t-p-ink);font-variant-numeric:tabular-nums}
 .sponsor-footer{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);padding:var(--space-4);background:var(--bg-subtle);border-top:1px solid var(--border-color);border-radius:var(--radius-md)}
 .sponsor-footer img{max-height:44px;max-width:220px;object-fit:contain}

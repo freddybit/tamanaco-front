@@ -11,9 +11,11 @@ import type {
   PortalMyMatch,
   PortalTournamentDetail as PortalDetailModel,
 } from '../../../../shared/models/player-portal.model';
-import { firstValueFrom } from 'rxjs';
+import { catchError, firstValueFrom, of } from 'rxjs';
+import type { PitchItem } from '../../../../shared/models/venue.model';
 import { StorageUploadService } from '../../../../shared/services/storage-upload.service';
 import { ToastService } from '../../../../shared/services/toast.service';
+import { formatPitchVenueLabel, VenueService } from '../../../../shared/services/venue.service';
 import {
   buildMatchFlyerData,
   buildMatchFlyerFilename,
@@ -25,9 +27,18 @@ import { PlayerMatchReviewModal } from '../../components/player-match-review-mod
 import { PlayerPortalService } from '../../services/player-portal.service';
 import { BracketTreeSvg } from '../../../tournaments/components/bracket-tree-svg/bracket-tree-svg';
 import { ParticipantStatsModal } from '../../../tournaments/components/participant-stats-modal/participant-stats-modal';
-import type { MatchNode, TournamentStageNode } from '../../../tournaments/models/tournament.model';
+import type {
+  MatchNode,
+  MatchScheduleRespondAction,
+  TournamentStageNode,
+} from '../../../tournaments/models/tournament.model';
 import {
+  canPlayerRespondToSchedule,
+  formatMatchDate,
+  formatMatchTime,
   formatSetSummary,
+  getEffectiveScheduleStatus,
+  hasPlayerConfirmedSchedule,
   MATCH_STATUS_LABELS,
   MODALITY_LABELS,
   TOURNAMENT_STATUS_LABELS,
@@ -61,11 +72,14 @@ type DetailTab = 'my-matches' | 'groups' | 'global' | 'brackets' | 'inscriptions
 })
 export class PortalTournamentDetail implements OnInit {
   private readonly portalService = inject(PlayerPortalService);
+  private readonly venueService = inject(VenueService);
   private readonly toastService = inject(ToastService);
   private readonly storageUploadService = inject(StorageUploadService);
   private readonly route = inject(ActivatedRoute);
 
   readonly detail = signal<PortalDetailModel | null>(null);
+  readonly pitchMap = signal<Map<number, PitchItem>>(new Map());
+  readonly respondingScheduleMatchKey = signal<number | null>(null);
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
   readonly activeTab = signal<DetailTab>('groups');
@@ -101,6 +115,12 @@ export class PortalTournamentDetail implements OnInit {
   });
 
   ngOnInit(): void {
+    this.venueService
+      .getPitches()
+      .pipe(catchError(() => of<PitchItem[]>([])))
+      .subscribe((pitches) => {
+        this.pitchMap.set(new Map((pitches ?? []).map((p) => [p.pitchKey, p])));
+      });
     this.loadDetail();
   }
 
@@ -250,6 +270,70 @@ export class PortalTournamentDetail implements OnInit {
     } finally {
       this.downloadingFlyerMatchKey.set(null);
     }
+  }
+
+  resolveMySlot(m: PortalMyMatch, myParKey: number | null): 1 | 2 | null {
+    if (m.mySlot === 1 || m.mySlot === 2) return m.mySlot;
+    if (myParKey == null) return null;
+    if (m.slots?.[0]?.participationKey === myParKey) return 1;
+    if (m.slots?.[1]?.participationKey === myParKey) return 2;
+    return null;
+  }
+
+  venueLabel(pitchKey?: number | null): string | null {
+    if (pitchKey == null) return null;
+    return formatPitchVenueLabel(this.pitchMap().get(pitchKey));
+  }
+
+  formattedDate(matchDate?: string | null): string | null {
+    return formatMatchDate(matchDate);
+  }
+
+  formattedTime(matchTime?: string | null): string | null {
+    return formatMatchTime(matchTime);
+  }
+
+  scheduleBadge(
+    m: PortalMyMatch,
+    myParKey: number | null,
+  ): { label: string; kind: 'success' | 'warning' | 'danger' | 'info' } | null {
+    const eff = getEffectiveScheduleStatus(m.scheduleStatus, m.scheduledAt);
+    if (!eff) return null;
+    if (eff === 'CONFIRMED') return { label: 'Horario confirmado', kind: 'success' };
+    if (eff === 'DECLINED') return { label: 'Horario rechazado', kind: 'danger' };
+    const slot = this.resolveMySlot(m, myParKey);
+    if (hasPlayerConfirmedSchedule(m, slot)) {
+      return { label: 'Confirmaste · Esperando rival', kind: 'info' };
+    }
+    return { label: 'Pendiente de confirmación', kind: 'warning' };
+  }
+
+  canRespondSchedule(m: PortalMyMatch, myParKey: number | null): boolean {
+    const slot = this.resolveMySlot(m, myParKey);
+    return canPlayerRespondToSchedule(m, slot);
+  }
+
+  respondSchedule(m: PortalMyMatch, action: MatchScheduleRespondAction): void {
+    const tourKey = this.detail()?.tournament.tourKey;
+    if (!tourKey || this.respondingScheduleMatchKey() !== null) return;
+    this.respondingScheduleMatchKey.set(m.matchKey);
+    this.portalService.respondMatchSchedule(tourKey, m.matchKey, action).subscribe({
+      next: () => {
+        this.respondingScheduleMatchKey.set(null);
+        this.toastService.success(
+          action === 'CONFIRM'
+            ? 'Horario confirmado.'
+            : 'Indicaste que no confirmas este horario.',
+        );
+        this.loadDetail();
+      },
+      error: (err) => {
+        this.respondingScheduleMatchKey.set(null);
+        this.toastService.error(
+          err?.error?.message || 'No se pudo registrar tu respuesta al horario.',
+        );
+      },
+    });
   }
 
   cancelMyProposal(m: PortalMyMatch): void {
