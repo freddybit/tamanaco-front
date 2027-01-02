@@ -7,6 +7,7 @@ import type {
   TournamentModality,
   TournamentStatus,
 } from '../../features/tournaments/models/tournament.model';
+import type { TamanacoCategoryItem } from './tamanaco-category.model';
 
 export interface DirectoryClub {
   clubKey: number;
@@ -44,6 +45,8 @@ export interface DirectoryPlayerSummary {
   sex: string;
   age: number | null;
   photoOneUrl: string | null;
+  tamanacoCategoryKey?: number | null;
+  tamanacoCategory?: TamanacoCategoryItem | null;
   identityDocument: { type: string; docNumber: string } | null;
   clubs: DirectoryClub[];
   tennisCategories: DirectoryTennisCategory[];
@@ -121,6 +124,8 @@ export interface MyPlayerProfile {
   photoOneUrl: string | null;
   photoTwoUrl: string | null;
   place_placeKey: number | null;
+  tamanacoCategoryKey?: number | null;
+  tamanacoCategory?: TamanacoCategoryItem | null;
   place?: {
     placeKey: number;
     name?: string;

@@ -19,4 +19,5 @@ export class SelectField {
   readonly options = input.required<SelectOption[]>();
   readonly placeholder = input<string>('Seleccionar...');
   readonly required = input<boolean>(false);
+  readonly errorMessage = input<string>('Selecciona una opción válida');
 }

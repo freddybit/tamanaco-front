@@ -23,6 +23,7 @@ import { CreatePlayerPayload, Player } from '../../../../shared/models/player.mo
 import { ClubService } from '../../../../shared/services/club.service';
 import { PlacesService } from '../../../../shared/services/place.service';
 import { StorageUploadService } from '../../../../shared/services/storage-upload.service';
+import { TamanacoCategoriesService } from '../../../../shared/services/tamanaco-category.service';
 import { TennisCategoriesService } from '../../../../shared/services/tennis-category.service';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { FormField } from '../../../../shared/ui/molecules/form-field/form-field';
@@ -95,6 +96,7 @@ function optionalValidDateValidator(control: AbstractControl): ValidationErrors 
 export class PlayerCreateForm implements OnInit {
   private readonly clubsService = inject(ClubService);
   private readonly placesService = inject(PlacesService);
+  private readonly tamanacoCategoriesService = inject(TamanacoCategoriesService);
   private readonly tennisCategoriesService = inject(TennisCategoriesService);
   private readonly storageUploadService = inject(StorageUploadService);
   private readonly destroyRef = inject(DestroyRef);
@@ -130,6 +132,9 @@ export class PlayerCreateForm implements OnInit {
   readonly cityOptions = signal<SelectOption[]>([]);
   readonly rankingOptions = signal<SelectOption[]>([]);
   readonly categoriesByRanking = signal<Record<number, SelectOption[]>>({});
+  readonly tamanacoCategoryOptions = signal<SelectOption[]>([]);
+  readonly isLoadingTamanacoCategories = signal<boolean>(false);
+  readonly tamanacoCategoriesError = signal<string | null>(null);
 
   readonly activeCatalogModal = signal<CatalogModalContext | null>(null);
   private readonly selectedCategoryIds = signal<(number | null)[]>([null]);
@@ -221,6 +226,9 @@ export class PlayerCreateForm implements OnInit {
     countryKey: new FormControl<number | null>(null),
     stateKey: new FormControl<number | null>(null),
     place_placeKey: new FormControl<number | null>(null),
+    tamanacoCategoryKey: new FormControl<number | null>(null, {
+      validators: [Validators.required],
+    }),
 
     photoOne: new FormControl<string | null>(null),
     photoTwo: new FormControl<string | null>(null),
@@ -408,6 +416,18 @@ export class PlayerCreateForm implements OnInit {
     const countryId = hasPlace ? (countryPlace?.placeKey ?? statePlace?.place_placeKey ?? null) : null;
     const stateId = hasPlace ? (statePlace?.placeKey ?? cityPlace?.place_placeKey ?? null) : null;
     const cityId = hasPlace ? player.place_placeKey! : null;
+    const tamanacoCategoryId = this.toNumberOrNull(
+      player.tamanacoCategoryKey ?? player.tamanacoCategory?.tamanacoCategoryKey,
+    );
+
+    if (player.tamanacoCategory) {
+      this.tamanacoCategoryOptions.update((opts) =>
+        this.upsertOption(opts, {
+          label: player.tamanacoCategory!.name,
+          value: player.tamanacoCategory!.tamanacoCategoryKey,
+        }),
+      );
+    }
 
     if (!hasPlace) {
       this.stateOptions.set([]);
@@ -441,6 +461,7 @@ export class PlayerCreateForm implements OnInit {
         countryKey: countryId,
         stateKey: stateId,
         place_placeKey: cityId,
+        tamanacoCategoryKey: tamanacoCategoryId,
         photoOne: player.photoOne ?? null,
         photoTwo: player.photoTwo ?? null,
         identityDocuments: {
@@ -552,6 +573,8 @@ export class PlayerCreateForm implements OnInit {
       error: (err) => console.error('Error cargando rankings:', err),
     });
 
+    this.loadTamanacoCategories();
+
     this.placesService.findAll().subscribe({
       next: (places) => {
         const countries = places
@@ -600,6 +623,31 @@ export class PlayerCreateForm implements OnInit {
 
     if (countrySub) this.globalSubscriptions.push(countrySub);
     if (stateSub) this.globalSubscriptions.push(stateSub);
+  }
+
+  loadTamanacoCategories(): void {
+    this.isLoadingTamanacoCategories.set(true);
+    this.tamanacoCategoriesError.set(null);
+    this.tamanacoCategoriesService.getOptions().subscribe({
+      next: (opts) => {
+        const preloaded = this.initialPlayer()?.tamanacoCategory;
+        const merged = preloaded
+          ? this.upsertOption(opts, {
+              label: preloaded.name,
+              value: preloaded.tamanacoCategoryKey,
+            })
+          : opts;
+        this.tamanacoCategoryOptions.set(merged);
+        this.isLoadingTamanacoCategories.set(false);
+      },
+      error: (err) => {
+        console.error('Error cargando categorías Tamanaco:', err);
+        this.isLoadingTamanacoCategories.set(false);
+        this.tamanacoCategoriesError.set(
+          'No se pudieron cargar las categorías Tamanaco. Puedes reintentar sin perder los datos del formulario.',
+        );
+      },
+    });
   }
 
   private loadStates(countryId: number): void {
@@ -934,6 +982,12 @@ export class PlayerCreateForm implements OnInit {
     }
 
     const formValue = this.form.getRawValue();
+    const tamanacoCategoryKey = this.toNumberOrNull(formValue.tamanacoCategoryKey);
+    if (tamanacoCategoryKey === null) {
+      this.form.controls.tamanacoCategoryKey.markAsTouched();
+      return;
+    }
+
     const categoryEntriesMap = new Map<
       number,
       { tennisCategory_catKey: number; rankingPoints: number; lastUpdate?: string | null }
@@ -971,6 +1025,7 @@ export class PlayerCreateForm implements OnInit {
       birthday: formValue.birthday ? (formValue.birthday as unknown as Date) : null,
       sex: formValue.sex,
       place_placeKey: this.toNumberOrNull(formValue.place_placeKey),
+      tamanacoCategoryKey,
       photoOne: formValue.photoOne,
       photoTwo: formValue.photoTwo,
       identityDocuments: formValue.identityDocuments,

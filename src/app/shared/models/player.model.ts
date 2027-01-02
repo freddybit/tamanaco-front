@@ -4,6 +4,7 @@ import { IdentityDocument } from './identity-document.model';
 import { Phone } from './phone.model';
 import { Place } from './place.model';
 import { Ranking } from './ranking.model';
+import { TamanacoCategoryItem } from './tamanaco-category.model';
 import { TennisCategory } from './tennis-category.model';
 
 export interface PlayerClubRelation {
@@ -79,6 +80,8 @@ export interface Player {
   photoTwoUrl?: string | null;
   place_placeKey?: number | null;
   place?: PlaceHierarchy | null;
+  tamanacoCategoryKey?: number | null;
+  tamanacoCategory?: TamanacoCategoryItem | null;
   identityDocument?: IdentityDocument | null;
   emails?: Email[];
   phones?: Phone[];
@@ -114,6 +117,7 @@ export interface CreatePlayerPayload {
   birthday: Date | null;
   sex: string;
   place_placeKey?: number | null;
+  tamanacoCategoryKey: number;
   photoOne: string | null;
   photoTwo: string | null;
 

@@ -61,6 +61,12 @@
                 {{ locationLabel() }}
               </span>
             }
+            @if (p.tamanacoCategory; as tc) {
+              <span class="hero-tag">
+                <app-icon name="shield" [size]="14" />
+                {{ tc.name }}
+              </span>
+            }
           </div>
         </div>
       </div>
@@ -79,6 +85,26 @@
 
     <div class="detail-layout">
       <div class="detail-col">
+        <section class="ui-card detail-section">
+          <header class="section-head">
+            <app-icon name="shield" [size]="17" />
+            <h2>Categoría Tamanaco</h2>
+          </header>
+          @if (p.tamanacoCategory; as tc) {
+            <div class="cat-item">
+              <div>
+                <strong>{{ tc.name }}</strong>
+                @if (tc.description) {
+                  <span class="ui-muted">{{ tc.description }}</span>
+                }
+              </div>
+              <span class="ui-badge ui-badge-info ui-money">Nivel {{ tc.weight }}</span>
+            </div>
+          } @else {
+            <p class="empty-inline">Sin categoría Tamanaco asignada.</p>
+          }
+        </section>
+
         <section class="ui-card detail-section">
           <header class="section-head">
             <app-icon name="trophy" [size]="17" />
