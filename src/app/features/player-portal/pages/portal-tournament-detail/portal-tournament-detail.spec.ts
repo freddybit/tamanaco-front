@@ -273,4 +273,75 @@ describe('PortalTournamentDetail (themed tables, matrix & match modal)', () => {
       }),
     ).toBe(false);
   });
+
+  it('defaults enrolled players to my-matches and orders tabs properly (TAM-10)', () => {
+    expect(fixture.componentInstance.activeTab()).toBe('my-matches');
+    const labels = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('nav.ui-tabs button.ui-tab'),
+    ).map((btn) => btn.textContent?.trim() ?? '');
+
+    expect(labels.length).toBe(5);
+    expect(labels[0]).toContain('Mis Partidos');
+    expect(labels[1]).toBe('Grupos');
+    expect(labels[2]).toBe('Tabla General');
+    expect(labels[3]).toBe('Llaves');
+    expect(labels[4]).toContain('Inscritos');
+  });
+
+  it('defaults non-enrolled players to groups and omits my-matches tab (TAM-10)', async () => {
+    const notEnrolledDetail: PortalDetailModel = {
+      ...MOCK_DETAIL,
+      isEnrolled: false,
+      myParticipationKey: null,
+      myMatches: [],
+      tournament: {
+        ...MOCK_DETAIL.tournament,
+        isEnrolled: false,
+        myParticipationKey: null,
+        myLabel: null,
+      },
+    };
+
+    await TestBed.resetTestingModule()
+      .configureTestingModule({
+        imports: [PortalTournamentDetail],
+        providers: [
+          provideRouter([]),
+          {
+            provide: ActivatedRoute,
+            useValue: { snapshot: { paramMap: convertToParamMap({ tourKey: '7' }) } },
+          },
+          {
+            provide: PlayerPortalService,
+            useValue: {
+              getPortalTournamentDetail: vi.fn().mockReturnValue(of(notEnrolledDetail)),
+              getPortalParticipantStats: vi.fn(),
+            },
+          },
+          {
+            provide: StorageUploadService,
+            useValue: { extractManagedObjectKey: () => null, getMediaBlob: vi.fn() },
+          },
+          {
+            provide: ToastService,
+            useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+          },
+        ],
+      })
+      .compileComponents();
+
+    const f = TestBed.createComponent(PortalTournamentDetail);
+    f.detectChanges();
+
+    expect(f.componentInstance.activeTab()).toBe('groups');
+    const labels = Array.from(
+      (f.nativeElement as HTMLElement).querySelectorAll('nav.ui-tabs button.ui-tab'),
+    ).map((btn) => btn.textContent?.trim() ?? '');
+
+    expect(labels.length).toBe(4);
+    expect(labels[0]).toBe('Grupos');
+    expect(labels[1]).toBe('Tabla General');
+    expect(labels[2]).toBe('Llaves');
+    expect(labels[3]).toContain('Inscritos');
+  });
 });
