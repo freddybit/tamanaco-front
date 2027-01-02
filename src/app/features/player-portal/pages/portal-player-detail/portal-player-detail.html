@@ -51,7 +51,7 @@
                   <strong>{{ cat.categoryName }}</strong>
                   @if (cat.rankingName) { <span class="ui-muted">{{ cat.rankingName }}</span> }
                 </div>
-                <span class="ui-badge ui-badge-info">#{{ cat.rankingPosition || 0 }}</span>
+                <span class="ui-badge ui-badge-info">{{ cat.rankingPoints }} pts</span>
               </li>
             }
           </ul>

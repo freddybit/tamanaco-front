@@ -20,7 +20,7 @@
           <span class="ui-badge ui-badge-info">
             <app-icon name="user" [size]="12" />
             {{ pl.fullName }}
-            @if (pl.rankingPosition != null) { · Ranking #{{ pl.rankingPosition }} }
+            @if (pl.rankingPoints != null) { · {{ pl.rankingPoints }} pts }
           </span>
         }
         @if (s.totals.byes > 0) {

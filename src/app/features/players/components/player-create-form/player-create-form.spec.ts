@@ -152,7 +152,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
       playerTennisCategories: [
         {
           plaTenCatKey: 5,
-          rankingPosition: 2,
+          rankingPoints: 2,
           lastUpdate: '2026-01-01',
           player_profileKey: 12,
           tennisCategory_catKey: 10,
@@ -257,7 +257,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
       playerTennisCategories: [
         {
           plaTenCatKey: 1,
-          rankingPosition: 3,
+          rankingPoints: 3,
           lastUpdate: '2026-01-01',
           player_profileKey: 7,
           tennisCategory_catKey: 10,
@@ -271,7 +271,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
         },
         {
           plaTenCatKey: 2,
-          rankingPosition: 1,
+          rankingPoints: 1,
           lastUpdate: '2026-01-01',
           player_profileKey: 7,
           tennisCategory_catKey: 20,
@@ -290,8 +290,18 @@ describe('PlayerCreateForm (SPEC-031)', () => {
     fixture.detectChanges();
 
     expect(comp.categories.length).toBe(2);
-    expect(comp.categories.at(0).getRawValue()).toEqual({ rankingKey: 1, tennisCategory_catKey: 10 });
-    expect(comp.categories.at(1).getRawValue()).toEqual({ rankingKey: 2, tennisCategory_catKey: 20 });
+    expect(comp.categories.at(0).getRawValue()).toEqual({
+      rankingKey: 1,
+      tennisCategory_catKey: 10,
+      rankingPoints: 3,
+      lastUpdate: '2026-01-01',
+    });
+    expect(comp.categories.at(1).getRawValue()).toEqual({
+      rankingKey: 2,
+      tennisCategory_catKey: 20,
+      rankingPoints: 1,
+      lastUpdate: '2026-01-01',
+    });
 
     const emitSpy = vi.fn();
     comp.formSubmit.subscribe(emitSpy);
@@ -301,6 +311,18 @@ describe('PlayerCreateForm (SPEC-031)', () => {
       expect.objectContaining({
         firstName: 'Ana',
         tennisCategoriesKeys: [10, 20],
+        tennisCategories: [
+          {
+            tennisCategory_catKey: 10,
+            rankingPoints: 3,
+            lastUpdate: '2026-01-01T12:00:00.000Z',
+          },
+          {
+            tennisCategory_catKey: 20,
+            rankingPoints: 1,
+            lastUpdate: '2026-01-01T12:00:00.000Z',
+          },
+        ],
         clubsKeys: [1],
       }),
     );
@@ -391,5 +413,46 @@ describe('PlayerCreateForm (SPEC-031)', () => {
 
     expect(comp.form.controls.photoOne.value).toBe('players/new-uuid.webp');
     expect(comp.photoOneState().error).toContain('WebP');
+  });
+
+  it('TAM-6: validates rankingPoints >= 0 and lastUpdate valid date', () => {
+    const comp = fixture.componentInstance;
+    const ptsCtrl = comp.getCategoryPointsControl(0);
+    const dateCtrl = comp.getCategoryLastUpdateControl(0);
+
+    ptsCtrl.setValue(-5);
+    expect(ptsCtrl.invalid).toBe(true);
+    expect(comp.getControlErrorMessage(ptsCtrl)).toBe('El valor debe ser mayor o igual a 0');
+
+    ptsCtrl.setValue(350);
+    expect(ptsCtrl.valid).toBe(true);
+
+    dateCtrl.setValue('2026-02-31');
+    expect(dateCtrl.hasError('invalidDate')).toBe(true);
+    expect(comp.getControlErrorMessage(dateCtrl)).toBe('Ingresa una fecha válida');
+
+    dateCtrl.setValue('2026-12-15');
+    expect(dateCtrl.valid).toBe(true);
+  });
+
+  it('TAM-4/5: clears serverConflict inline error when user edits the conflicting field', () => {
+    const comp = fixture.componentInstance;
+    fixture.componentRef.setInput('serverFieldErrors', {
+      docNumber: 'Documento duplicado',
+      phone: 'Teléfono duplicado',
+    });
+    fixture.detectChanges();
+
+    const docCtrl = comp.getControl('identityDocuments.docNumber');
+    const phoneCtrl = comp.getPhoneControl(0, 'phoneNumber');
+    expect(docCtrl.hasError('serverConflict')).toBe(true);
+    expect(phoneCtrl.hasError('serverConflict')).toBe(true);
+
+    docCtrl.setValue('99999999');
+    expect(docCtrl.hasError('serverConflict')).toBe(false);
+    expect(phoneCtrl.hasError('serverConflict')).toBe(true);
+
+    phoneCtrl.setValue('7654321');
+    expect(phoneCtrl.hasError('serverConflict')).toBe(false);
   });
 });

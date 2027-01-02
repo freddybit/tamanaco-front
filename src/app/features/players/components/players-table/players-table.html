@@ -4,7 +4,7 @@
       <app-icon name="search" [size]="16" />
       <input
         type="text"
-        placeholder="Buscar por nombre o cédula..."
+        placeholder="Buscar por nombre, cédula o correo..."
         [value]="table.getState().globalFilter ?? ''"
         (input)="onSearch($event)"
         aria-label="Buscar jugadores"

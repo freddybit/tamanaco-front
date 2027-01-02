@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type {
+  AdminPendingMatchesResponse,
   CategoryOption,
   DeleteStageResponse,
   DeleteTournamentResponse,
@@ -450,6 +451,16 @@ export class TournamentsService {
 
   getPlayers(): Observable<PlayerDetailsApiItem[]> {
     return this.http.get<PlayerDetailsApiItem[]>(`${environment.apiUrl}/players/details`);
+  }
+
+  getAdminPendingMatches(tourKey?: number): Observable<AdminPendingMatchesResponse> {
+    let params = new HttpParams();
+    if (tourKey != null) {
+      params = params.set('tourKey', String(tourKey));
+    }
+    return this.http.get<AdminPendingMatchesResponse>(`${this.apiUrl}/admin/pending-matches`, {
+      params,
+    });
   }
 
   getTournamentDisputes(

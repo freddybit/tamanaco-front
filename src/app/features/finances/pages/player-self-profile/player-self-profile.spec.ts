@@ -207,7 +207,7 @@ describe('PlayerSelfProfile (SPEC-018 & SPEC-025)', () => {
                         gamesDiff: 18,
                         gamesWinPct: 80,
                         points: 6,
-                        rankingPosition: 1,
+                        rankingPoints: 1,
                         manualTiebreakRank: null,
                         qualified: true,
                         qualifiedVia: 'GROUP',

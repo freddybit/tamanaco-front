@@ -37,7 +37,7 @@ import {
   DEFAULT_TOURNAMENT_LOGO_URL,
 } from '../../../tournaments/utils/tournament-theme.util';
 
-type DetailTab = 'inscriptions' | 'groups' | 'global' | 'brackets' | 'my-matches';
+type DetailTab = 'my-matches' | 'groups' | 'global' | 'brackets' | 'inscriptions';
 
 @Component({
   selector: 'app-portal-tournament-detail',
@@ -68,7 +68,8 @@ export class PortalTournamentDetail implements OnInit {
   readonly detail = signal<PortalDetailModel | null>(null);
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
-  readonly activeTab = signal<DetailTab>('inscriptions');
+  readonly activeTab = signal<DetailTab>('groups');
+  private hasInitializedTab = false;
   readonly statsParKey = signal<number | null>(null);
   readonly reportingMatch = signal<PortalMyMatch | null>(null);
   readonly reviewingMatch = signal<PortalMyMatch | null>(null);
@@ -115,6 +116,12 @@ export class PortalTournamentDetail implements OnInit {
     this.portalService.getPortalTournamentDetail(tourKey).subscribe({
       next: (data) => {
         this.detail.set(data);
+        if (!this.hasInitializedTab) {
+          this.activeTab.set(data.isEnrolled ? 'my-matches' : 'groups');
+          this.hasInitializedTab = true;
+        } else if (!data.isEnrolled && this.activeTab() === 'my-matches') {
+          this.activeTab.set('groups');
+        }
         this.isLoading.set(false);
       },
       error: (err) => {

@@ -21,6 +21,65 @@
 
 ---
 
+## 2027-01-02 — [P-TAM-1] Sesión 5 — TAM-4, TAM-5, TAM-6, TAM-13 y TAM-15 (`tamanaco-front`)
+- **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back` ni `tamanaco-app`)
+- **Rama / PR**: `feature/P-TAM-1-session-5` (desde `dev`, sin push directo a `dev`/`main`)
+- **Spec / Diseño**: Plan aprobado P-TAM-1 (Sesión 5), alineado con contratos reales de `tamanaco-back` (`dev`: PR #1, #2 y #3)
+- **Cambios realizados**:
+  - **TAM-4 y TAM-5 (`create-players`, `player-create-form`)**: manejo inline de `409 Conflict` para teléfono duplicado, documento duplicado y correo duplicado vía `PlayerFormServerErrors` (`serverFieldErrors` input + error `serverConflict` en el control correspondiente), con limpieza automática al editar el campo afectado y mensajes inline contextuales en `form-field`.
+  - **TAM-6 (`player-create-form`, `create-players`, `details-player`)**: agregados `rankingPoints` (entero `>= 0`) y `lastUpdate` (fecha de verificación con validador `optionalValidDateValidator`) en el `FormArray` multi-categoría, envío de `tennisCategories` (junto con `tennisCategoriesKeys`) en create/update, precarga en edición y visualización de `Verificado: dd/MM/yyyy` (fallback `—`) junto a `<N> pts` (`tabular-nums`) en `details-player.html` sin añadir CSS a `details-player.css`.
+  - **TAM-15 (`FinancesService`, `AccountDetails`)**: agregado `getAccountStatement(accountKey, filters)` consumiendo `GET /finances/accounts/:accountKey/statement` y pestaña **Libro Diario** cronológica (fecha, tipo, concepto/descripción, monto USD, saldo resultante, estado) con `.ui-table-scroll`, `tabular-nums`, `<app-empty-state>` y recarga al cambiar período o mutar cargos/pagos, sin añadir CSS a `account-details.css`.
+  - **TAM-13 (`AdminPendingMatches`, `TournamentsService`, `app.routes.ts`, `backoffice-sidebar`)**: nueva vista global `/backoffice/tournaments/pending-matches` (registrada antes de `tournaments/:id`, `permissionGuard('tournaments:read')`) consumiendo `GET /tournaments/admin/pending-matches`, KPIs, filtro por torneo (preservando facetas completas), filtros de estado, distinción visual entre **Pendiente**, **Por confirmar** y **En disputa**, edición directa reutilizando `MatchResultModal` condicionada a `matches:update` y enlace en `backoffice-sidebar`.
+  - **Pruebas Vitest**: ampliadas/creadas 6 suites (`create-players.spec.ts`, `player-create-form.spec.ts`, `details-player.spec.ts`, `account-details.spec.ts`, `admin-pending-matches.spec.ts`, `backoffice-sidebar.spec.ts`).
+- **Verificación y SQA**:
+  - `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`: exit `0` (`0` errores).
+  - `npx.cmd ng build --configuration development`: exit `0` (`0` errores, `0` warnings `anyComponentStyle > 4.00 kB`, 6 rutas SSR prerenderizadas).
+  - `npx.cmd ng test --watch=false --include=...` (6 suites afectadas): **`6/6` suites, `32/32` tests PASSED**.
+- **Pendientes / Bloqueos**: Sin push directo a `dev`/`main`; pendiente revisión y PR hacia `dev`. Los cambios locales previos en `chore/deploy-docs-update` quedaron resguardados en `git stash`.
+
+---
+
+## 2027-01-02 — [TAM-6] Migración de contrato `rankingPosition` → `rankingPoints` y `lastUpdate` opcional
+- **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back`)
+- **Rama / PR**: `fix/TAM-6-ranking-points-contract` (desde `dev`, sin push directo a `dev`/`main`)
+- **Spec / Diseño**: Alineación con `tamanaco-back` (`feature/TAM-4-5-6-player-validations-ranking`)
+- **Cambios realizados**:
+  - **Modelos**:
+    - `src/app/shared/models/player.model.ts`: `PlayerTennisCategoryRelation.rankingPosition` → `rankingPoints`, `lastUpdate?: string | null`, y agregado `tennisCategories?` opcional en `CreatePlayerPayload` (conservando `tennisCategoriesKeys`).
+    - `src/app/shared/models/player-portal.model.ts`: `DirectoryTennisCategory` y `MyPlayerProfile.playerTennisCategories` actualizados a `rankingPoints` + `lastUpdate?: string | null`.
+    - `src/app/features/tournaments/models/tournament.model.ts`: `ParticipationPlayerInfo`, `StandingRow` y `ParticipantTournamentStats.players[]` actualizados a `rankingPoints: number | null`.
+  - **Templates HTML**: actualizados `details-player.html`, `portal-player-detail.html`, `portal-profile.html`, `global-standings-table.html` y `participant-stats-modal.html` para mostrar puntos (`<N> pts`, sin `#`) y copy actualizado en `portal-profile.html` ("puntos de ranking").
+  - **Tests Vitest**: actualizados los 13 archivos `.spec.ts` afectados (`player-self-profile`, `portal-directory`, `portal-profile`, `portal-tournament-detail`, `player-create-form`, `details-player`, `global-standings-table`, `groups-board`, `match-flyer-modal`, `participant-stats-modal`, `replace-participant-modal`, `stage-wizard-modal`, `match-flyer-renderer.util`).
+- **Verificación y SQA**:
+  - Búsqueda remanentes `rankingPosition` en `src/`: **0 referencias**.
+  - `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`: exit `0` (`0` errores).
+  - `npx.cmd ng build --configuration development`: exit `0` (**`0` errores, `0` warnings**, incl. eliminados los 3 avisos `NG8102` por `?? 0` redundante; 6 rutas prerenderizadas).
+  - Vitest (13 suites afectadas): **`13/13` archivos, `48/48` tests PASSED**.
+- **Pendientes / Bloqueos**: Abrir PR desde `fix/TAM-6-ranking-points-contract` hacia `dev` coordinado con el PR de `tamanaco-back` (`TAM-4/5/6`).
+
+---
+
+## 2027-01-02 — [P-TAM-1] Sesión 1 — TAM-1, TAM-3, TAM-10 y TAM-12
+- **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back` ni `tamanaco-app`)
+- **Rama / Commits**: `feature/P-TAM-1-session-1` (desde `dev`):
+  - `136e09d` — `fix(players): normalize identity document search in players-table (TAM-1)`
+  - `d23e85b` — `fix(portal): hide movement reference and rename column header to Tipo (TAM-3)`
+  - `fc62497` — `feat(portal): reorder tournament detail tabs with Mis Partidos default for enrolled players (TAM-10)`
+  - `b250525` — `feat(accounts): prefill activate-player temporary password from identity document (TAM-12)`
+- **Spec / Diseño**: Plan aprobado P-TAM-1 (Sesión 1)
+- **Cambios realizados**:
+  - **TAM-1 (`players-table`)**: actualizado `PlayerTable` (`docType`, `docNumber: string | null`, `emails: string[] | null`) en `src/app/shared/models/player.model.ts`; agregado `globalFilterFn` case-insensitive que ignora `-`, `.` y espacios para cédula manteniendo búsqueda por nombre, correo, categorías y club; reinicio de paginación al buscar; placeholder actualizado a `"Buscar por nombre, cédula o correo..."`; `<app-empty-state>` preservado; suite `players-table.spec.ts` corregida y ampliada.
+  - **TAM-3 (`portal-account.html`)**: encabezado `Tipo / Ref.` cambiado a `Tipo` y removido `m.reference` de la celda (solo muestra `Cargo` / `Pago`, manteniendo `track` y el resto intactos); agregado test en `portal-account.spec.ts`.
+  - **TAM-10 (`portal-tournament-detail`)**: reordenadas pestañas a `Mis Partidos → Grupos → Tabla General → Llaves → Inscritos`, con `Mis Partidos` como pestaña inicial para jugadores inscritos y `Grupos` para no inscritos (con `@else if (activeTab() === 'my-matches')`); tests agregados en `portal-tournament-detail.spec.ts`.
+  - **TAM-12 (`AccountActionModal`)**: en modo `activate-player`, pre-rellenado de `password` y `confirmPassword` con `type + docNumber` real (editable; vacío con placeholder si no tiene documento; sin `mustChangePassword`), manteniendo `Validators.minLength(8)` / `@MinLength(8)` en backend y mostrando aviso inline `.alert.alert-warning` si el documento tiene menos de 8 caracteres; 3 tests agregados en `account-action-modal.spec.ts`.
+- **Verificación y SQA**:
+  - `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`: exit `0` (`0` errores).
+  - `npx.cmd ng build --configuration development`: exit `0` (`0` warnings `anyComponentStyle > 4.00 kB`, 6 rutas prerenderizadas).
+  - `npx.cmd ng test --watch=false --include=...` (4 suites afectadas): **`4/4` archivos, `18/18` tests PASSED** (`portal-account`: 2, `players-table`: 4, `account-action-modal`: 7, `portal-tournament-detail`: 5).
+- **Pendientes / Bloqueos**: Sin push directo a `dev`/`main`; pendiente revisión/PR hacia `dev`. Los cambios previos sin commitear en `chore/deploy-docs-update` quedaron resguardados en `git stash`.
+
+---
+
 ## 2027-01-01 — [CI/CD] Guía de despliegue en Vercel actualizada a estructura en raíz (`tamanaco-front`)
 - **Equipo / Fase**: Equipo 5 — Despliegue y CI/CD (`team-5-deploy`)
 - **Rama / PR**: `chore/deploy-docs-update` (desde `dev`)

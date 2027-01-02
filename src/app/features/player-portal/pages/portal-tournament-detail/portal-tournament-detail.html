@@ -41,9 +41,11 @@
       </header>
 
       <nav class="ui-tabs" role="tablist">
-        <button type="button" class="ui-tab" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
-          Inscritos ({{ d.participations.length }})
-        </button>
+        @if (d.isEnrolled) {
+          <button type="button" class="ui-tab" [class.active]="activeTab() === 'my-matches'" (click)="activeTab.set('my-matches')">
+            Mis Partidos ({{ d.myMatches.length }})
+          </button>
+        }
         <button type="button" class="ui-tab" [class.active]="activeTab() === 'groups'" (click)="activeTab.set('groups')">
           Grupos
         </button>
@@ -53,11 +55,9 @@
         <button type="button" class="ui-tab" [class.active]="activeTab() === 'brackets'" (click)="activeTab.set('brackets')">
           Llaves
         </button>
-        @if (d.isEnrolled) {
-          <button type="button" class="ui-tab" [class.active]="activeTab() === 'my-matches'" (click)="activeTab.set('my-matches')">
-            Mis Partidos ({{ d.myMatches.length }})
-          </button>
-        }
+        <button type="button" class="ui-tab" [class.active]="activeTab() === 'inscriptions'" (click)="activeTab.set('inscriptions')">
+          Inscritos ({{ d.participations.length }})
+        </button>
       </nav>
 
       @if (activeTab() === 'inscriptions') {
@@ -331,7 +331,7 @@
             }
           </div>
         }
-      } @else {
+      } @else if (activeTab() === 'my-matches') {
         <section class="ui-card stages-stack">
           <h2 class="ui-section-title">Mis partidos en este torneo</h2>
           @for (m of d.myMatches; track m.matchKey) {
