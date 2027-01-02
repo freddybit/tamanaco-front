@@ -21,6 +21,25 @@
 
 ---
 
+## 2027-01-02 — [TAM-17] Categoría Tamanaco obligatoria en formulario y ficha de jugador (`tamanaco-front`)
+- **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back` ni `tamanaco-app`)
+- **Rama / PR**: `feature/TAM-17-tamanaco-category-ui` (desde `dev`, sin push directo a `dev`/`main`)
+- **Spec / Diseño**: Alineado con el contrato real de `TAM-16` en `tamanaco-back` (`GET /tamanaco-categories`, `POST/PATCH /players` y respuesta de jugador).
+- **Cambios realizados**:
+  - **Modelos (`src/app/shared/models/`)**: creado `tamanaco-category.model.ts` (`TamanacoCategoryItem`); agregados `tamanacoCategoryKey` y `tamanacoCategory` en `Player`, `DirectoryPlayerSummary` y `MyPlayerProfile`, y `tamanacoCategoryKey: number` obligatorio en `CreatePlayerPayload`.
+  - **Servicio (`src/app/shared/services/tamanaco-category.service.ts`)**: `TamanacoCategoriesService` (`findAll()` ordenado defensivamente por `weight ASC, tamanacoCategoryKey ASC` y `getOptions()` mapeado a `SelectOption[]`).
+  - **UI compartida (`src/app/shared/ui/molecules/select-field/`)**: agregado `errorMessage = input<string>('Selecciona una opción válida')` retrocompatible.
+  - **Formulario (`player-create-form`)**: selector obligatorio (`*` rojo, `Validators.required`) de **Categoría Tamanaco** con validación inline `"Debes seleccionar una Categoría Tamanaco"`, precarga de la categoría actual en edición (preservándola vía `upsertOption` incluso si falla el catálogo), estados `loading`/`error` independientes con botón **Reintentar** sin perder datos del formulario y regla compacta `.catalog-error-inline`.
+  - **Ficha (`details-player`)**: badge con `tamanacoCategory.name` en `.hero-tags` y tarjeta **Categoría Tamanaco** (nombre, descripción y `Nivel <weight>`, con fallback `"Sin categoría Tamanaco asignada."`), reutilizando clases existentes sin modificar `details-player.css` (`4031` bytes).
+  - **Pruebas Vitest**: nuevo `tamanaco-category.service.spec.ts` y actualizados `player-create-form.spec.ts`, `create-players.spec.ts` y `details-player.spec.ts`.
+- **Verificación y SQA**:
+  - `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`: exit `0` (`0` errores).
+  - `npx.cmd ng build --configuration development`: exit `0` (`0` errores, `0` warnings `anyComponentStyle > 4.00 kB`, 6 rutas SSR prerenderizadas).
+  - `npx.cmd ng test --watch=false --include=...` (4 suites afectadas): **`4/4` archivos, `20/20` tests PASSED** (`TEST_EXIT=0`).
+- **Pendientes / Bloqueos**: Sin push directo a `dev`/`main`; pendiente revisión y PR hacia `dev`.
+
+---
+
 ## 2027-01-02 — [P-TAM-1] Sesión 6 — TAM-7, TAM-8 y TAM-9 (`tamanaco-front`)
 - **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back` ni `tamanaco-app`)
 - **Rama / PR**: `feature/P-TAM-1-session-6` (desde `dev`, sin push directo a `dev`/`main`)
