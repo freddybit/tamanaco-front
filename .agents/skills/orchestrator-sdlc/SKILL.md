@@ -4,7 +4,7 @@ description: >-
   Master SDLC coordinator for tamanaco-front (Angular 21 Web App). Use when the
   user wants to run a frontend feature, bugfix, or initiative end-to-end across
   the 5 agent teams (Requirements, Design, Implementation + Verification, SQA,
-  Deploy), enforcing Quality Gates, Notion/Git specs, and
+  Deploy), enforcing Quality Gates, Linear/Git specs, and
   BITACORA/PROJECT_CONTEXT logs.
 ---
 

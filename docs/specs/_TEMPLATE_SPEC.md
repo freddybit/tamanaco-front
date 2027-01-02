@@ -3,7 +3,7 @@
 - **Estado**: `Borrador` | `Pendiente Gate 1` | `Aprobado` | `En Implementación` | `Completado`
 - **Fecha**: YYYY-MM-DD
 - **Autor / Equipo**: Equipo 1 — Análisis de Requisitos
-- **Enlace Notion**: `<URL de la página o ticket en Notion>`
+- **Issue Linear**: `<ID y URL del issue en Linear>`
 - **Rama objetivo**: `feature/SPEC-XXX-slug`
 
 ---
@@ -49,5 +49,5 @@ Describe qué necesidad de UX o negocio del Club Tamanaco resuelve esta funciona
 
 ## 8. Preguntas Abiertas y Aprobación (Gate 1)
 - [ ] Todas las ambigüedades resueltas con el Product Owner.
-- [ ] Sincronizado con Notion.
+- [ ] Sincronizado con el issue en Linear.
 - [ ] **Aprobado por el usuario (Gate 1)**.

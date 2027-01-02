@@ -80,6 +80,15 @@
 
 ---
 
+## 2027-01-01 — [CI/CD] Guía de despliegue en Vercel actualizada a estructura en raíz (`tamanaco-front`)
+- **Equipo / Fase**: Equipo 5 — Despliegue y CI/CD (`team-5-deploy`)
+- **Rama / PR**: `chore/deploy-docs-update` (desde `dev`)
+- **Cambios realizados**:
+  - Actualizado [`docs/DEPLOY_CLOUD_RUN_VERCEL.md`](DEPLOY_CLOUD_RUN_VERCEL.md) para reflejar la estructura en raíz (sin `front-tamanaco/` ni `api-tamanaco/`), despliegues automáticos Production (`main`) + Preview/Staging (`dev`/PRs), notas de CORS/CSP y plan de rollback.
+- **Pendientes / Bloqueos**: verificar en Vercel que el proyecto apunte a `freddybit/tamanaco-front` con Root Directory vacío (`./`).
+
+---
+
 ## 2027-01-01 — [REPO-SPLIT] Separación desde monorepo, subida a raíz y adaptación agéntica (`tamanaco-front`)
 - **Equipo / Fase**: Refactor / Infraestructura Agéntica
 - **Rama / PR**: `main` y `dev` (historial completo heredado desde `tamanaco-tennis-management` `ffcbd93`, 238 commits)

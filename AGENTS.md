@@ -16,7 +16,7 @@ Este repositorio contiene **únicamente el cliente web en Angular 21** (Backoffi
 - **Cierre obligatorio (Definition of Done)**: ninguna fase ni feature se cierra sin agregar una entrada en [docs/BITACORA.md](docs/BITACORA.md) (y actualizar [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) si cambió arquitectura, módulos, rutas, design system o deuda técnica).
 
 ## 3. Flujo de Trabajo de los 5 Equipos y Quality Gates
-1. **Equipo 1 — Análisis (`team-1-requirements`)**: Notion ↔ `docs/specs/<ID>-<slug>/spec.md`. **GATE 1 humano obligatorio.**
+1. **Equipo 1 — Análisis (`team-1-requirements`)**: Linear (issues) ↔ `docs/specs/<ID>-<slug>/spec.md`. **GATE 1 humano obligatorio.**
 2. **Equipo 2 — Diseño (`team-2-design`)**: `docs/specs/<ID>-<slug>/design.md` + ADRs en `docs/adr/`. **GATE 2 humano obligatorio.**
 3. **Equipo 3 — Implementación + Verificadores (`team-3-implement` / `team-3-verify`)**: implementación en `src/` + auditoría paralela solo-lectura (`frontend-architecture`, `frontend-contracts-ui`). Itera automáticamente hasta `PASS`.
 4. **Equipo 4 — SQA (`team-4-sqa`)**: pruebas estáticas (`tsc`, `ng build`, seguridad) y dinámicas (Vitest + E2E navegador). Itera automáticamente con Equipo 3 hasta pasar verde.
