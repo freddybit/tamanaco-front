@@ -182,6 +182,16 @@ export const routes: Routes = [
         data: { permissions: ['tournaments:read'] },
       },
       {
+        path: 'tournaments/pending-matches',
+        title: 'Partidos pendientes',
+        loadComponent: () =>
+          import(
+            '../features/tournaments/pages/admin-pending-matches/admin-pending-matches'
+          ).then((m) => m.AdminPendingMatches),
+        canActivate: [permissionGuard],
+        data: { permissions: ['tournaments:read'] },
+      },
+      {
         path: 'tournaments/:id',
         title: 'Detalle de Torneo',
         loadComponent: () =>

@@ -1,5 +1,6 @@
 export type TournamentStatus = 'DRAFT' | 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 export type TournamentModality = 'SINGLES' | 'DOUBLES';
+export type TournamentBranch = 'MALE' | 'FEMALE' | 'MIXED';
 export type StageFormat =
   | 'ROUND_ROBIN'
   | 'SINGLE_ELIMINATION'
@@ -53,6 +54,7 @@ export interface TournamentItem {
   endDate: string | null;
   status: TournamentStatus;
   modality: TournamentModality;
+  branch?: TournamentBranch;
   defaultFee: number;
   logo?: string;
   banner?: string | null;
@@ -78,7 +80,7 @@ export interface ParticipationPlayerInfo {
   fullName: string;
   docNumber: string | null;
   delinquencyStatus: string;
-  rankingPosition: number | null;
+  rankingPoints: number | null;
   photoUrl?: string | null;
 }
 
@@ -215,7 +217,7 @@ export interface StandingRow {
   gamesDiff: number;
   gamesWinPct?: number;
   points: number;
-  rankingPosition: number | null;
+  rankingPoints: number | null;
   manualTiebreakRank: number | null;
   qualified: boolean;
   qualifiedVia?: 'GROUP' | 'BEST_RUNNER_UP' | null;
@@ -288,6 +290,7 @@ export interface PlayerTournamentView {
   tourDescription: string | null;
   status: TournamentStatus;
   modality: TournamentModality;
+  branch?: TournamentBranch;
   startDate: string | null;
   endDate: string | null;
   logo?: string;
@@ -319,12 +322,16 @@ export interface PlayerOption {
   firstLastname: string;
   docNumber?: string | null;
   statusName?: string;
+  sex?: string | null;
+  birthday?: string | null;
 }
 
 export interface PlayerDetailsApiItem {
   profileKey: number;
   firstName: string;
   firstLastname: string;
+  sex?: string | null;
+  birthday?: string | null;
   identityDocument?: { docNumber?: string | null } | null;
   playerStatus?: Array<{
     playerStatusKey?: number;
@@ -427,7 +434,7 @@ export interface ParticipantTournamentStats {
     profileKey: number;
     fullName: string;
     docNumber: string | null;
-    rankingPosition: number | null;
+    rankingPoints: number | null;
   }>;
   totals: {
     played: number;
@@ -558,4 +565,64 @@ export interface TournamentSummaryResponse {
   champion: TournamentSummaryPodiumEntry | null;
   runnerUp: TournamentSummaryPodiumEntry | null;
   closestMatch: TournamentSummaryClosestMatch | null;
+}
+
+export interface AdminPendingMatchSlot {
+  slotNumber: 1 | 2;
+  participationKey: number | null;
+  label: string;
+}
+
+export interface AdminPendingMatchItem {
+  tourKey: number;
+  tourName: string;
+  modality: TournamentModality;
+  branch: string;
+  stageKey: number;
+  stageName: string;
+  roundNumber: number;
+  matchOrder: number;
+  matchKey: number;
+  status: string;
+  isBye: boolean;
+  isWalkover: boolean;
+  isRetired: boolean;
+  scheduledAt: string | null;
+  pitchName: string | null;
+  slot1Label: string;
+  slot2Label: string;
+  slots: AdminPendingMatchSlot[];
+  sets: MatchSetScore[];
+  hasPendingProposal: boolean;
+  proposalStatus: string | null;
+  activeProposal: {
+    proposalKey: number;
+    status: string;
+    proposerSlot: 1 | 2;
+    proposedByName?: string | null;
+    proposedStatus: 'COMPLETED' | 'WALKOVER' | 'RETIRED';
+    proposedWinnerSlot: 1 | 2 | null;
+    proposedSets: MatchSetScore[];
+    disputeReason?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+  } | null;
+}
+
+export interface AdminPendingTournamentFacet {
+  tourKey: number;
+  tourName: string;
+  pendingCount: number;
+  pendingConfirmationCount: number;
+}
+
+export interface AdminPendingMatchesResponse {
+  items: AdminPendingMatchItem[];
+  summary: {
+    total: number;
+    pendingConfirmationCount: number;
+    disputedCount: number;
+    awaitingPlayCount: number;
+  };
+  tournaments: AdminPendingTournamentFacet[];
 }

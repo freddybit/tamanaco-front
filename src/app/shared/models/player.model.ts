@@ -15,8 +15,8 @@ export interface PlayerClubRelation {
 
 export interface PlayerTennisCategoryRelation {
   plaTenCatKey: number;
-  rankingPosition: number;
-  lastUpdate: string;
+  rankingPoints: number;
+  lastUpdate?: string | null;
   player_profileKey: number;
   tennisCategory_catKey: number;
   tennisCategory?: TennisCategory & { ranking?: Ranking };
@@ -99,7 +99,9 @@ export interface PlayerTable {
   sex: string;
   photoOne?: string | null;
   photoOneUrl?: string | null;
-  docNumber?: number[] | null;
+  docType?: string | null;
+  docNumber?: string | null;
+  emails?: string[] | null;
   clubName?: string[] | null;
   categories?: string[] | null;
 }
@@ -125,5 +127,12 @@ export interface CreatePlayerPayload {
       }[]
     | null;
   tennisCategoriesKeys?: number[] | null;
+  tennisCategories?:
+    | {
+        tennisCategory_catKey: number;
+        rankingPoints?: number | null;
+        lastUpdate?: string | null;
+      }[]
+    | null;
   clubsKeys?: number[] | null;
 }

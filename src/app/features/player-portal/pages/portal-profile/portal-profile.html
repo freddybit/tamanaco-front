@@ -129,11 +129,11 @@
 
         <section class="ui-card prof-sec">
           <h2 class="ui-section-title">Categorías y ranking (solo lectura)</h2>
-          <p class="ui-muted small-note">Las categorías y posiciones de ranking son gestionadas por la administración del club.</p>
+          <p class="ui-muted small-note">Las categorías y puntos de ranking son gestionadas por la administración del club.</p>
           <div class="club-chips">
             @for (ptc of p.playerTennisCategories ?? []; track ptc.tennisCategory.catKey) {
               <span class="ui-badge ui-badge-info">
-                {{ ptc.tennisCategory.categoryName }} · #{{ ptc.rankingPosition || 0 }}
+                {{ ptc.tennisCategory.categoryName }} · {{ ptc.rankingPoints }} pts
               </span>
             } @empty {
               <p class="ui-muted">Sin categorías asignadas.</p>

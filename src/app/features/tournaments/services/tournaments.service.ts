@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type {
+  AdminPendingMatchesResponse,
   CategoryOption,
   DeleteStageResponse,
   DeleteTournamentResponse,
@@ -20,6 +21,7 @@ import type {
   StageFormat,
   StageLinkType,
   StageStandings,
+  TournamentBranch,
   TournamentDeleteImpact,
   TournamentDetail,
   TournamentDisputeItem,
@@ -45,12 +47,14 @@ export class TournamentsService {
   findAll(filters?: {
     status?: string;
     modality?: string;
+    branch?: TournamentBranch;
     categoryKey?: number | string;
     search?: string;
   }): Observable<TournamentItem[]> {
     let params = new HttpParams();
     if (filters?.status) params = params.set('status', filters.status);
     if (filters?.modality) params = params.set('modality', filters.modality);
+    if (filters?.branch) params = params.set('branch', filters.branch);
     if (filters?.categoryKey) params = params.set('categoryKey', String(filters.categoryKey));
     if (filters?.search?.trim()) params = params.set('search', filters.search.trim());
     return this.http.get<TournamentItem[]>(this.apiUrl, { params });
@@ -71,6 +75,7 @@ export class TournamentsService {
     endDate?: string | null;
     status?: TournamentStatus;
     modality: TournamentModality;
+    branch?: TournamentBranch;
     defaultFee?: number;
     logo: string;
     banner?: string | null;
@@ -92,6 +97,7 @@ export class TournamentsService {
       endDate: string | null;
       status: TournamentStatus;
       modality: TournamentModality;
+      branch: TournamentBranch;
       defaultFee: number;
       logo: string;
       banner: string | null;
@@ -450,6 +456,16 @@ export class TournamentsService {
 
   getPlayers(): Observable<PlayerDetailsApiItem[]> {
     return this.http.get<PlayerDetailsApiItem[]>(`${environment.apiUrl}/players/details`);
+  }
+
+  getAdminPendingMatches(tourKey?: number): Observable<AdminPendingMatchesResponse> {
+    let params = new HttpParams();
+    if (tourKey != null) {
+      params = params.set('tourKey', String(tourKey));
+    }
+    return this.http.get<AdminPendingMatchesResponse>(`${this.apiUrl}/admin/pending-matches`, {
+      params,
+    });
   }
 
   getTournamentDisputes(

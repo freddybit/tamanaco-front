@@ -12,6 +12,9 @@ import type {
 } from '../../../../shared/models/player-portal.model';
 import { PlayerPortalService } from '../../services/player-portal.service';
 
+export const MIN_RESULT_SETS = 1;
+export const MAX_RESULT_SETS = 5;
+
 @Component({
   selector: 'app-player-match-report-modal',
   standalone: true,
@@ -33,6 +36,9 @@ export class PlayerMatchReportModal {
   readonly closed = output<void>();
   readonly submitted = output<void>();
 
+  readonly maxSets = MAX_RESULT_SETS;
+  readonly minSets = MIN_RESULT_SETS;
+
   readonly resultStatus = signal<MatchProposalResultStatus>('COMPLETED');
   readonly winnerSlot = signal<1 | 2>(1);
   readonly sets = signal<ProposalSetScore[]>([]);
@@ -40,6 +46,12 @@ export class PlayerMatchReportModal {
   readonly errorMessage = signal<string | null>(null);
 
   readonly isEditMode = computed(() => this.editingProposal() !== null);
+
+  readonly statusOptions: Array<{ value: MatchProposalResultStatus; label: string }> = [
+    { value: 'COMPLETED', label: 'Normal' },
+    { value: 'WALKOVER', label: 'W.O.' },
+    { value: 'RETIRED', label: 'Retiro' },
+  ];
 
   readonly winnerPreview = computed(() => {
     const status = this.resultStatus();
@@ -81,7 +93,11 @@ export class PlayerMatchReportModal {
         this.winnerSlot.set(ep.proposedWinnerSlot ?? 1);
         this.sets.set(
           ep.proposedSets?.length
-            ? ep.proposedSets.map((s) => ({ ...s }))
+            ? ep.proposedSets.map((s) => ({
+                ...s,
+                tieBreak: Boolean(s.tieBreak && !s.superTieBreak),
+                superTieBreak: Boolean(s.superTieBreak),
+              }))
             : [
                 { setNumber: 1, gamesPlayerOne: 6, gamesPlayerTwo: 0, tieBreak: false, superTieBreak: false },
                 { setNumber: 2, gamesPlayerOne: 6, gamesPlayerTwo: 0, tieBreak: false, superTieBreak: false },
@@ -98,11 +114,37 @@ export class PlayerMatchReportModal {
     });
   }
 
+  selectStatus(status: MatchProposalResultStatus): void {
+    this.resultStatus.set(status);
+    this.errorMessage.set(null);
+  }
+
   onSetChange(): void {
+    this.errorMessage.set(null);
     this.sets.update((list) => list.map((s) => ({ ...s })));
   }
 
+  onTieBreakToggle(idx: number, checked: boolean): void {
+    this.errorMessage.set(null);
+    this.sets.update((list) =>
+      list.map((s, i) =>
+        i === idx ? { ...s, tieBreak: checked, superTieBreak: checked ? false : s.superTieBreak } : { ...s },
+      ),
+    );
+  }
+
+  onSuperTieBreakToggle(idx: number, checked: boolean): void {
+    this.errorMessage.set(null);
+    this.sets.update((list) =>
+      list.map((s, i) =>
+        i === idx ? { ...s, superTieBreak: checked, tieBreak: checked ? false : s.tieBreak } : { ...s },
+      ),
+    );
+  }
+
   addSet(): void {
+    if (this.sets().length >= this.maxSets) return;
+    this.errorMessage.set(null);
     this.sets.update((list) => [
       ...list,
       {
@@ -116,6 +158,8 @@ export class PlayerMatchReportModal {
   }
 
   removeSet(idx: number): void {
+    if (this.sets().length <= this.minSets) return;
+    this.errorMessage.set(null);
     this.sets.update((list) =>
       list.filter((_, i) => i !== idx).map((s, i) => ({ ...s, setNumber: i + 1 })),
     );
@@ -141,7 +185,15 @@ export class PlayerMatchReportModal {
           return;
         }
         const hasTb = Boolean(s.tieBreak || s.superTieBreak);
-        if (hasTb && (s.tiePlayerOne == null || s.tiePlayerTwo == null || s.tiePlayerOne < 0 || s.tiePlayerTwo < 0)) {
+        if (
+          hasTb &&
+          (s.tiePlayerOne == null ||
+            s.tiePlayerTwo == null ||
+            !Number.isInteger(Number(s.tiePlayerOne)) ||
+            !Number.isInteger(Number(s.tiePlayerTwo)) ||
+            Number(s.tiePlayerOne) < 0 ||
+            Number(s.tiePlayerTwo) < 0)
+        ) {
           this.errorMessage.set(`Indica ambos puntajes de tie-break en el set ${s.setNumber}.`);
           return;
         }

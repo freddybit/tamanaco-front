@@ -2,6 +2,7 @@ import type {
   GlobalStandingsResponse,
   MatchNode,
   StageStandings,
+  TournamentBranch,
   TournamentGraph,
   TournamentModality,
   TournamentStatus,
@@ -16,7 +17,8 @@ export interface DirectoryTennisCategory {
   catKey: number;
   categoryName: string;
   rankingName: string | null;
-  rankingPosition: number;
+  rankingPoints: number;
+  lastUpdate?: string | null;
 }
 
 export interface DirectoryStats {
@@ -58,6 +60,7 @@ export interface PortalTournamentSummary {
   tourDescription: string | null;
   status: TournamentStatus;
   modality: TournamentModality;
+  branch?: TournamentBranch;
   startDate: string | null;
   endDate: string | null;
   logo: string;
@@ -136,7 +139,8 @@ export interface MyPlayerProfile {
   }>;
   playerClubs?: Array<{ club: { clubKey: number; clubName: string } }>;
   playerTennisCategories?: Array<{
-    rankingPosition: number;
+    rankingPoints: number;
+    lastUpdate?: string | null;
     tennisCategory: {
       catKey: number;
       categoryName: string;
@@ -304,4 +308,20 @@ export interface CreateMatchProposalPayload {
 export interface DisputeMatchProposalPayload {
   disputeReason: string;
   counterResult?: CreateMatchProposalPayload;
+}
+
+export interface PortalUpcomingMatchItem {
+  tourKey: number;
+  tourName: string;
+  modality: TournamentModality;
+  stageName: string;
+  roundNumber: number;
+  matchKey: number;
+  status: 'PENDING' | 'IN_PROGRESS';
+  mySlot: 1 | 2;
+  slot1Label: string;
+  slot2Label: string;
+  scheduledAt: string | null;
+  pitchName: string | null;
+  hasBothSlots: boolean;
 }

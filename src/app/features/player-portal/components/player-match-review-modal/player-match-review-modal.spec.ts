@@ -4,7 +4,7 @@ import { ToastService } from '../../../../shared/services/toast.service';
 import { PlayerPortalService } from '../../services/player-portal.service';
 import { PlayerMatchReviewModal } from './player-match-review-modal';
 
-describe('PlayerMatchReviewModal (SPEC-040)', () => {
+describe('PlayerMatchReviewModal (SPEC-040 / TAM-9)', () => {
   let fixture: ComponentFixture<PlayerMatchReviewModal>;
   let component: PlayerMatchReviewModal;
   const confirmMatchProposal = vi.fn().mockReturnValue(of({ proposal: {}, officialResult: {} }));
@@ -57,7 +57,7 @@ describe('PlayerMatchReviewModal (SPEC-040)', () => {
     expect(confirmMatchProposal).toHaveBeenCalledWith(1, 50);
   });
 
-  it('requires dispute reason and sends optional counter-score', () => {
+  it('requires dispute reason and validates optional counter-score before sending', () => {
     component.disputeMode.set(true);
     fixture.detectChanges();
 
@@ -67,6 +67,14 @@ describe('PlayerMatchReviewModal (SPEC-040)', () => {
 
     component.disputeReason.set('Fue 4-6');
     component.includeCounter.set(true);
+
+    // Tied set without TB should fail validation
+    component.counterSets.set([{ setNumber: 1, gamesPlayerOne: 6, gamesPlayerTwo: 6 }]);
+    component.submitDispute();
+    expect(disputeMatchProposal).not.toHaveBeenCalled();
+    expect(component.errorMessage()).toContain('empatado');
+
+    // Valid counter score succeeds
     component.counterSets.set([{ setNumber: 1, gamesPlayerOne: 4, gamesPlayerTwo: 6 }]);
     component.submitDispute();
     expect(disputeMatchProposal).toHaveBeenCalledWith(
@@ -80,5 +88,15 @@ describe('PlayerMatchReviewModal (SPEC-040)', () => {
         }),
       }),
     );
+  });
+
+  it('enforces mutual exclusion between TB and STB in counter-score sets', () => {
+    component.onCounterTieBreakToggle(0, true);
+    expect(component.counterSets()[0].tieBreak).toBe(true);
+    expect(component.counterSets()[0].superTieBreak).toBe(false);
+
+    component.onCounterSuperTieBreakToggle(0, true);
+    expect(component.counterSets()[0].superTieBreak).toBe(true);
+    expect(component.counterSets()[0].tieBreak).toBe(false);
   });
 });

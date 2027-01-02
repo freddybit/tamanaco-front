@@ -11,6 +11,7 @@ describe('AccountDetails (SPEC-026)', () => {
   let fixture: ComponentFixture<AccountDetails>;
   let financesServiceMock: {
     getAccountById: ReturnType<typeof vi.fn>;
+    getAccountStatement: ReturnType<typeof vi.fn>;
     getProducts: ReturnType<typeof vi.fn>;
     getPaymentMethods: ReturnType<typeof vi.fn>;
     getAvailableParticipations: ReturnType<typeof vi.fn>;
@@ -80,6 +81,69 @@ describe('AccountDetails (SPEC-026)', () => {
               allocatedAmount: 54.27,
               unallocatedAmount: 0,
               allocations: [],
+            },
+          ],
+        }),
+      ),
+      getAccountStatement: vi.fn().mockReturnValue(
+        of({
+          generatedAt: '2026-12-10T12:00:00Z',
+          account: {
+            accountKey: 1,
+            accountNumber: 100010,
+            statusAccount: 'ACTIVE',
+            balance: -45.73,
+            creditLimit: 0,
+            availableCredit: 0,
+            currency: 'USD',
+            lastPaymentDate: '2026-12-05T12:00:00Z',
+            lastChargeDate: '2026-12-01T12:00:00Z',
+            createdAt: '2026-11-01T12:00:00Z',
+            updatedAt: '2026-12-05T12:00:00Z',
+            player_profileKey: 10,
+          },
+          player: {
+            profileKey: 10,
+            fullName: 'Carlos Mendoza',
+            docNumber: '28100201',
+            docType: 'V',
+            clubs: [],
+          },
+          delinquencyStatus: 'Moroso',
+          totalPending: 45.73,
+          period: {
+            fromDate: null,
+            toDate: null,
+            openingBalance: 0,
+            closingBalance: -45.73,
+            totalChargesInPeriod: 100,
+            totalPaymentsInPeriod: 54.27,
+            cancelledChargesCount: 0,
+          },
+          charges: [],
+          payments: [],
+          movements: [
+            {
+              date: '2026-12-01T12:00:00Z',
+              type: 'CHARGE',
+              reference: 'Cargo #1',
+              description: 'Mensualidad diciembre',
+              originLabel: 'Producto',
+              debitUsd: 100,
+              creditUsd: 0,
+              runningBalance: -100,
+              status: 'Pendiente',
+            },
+            {
+              date: '2026-12-05T12:00:00Z',
+              type: 'PAYMENT',
+              reference: 'Pago #5',
+              description: 'Pago recibido: €50.00 (EUR · tasa 1.0854)',
+              originLabel: 'Efectivo',
+              debitUsd: 0,
+              creditUsd: 54.27,
+              runningBalance: -45.73,
+              status: 'Aplicado',
             },
           ],
         }),
@@ -238,5 +302,34 @@ describe('AccountDetails (SPEC-026)', () => {
     createSpy.mockRestore();
     revokeSpy.mockRestore();
     clickSpy.mockRestore();
+  });
+
+  it('TAM-15: renders chronological Libro Diario tab with movements and empty state', () => {
+    expect(financesServiceMock.getAccountStatement).toHaveBeenCalledWith(1, {
+      fromDate: undefined,
+      toDate: undefined,
+    });
+
+    component.activeTab.set('ledger');
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Libro Diario (2)');
+    expect(text).toContain('Mensualidad diciembre');
+    expect(text).toContain('-$100.00');
+    expect(text).toContain('+$54.27');
+    expect(text).toContain('-$45.73');
+    expect(text).toContain('Cargo');
+    expect(text).toContain('Pago');
+
+    financesServiceMock.getAccountStatement.mockReturnValueOnce(
+      of({
+        ...component.statement()!,
+        movements: [],
+      }),
+    );
+    component.applyPeriodPreset('this_month');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Sin movimientos registrados');
   });
 });

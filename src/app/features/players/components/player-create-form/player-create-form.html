@@ -62,6 +62,7 @@
           [control]="getControl('identityDocuments.docNumber')"
           [required]="true"
           placeholder="Ej. 20123456"
+          [errorMessage]="getControlErrorMessage(getControl('identityDocuments.docNumber'), 'Ingresa un número de documento válido')"
         />
       </div>
     </fieldset>
@@ -141,6 +142,7 @@
               [control]="getEmailControl($index, 'address')"
               [required]="true"
               placeholder="carlos.mendoza@gmail.com"
+              [errorMessage]="getControlErrorMessage(getEmailControl($index, 'address'), 'Correo electrónico inválido')"
             />
           </div>
 
@@ -191,6 +193,7 @@
               [control]="getPhoneControl($index, 'phoneNumber')"
               [required]="true"
               placeholder="1234567"
+              [errorMessage]="getControlErrorMessage(getPhoneControl($index, 'phoneNumber'), 'Número de teléfono inválido')"
             />
           </div>
           @if (phones.length > 1) {
@@ -266,49 +269,69 @@
 
       @for (catGroup of categories.controls; track $index) {
         <div class="category-row-card">
-          <div class="grid-2 flex-grow">
-            <div class="field-with-action">
-              <select-field
-                [id]="'rankingKey-' + $index"
-                label="Ranking"
-                [control]="getCategoryRankingControl($index)"
-                [options]="rankingOptions()"
-                [required]="true"
-                placeholder="Selecciona ranking..."
-              />
-              @if (canCreateCatalogCategory()) {
-                <button
-                  type="button"
-                  class="btn-inline-add"
-                  (click)="openRankingModal($index)"
-                  [attr.aria-label]="'Nuevo ranking para la fila ' + ($index + 1)"
-                >
-                  <app-icon name="plus" [size]="13" />
-                  <span>Nuevo ranking</span>
-                </button>
-              }
+          <div class="category-fields flex-grow">
+            <div class="grid-2">
+              <div class="field-with-action">
+                <select-field
+                  [id]="'rankingKey-' + $index"
+                  label="Ranking"
+                  [control]="getCategoryRankingControl($index)"
+                  [options]="rankingOptions()"
+                  [required]="true"
+                  placeholder="Selecciona ranking..."
+                />
+                @if (canCreateCatalogCategory()) {
+                  <button
+                    type="button"
+                    class="btn-inline-add"
+                    (click)="openRankingModal($index)"
+                    [attr.aria-label]="'Nuevo ranking para la fila ' + ($index + 1)"
+                  >
+                    <app-icon name="plus" [size]="13" />
+                    <span>Nuevo ranking</span>
+                  </button>
+                }
+              </div>
+
+              <div class="field-with-action">
+                <select-field
+                  [id]="'categoryKey-' + $index"
+                  label="Categoría Asignada"
+                  [control]="getCategoryValueControl($index)"
+                  [options]="getCategoryOptionsForRow($index)"
+                  [required]="true"
+                  placeholder="Selecciona categoría..."
+                />
+                @if (canCreateCatalogCategory()) {
+                  <button
+                    type="button"
+                    class="btn-inline-add"
+                    (click)="openCategoryModal($index)"
+                    [attr.aria-label]="'Nueva categoría para la fila ' + ($index + 1)"
+                  >
+                    <app-icon name="plus" [size]="13" />
+                    <span>Nueva categoría</span>
+                  </button>
+                }
+              </div>
             </div>
 
-            <div class="field-with-action">
-              <select-field
-                [id]="'categoryKey-' + $index"
-                label="Categoría Asignada"
-                [control]="getCategoryValueControl($index)"
-                [options]="getCategoryOptionsForRow($index)"
-                [required]="true"
-                placeholder="Selecciona categoría..."
+            <div class="grid-2">
+              <form-field
+                [id]="'rankingPoints-' + $index"
+                label="Puntos de ranking"
+                type="number"
+                [control]="getCategoryPointsControl($index)"
+                placeholder="0"
+                [errorMessage]="getControlErrorMessage(getCategoryPointsControl($index), 'Ingresa un entero mayor o igual a 0')"
               />
-              @if (canCreateCatalogCategory()) {
-                <button
-                  type="button"
-                  class="btn-inline-add"
-                  (click)="openCategoryModal($index)"
-                  [attr.aria-label]="'Nueva categoría para la fila ' + ($index + 1)"
-                >
-                  <app-icon name="plus" [size]="13" />
-                  <span>Nueva categoría</span>
-                </button>
-              }
+              <form-field
+                [id]="'lastUpdate-' + $index"
+                label="Fecha de verificación"
+                type="date"
+                [control]="getCategoryLastUpdateControl($index)"
+                [errorMessage]="getControlErrorMessage(getCategoryLastUpdateControl($index), 'Ingresa una fecha válida')"
+              />
             </div>
           </div>
 

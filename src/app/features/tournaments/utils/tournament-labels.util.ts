@@ -5,6 +5,7 @@ import type {
   StageLinkType,
   StageStatus,
   TiebreakerCriterion,
+  TournamentBranch,
   TournamentModality,
   TournamentStatus,
   TournamentTemplateType,
@@ -23,6 +24,63 @@ export const MODALITY_LABELS: Record<TournamentModality, string> = {
   SINGLES: 'Singles',
   DOUBLES: 'Dobles',
 };
+
+export const TOURNAMENT_BRANCH_LABELS: Record<TournamentBranch, string> = {
+  MALE: 'Masculino',
+  FEMALE: 'Femenino',
+  MIXED: 'Mixto',
+};
+
+export function normalizePlayerSex(sex?: string | null): 'MALE' | 'FEMALE' | null {
+  const value = (sex ?? '').trim().toUpperCase();
+  if (value === 'M' || value === 'MASCULINO' || value === 'MALE') return 'MALE';
+  if (value === 'F' || value === 'FEMENINO' || value === 'FEMALE') return 'FEMALE';
+  return null;
+}
+
+export function isPlayerCompatibleWithBranch(
+  branch: TournamentBranch | string | null | undefined,
+  sex?: string | null,
+): boolean {
+  const normalizedBranch = (branch ?? 'MIXED').trim().toUpperCase();
+  if (normalizedBranch === 'MIXED' || normalizedBranch === '') return true;
+  const normalizedSex = normalizePlayerSex(sex);
+  if (normalizedBranch === 'MALE') return normalizedSex === 'MALE';
+  if (normalizedBranch === 'FEMALE') return normalizedSex === 'FEMALE';
+  return true;
+}
+
+export function calculatePlayerAge(
+  birthday?: string | null,
+  referenceDate: Date = new Date(),
+): number | null {
+  if (!birthday) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthday.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const checkDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    checkDate.getUTCFullYear() !== year ||
+    checkDate.getUTCMonth() !== month - 1 ||
+    checkDate.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  const refYear = referenceDate.getUTCFullYear();
+  const refMonth = referenceDate.getUTCMonth() + 1;
+  const refDay = referenceDate.getUTCDate();
+
+  let age = refYear - year;
+  if (refMonth < month || (refMonth === month && refDay < day)) {
+    age -= 1;
+  }
+  return age < 0 ? null : age;
+}
 
 export const STAGE_FORMAT_LABELS: Record<StageFormat, string> = {
   ROUND_ROBIN: 'Grupos (Round-Robin)',
@@ -213,10 +271,22 @@ export function splitDoublesPreview(amount: number): [number, number] {
   return [(half + rem) / 100, half / 100];
 }
 
-export function formatSetSummary(sets: Array<{ gamesPlayerOne: number; gamesPlayerTwo: number; tieBreak?: boolean; tiePlayerOne?: number | null; tiePlayerTwo?: number | null }>): string {
+export function formatSetSummary(
+  sets: Array<{
+    gamesPlayerOne: number;
+    gamesPlayerTwo: number;
+    tieBreak?: boolean;
+    superTieBreak?: boolean;
+    tiePlayerOne?: number | null;
+    tiePlayerTwo?: number | null;
+  }>,
+): string {
   if (!sets || sets.length === 0) return '';
   return sets
     .map((s) => {
+      if (s.superTieBreak && s.tiePlayerOne != null && s.tiePlayerTwo != null) {
+        return `${s.tiePlayerOne}-${s.tiePlayerTwo}`;
+      }
       const base = `${s.gamesPlayerOne}-${s.gamesPlayerTwo}`;
       if (s.tieBreak && s.tiePlayerOne != null && s.tiePlayerTwo != null) {
         return `${base}(${Math.min(s.tiePlayerOne, s.tiePlayerTwo)})`;

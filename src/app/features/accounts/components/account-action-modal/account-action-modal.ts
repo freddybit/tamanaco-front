@@ -124,6 +124,13 @@ export class AccountActionModal {
     );
   });
 
+  readonly shortDocumentPasswordWarning = computed<boolean>(() => {
+    const st = this.state();
+    if (st.mode !== 'activate-player') return false;
+    const pwd = this.buildDefaultPlayerPassword(st.player);
+    return pwd.length > 0 && pwd.length < 8;
+  });
+
   readonly modalTitle = computed(() => {
     switch (this.state().mode) {
       case 'create-staff':
@@ -175,7 +182,12 @@ export class AccountActionModal {
         this.selectedRoles.set(['STAFF']);
       } else if (st.mode === 'activate-player') {
         const defaultEmail = st.player?.emails?.[0]?.address ?? '';
-        this.credentialsForm.reset({ email: defaultEmail, password: '', confirmPassword: '' });
+        const defaultPassword = this.buildDefaultPlayerPassword(st.player);
+        this.credentialsForm.reset({
+          email: defaultEmail,
+          password: defaultPassword,
+          confirmPassword: defaultPassword,
+        });
         this.selectedRoles.set(['PLAYER']);
       } else if (st.mode === 'edit-roles') {
         this.selectedRoles.set([...(st.profile?.roles ?? [])]);
@@ -229,6 +241,15 @@ export class AccountActionModal {
   onSelfConfirmChange(event: Event): void {
     const target = event.target as HTMLInputElement;
     this.selfConfirmChecked.set(target.checked);
+  }
+
+  private buildDefaultPlayerPassword(player?: UnlinkedPlayer): string {
+    const doc = player?.identityDocument;
+    if (!doc) return '';
+    const type = (doc.type ?? '').trim();
+    const num = (doc.docNumber ?? '').trim();
+    if (!num) return '';
+    return `${type}${num}`;
   }
 
   private extractError(err: unknown, fallback: string): string {

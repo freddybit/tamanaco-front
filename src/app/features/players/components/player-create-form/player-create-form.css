@@ -12,6 +12,7 @@
 @media (max-width:480px){.phone-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.phone-grid>:last-child{grid-column:1/-1}}
 .dynamic-row{display:flex;align-items:flex-end;gap:.5rem;min-width:0}
 .category-row-card{display:flex;align-items:flex-start;gap:.55rem;padding:.75rem;border:1px solid var(--border-color);border-radius:var(--radius-md);background:var(--bg-surface)}
+.category-fields{display:flex;flex-direction:column;gap:.75rem}
 .category-remove-btn{margin-top:1.45rem}
 .flex-grow{flex:1;min-width:0}
 .field-with-action{display:flex;flex-direction:column;gap:.35rem;min-width:0}

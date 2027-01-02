@@ -14,3 +14,4 @@
 .rev-num{width:56px;padding:4px 6px;text-align:center;font-variant-numeric:tabular-nums}
 .rev-tb{width:100%;display:flex;align-items:center;gap:6px}
 .rev-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+@media(max-width:480px){.rev-actions{flex-direction:column-reverse;align-items:stretch}}

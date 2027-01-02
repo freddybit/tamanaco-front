@@ -19,7 +19,10 @@ import type {
   UpdateMyPasswordPayload,
   UpdateMyPlayerProfilePayload,
 } from '../../../shared/models/player-portal.model';
-import type { ParticipantTournamentStats } from '../../tournaments/models/tournament.model';
+import type {
+  ParticipantTournamentStats,
+  PlayerTournamentView,
+} from '../../tournaments/models/tournament.model';
 
 export interface SimpleClubOption {
   clubKey: number;
@@ -92,6 +95,10 @@ export class PlayerPortalService {
 
   getMyTournaments(): Observable<PortalTournamentSummary[]> {
     return this.http.get<PortalTournamentSummary[]>(`${this.apiUrl}/tournaments/portal/my`);
+  }
+
+  getMyTournamentsDetailed(): Observable<PlayerTournamentView[]> {
+    return this.http.get<PlayerTournamentView[]>(`${this.apiUrl}/tournaments/my-tournaments`);
   }
 
   getExploreTournaments(filters?: {
