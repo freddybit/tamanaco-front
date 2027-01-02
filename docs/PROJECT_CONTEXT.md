@@ -15,7 +15,7 @@ Este repositorio es un **consumidor estricto** de la API REST en `tamanaco-back`
 | **Aplicación Web** | `src/` + `public/` (raíz) | Angular 21 (standalone, signals, SSR configurado, TanStack Table) | Operativo en 7 features |
 | **Sistema de Diseño** | `src/styles.css` + `src/app/shared/ui/` | Tokens CSS `.ui-*`, `<app-icon>` (iconos Lucide inline SSR-safe), `<app-skeleton>`, `<app-empty-state>`, `<app-error-state>`, `ToastService` | `SPEC-030` + responsive móvil + *bottom-sheet* modales |
 | **Pruebas** | `src/**/*.spec.ts` | Vitest (`ng test`) | Línea base: **75/77 suites / 201/203 tests** (2 fallos preexistentes `app.spec.ts`, `players-table.spec.ts`) |
-| **Orquestación Agentes** | `.agents/` + `AGENTS.md` | 5 equipos SDLC + `run_workflow` (Python) + Notion/GitHub | Configurado para `tamanaco-front` |
+| **Orquestación Agentes** | `.agents/` + `AGENTS.md` | 5 equipos SDLC + `run_workflow` (Python) + Linear/GitHub | Configurado para `tamanaco-front` |
 | **CI/CD & Hosting** | `.github/workflows/ci.yml` + `vercel.json` | GitHub Actions + Vercel (HTTP headers + CSP) | Configurado en la raíz |
 
 ## 3. Estado Actual de Módulos (`src/app/features/`)
@@ -34,9 +34,10 @@ Este repositorio es un **consumidor estricto** de la API REST en `tamanaco-back`
 
 ## 4. Gobernanza, Git y Entornos
 * **Ramas**: `feature/<ID>-<slug>` desde `dev` → PR hacia `dev` → promoción controlada a `main`.
-* **Requisitos**: Híbrido **Notion** (gestión visual) + **`docs/specs/<ID>-<slug>/spec.md`** (contrato técnico en Git).
-  * **Centro de Requisitos en Notion**: `https://app.notion.com/p/44139948fd4481d8b4b1c749e1d315ff?pvs=204`.
-  * **Base de Datos Notion**: `collection://44139948-fd44-8121-9109-000b2e6420f0`.
+* **Requisitos**: Híbrido **Linear** (issues) + **`docs/specs/<ID>-<slug>/spec.md`** (contrato técnico en Git).
+  * **Equipo Linear**: `Tamanaco` (`TAM`, ID: `5d214ba3-c5ab-4d33-94d2-b1f405dfd5f3`).
+  * **Proyectos**: `MVP enero 2027` (`P-TAM-1`, ID: `401936b7-bed5-40e9-bb36-fe69c05ceeb8`) y `Mejoras post-lanzamiento` (`P-TAM-2`, ID: `1e4646b3-1f15-4827-94ad-d24e1de399bc`).
+  * **Etiqueta de este repo**: `Capa/Repo › web` (leer issues creados por el usuario o por agentes en `TAM`).
 * **Quality Gates humanos**: Gate 1 (Requisitos), Gate 2 (Diseño), Gate 3 (Despliegue).
 * **Despliegue**: GitHub Actions (CI) + Vercel (`vercel.json`, salida `dist/front-tamanaco/browser`).
 
