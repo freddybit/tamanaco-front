@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import type { AccountProfile } from '../../../../shared/models/account.model';
+import type { AccountProfile, UnlinkedPlayer } from '../../../../shared/models/account.model';
 import { AccountsService } from '../../services/accounts.service';
 import { AccountActionModal } from './account-action-modal';
 
@@ -9,6 +9,7 @@ describe('AccountActionModal (delete-account)', () => {
   let component: AccountActionModal;
   let accountsServiceMock: {
     deleteProfile: ReturnType<typeof vi.fn>;
+    createProfile: ReturnType<typeof vi.fn>;
   };
 
   const staffProfile: AccountProfile = {
@@ -47,6 +48,7 @@ describe('AccountActionModal (delete-account)', () => {
   beforeEach(async () => {
     accountsServiceMock = {
       deleteProfile: vi.fn(),
+      createProfile: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -175,5 +177,85 @@ describe('AccountActionModal (delete-account)', () => {
     component.selfConfirmChecked.set(true);
     component.submit();
     expect(accountsServiceMock.deleteProfile).toHaveBeenCalledWith(1);
+  });
+
+  it('prefills temporary password with type+docNumber when >= 8 chars and submits without mustChangePassword (TAM-12)', () => {
+    const unlinkedPlayer: UnlinkedPlayer = {
+      playerKey: 55,
+      firstName: 'María',
+      firstLastname: 'Pérez',
+      fullName: 'María Pérez',
+      identityDocument: { type: 'V', docNumber: '28100201' },
+      emails: [{ emailKey: 1, address: 'maria@tamanaco.com' }],
+    };
+
+    accountsServiceMock.createProfile.mockReturnValueOnce(
+      of({ ...playerProfile, profileKey: 99, email: 'maria@tamanaco.com', displayName: 'María Pérez' }),
+    );
+
+    fixture.componentRef.setInput('state', { mode: 'activate-player', player: unlinkedPlayer });
+    fixture.detectChanges();
+
+    expect(component.credentialsForm.controls.password.value).toBe('V28100201');
+    expect(component.credentialsForm.controls.confirmPassword.value).toBe('V28100201');
+    expect(component.shortDocumentPasswordWarning()).toBe(false);
+    expect(component.credentialsForm.valid).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'tiene menos de 8 caracteres',
+    );
+
+    component.submit();
+    expect(accountsServiceMock.createProfile).toHaveBeenCalledWith({
+      playerKey: 55,
+      email: 'maria@tamanaco.com',
+      password: 'V28100201',
+      roleNames: ['PLAYER'],
+    });
+    const sentPayload = accountsServiceMock.createProfile.mock.calls[0][0] as Record<string, unknown>;
+    expect(sentPayload).not.toHaveProperty('mustChangePassword');
+  });
+
+  it('shows inline warning and keeps minLength validation when document password is < 8 chars (TAM-12)', () => {
+    const shortDocPlayer: UnlinkedPlayer = {
+      playerKey: 56,
+      firstName: 'Luis',
+      firstLastname: 'Roa',
+      fullName: 'Luis Roa',
+      identityDocument: { type: 'V', docNumber: '12345' },
+      emails: [{ emailKey: 2, address: 'luis@tamanaco.com' }],
+    };
+
+    fixture.componentRef.setInput('state', { mode: 'activate-player', player: shortDocPlayer });
+    fixture.detectChanges();
+
+    expect(component.credentialsForm.controls.password.value).toBe('V12345');
+    expect(component.credentialsForm.controls.confirmPassword.value).toBe('V12345');
+    expect(component.shortDocumentPasswordWarning()).toBe(true);
+    expect(component.credentialsForm.controls.password.invalid).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'tiene menos de 8 caracteres',
+    );
+  });
+
+  it('leaves password empty with placeholder when player has no identity document (TAM-12)', () => {
+    const noDocPlayer: UnlinkedPlayer = {
+      playerKey: 57,
+      firstName: 'Elena',
+      firstLastname: 'Soto',
+      fullName: 'Elena Soto',
+      identityDocument: null,
+      emails: [{ emailKey: 3, address: 'elena@tamanaco.com' }],
+    };
+
+    fixture.componentRef.setInput('state', { mode: 'activate-player', player: noDocPlayer });
+    fixture.detectChanges();
+
+    expect(component.credentialsForm.controls.password.value).toBe('');
+    expect(component.credentialsForm.controls.confirmPassword.value).toBe('');
+    expect(component.shortDocumentPasswordWarning()).toBe(false);
+    const pwdInput = fixture.nativeElement.querySelector(
+      'input[formControlName="password"]',
+    ) as HTMLInputElement;
+    expect(pwdInput.placeholder).toBe('Mínimo 8 caracteres');
   });
 });
