@@ -17,6 +17,6 @@
     }
   </select>
   @if (control().invalid && (control().dirty || control().touched)) {
-    <span class="error-text">Selecciona una opción válida</span>
+    <span class="error-text">{{ errorMessage() }}</span>
   }
 </div>

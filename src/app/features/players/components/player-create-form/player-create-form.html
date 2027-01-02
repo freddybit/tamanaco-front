@@ -259,6 +259,35 @@
     </fieldset>
 
     <fieldset class="form-section">
+      <legend>Categoría Tamanaco</legend>
+      <select-field
+        id="tamanacoCategoryKey"
+        label="Categoría Tamanaco"
+        [control]="getControl('tamanacoCategoryKey')"
+        [options]="tamanacoCategoryOptions()"
+        [required]="true"
+        [placeholder]="
+          isLoadingTamanacoCategories()
+            ? 'Cargando categorías Tamanaco...'
+            : 'Selecciona una categoría Tamanaco...'
+        "
+        errorMessage="Debes seleccionar una Categoría Tamanaco"
+      />
+      @if (tamanacoCategoriesError(); as errMsg) {
+        <div class="catalog-error-inline" role="alert">
+          <span>{{ errMsg }}</span>
+          <button
+            type="button"
+            class="ui-btn ui-btn-secondary ui-btn-sm"
+            (click)="loadTamanacoCategories()"
+          >
+            Reintentar
+          </button>
+        </div>
+      }
+    </fieldset>
+
+    <fieldset class="form-section">
       <div class="section-header">
         <legend>Categorías de Tenis</legend>
         <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="addCategory()">

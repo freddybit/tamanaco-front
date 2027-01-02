@@ -8,10 +8,14 @@ import { DetailsPlayer } from './details-player';
 describe('DetailsPlayer (SPEC-031)', () => {
   let fixture: ComponentFixture<DetailsPlayer>;
   let permissions: string[];
+  let playerMock: {
+    findById: ReturnType<typeof vi.fn>;
+    getPlayerMatches: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     permissions = ['players:read', 'players:update', 'payments:read'];
-    const playerMock = {
+    playerMock = {
       findById: vi.fn().mockReturnValue(
         of({
           profileKey: 10,
@@ -19,6 +23,14 @@ describe('DetailsPlayer (SPEC-031)', () => {
           firstLastname: 'Mendoza',
           sex: 'M',
           birthday: '1995-05-12T00:00:00Z',
+          tamanacoCategoryKey: 2,
+          tamanacoCategory: {
+            tamanacoCategoryKey: 2,
+            name: '2da Tamanaco',
+            description: 'Nivel competitivo intermedio alto',
+            winRateToPromote: 70,
+            weight: 2,
+          },
           identityDocument: { type: 'V', docNumber: '28100201' },
           emails: [{ emailKey: 1, address: 'carlos@tamanaco.com' }],
           phones: [{ phoneKey: 1, areaCode: '+58', operatorCode: '414', phoneNumber: '1234567' }],
@@ -65,6 +77,10 @@ describe('DetailsPlayer (SPEC-031)', () => {
     expect(text).toContain('Tamanaco Asociación Deportiva');
     expect(text).not.toContain('Club Tamanaco');
     expect(text).toContain('Carlos Mendoza');
+    expect(text).toContain('Categoría Tamanaco');
+    expect(text).toContain('2da Tamanaco');
+    expect(text).toContain('Nivel competitivo intermedio alto');
+    expect(text).toContain('Nivel 2');
     expect(text).toContain('2da Categoría');
     expect(text).toContain('Dobles A');
     expect(text).toContain('Liga Tamanaco');
@@ -82,5 +98,26 @@ describe('DetailsPlayer (SPEC-031)', () => {
     ) as HTMLImageElement[];
     expect(imgs.some((img) => img.src.includes('https://cdn.tamanaco.test/players/hero.webp'))).toBe(true);
     expect(imgs.some((img) => img.src.includes('https://cdn.tamanaco.test/players/second.webp'))).toBe(true);
+  });
+
+  it('renders fallback text when tamanacoCategory is null (TAM-17)', async () => {
+    playerMock.findById.mockReturnValueOnce(
+      of({
+        profileKey: 11,
+        firstName: 'Ana',
+        firstLastname: 'Ruiz',
+        sex: 'F',
+        tamanacoCategoryKey: null,
+        tamanacoCategory: null,
+        playerTennisCategories: [],
+      }),
+    );
+
+    fixture.componentRef.setInput('id', '11');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Sin categoría Tamanaco asignada.');
   });
 });

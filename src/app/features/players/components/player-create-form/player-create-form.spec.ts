@@ -5,6 +5,7 @@ import { Player } from '../../../../shared/models/player.model';
 import { ClubService } from '../../../../shared/services/club.service';
 import { PlacesService } from '../../../../shared/services/place.service';
 import { StorageUploadService } from '../../../../shared/services/storage-upload.service';
+import { TamanacoCategoriesService } from '../../../../shared/services/tamanaco-category.service';
 import { TennisCategoriesService } from '../../../../shared/services/tennis-category.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { PlayerCreateForm } from './player-create-form';
@@ -50,8 +51,19 @@ describe('PlayerCreateForm (SPEC-031)', () => {
     compressAndUpload: vi.fn(),
   };
 
+  const tamanacoCategoriesMock = {
+    getOptions: vi.fn(),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
+    tamanacoCategoriesMock.getOptions.mockReturnValue(
+      of([
+        { label: '1ra Tamanaco', value: 1 },
+        { label: '2da Tamanaco', value: 2 },
+        { label: '3ra Tamanaco', value: 3 },
+      ]),
+    );
     permissions = signal<string[]>(['accounts:manage', 'categories:create']);
 
     await TestBed.configureTestingModule({
@@ -59,6 +71,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
       providers: [
         { provide: ClubService, useValue: clubServiceMock },
         { provide: PlacesService, useValue: placesServiceMock },
+        { provide: TamanacoCategoriesService, useValue: tamanacoCategoriesMock },
         { provide: TennisCategoriesService, useValue: tennisCategoriesMock },
         { provide: StorageUploadService, useValue: storageUploadMock },
         {
@@ -92,6 +105,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
     expect(hasAsterisk('phone-op-0')).toBe(true);
     expect(hasAsterisk('phone-num-0')).toBe(true);
     expect(hasAsterisk('club-0')).toBe(true);
+    expect(hasAsterisk('tamanacoCategoryKey')).toBe(true);
     expect(hasAsterisk('rankingKey-0')).toBe(true);
     expect(hasAsterisk('categoryKey-0')).toBe(true);
 
@@ -116,6 +130,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
     comp.emails.at(0).patchValue({ address: 'luis@tamanaco.org' });
     comp.phones.at(0).patchValue({ areaCode: '+58', operatorCode: '414', phoneNumber: '1234567' });
     comp.clubs.at(0).setValue(1);
+    comp.form.controls.tamanacoCategoryKey.setValue(2);
     comp.categories.at(0).patchValue({ rankingKey: 1, tennisCategory_catKey: 10 });
 
     expect(comp.form.valid).toBe(true);
@@ -127,6 +142,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
       expect.objectContaining({
         firstName: 'Luis',
         place_placeKey: null,
+        tamanacoCategoryKey: 2,
       }),
     );
 
@@ -229,6 +245,14 @@ describe('PlayerCreateForm (SPEC-031)', () => {
       birthday: '1998-05-10',
       sex: 'F',
       place_placeKey: 3,
+      tamanacoCategoryKey: 2,
+      tamanacoCategory: {
+        tamanacoCategoryKey: 2,
+        name: '2da Tamanaco',
+        description: 'Nivel intermedio alto',
+        winRateToPromote: 70,
+        weight: 2,
+      },
       place: {
         placeKey: 3,
         name: 'Caracas',
@@ -310,6 +334,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
     expect(emitSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         firstName: 'Ana',
+        tamanacoCategoryKey: 2,
         tennisCategoriesKeys: [10, 20],
         tennisCategories: [
           {
@@ -454,5 +479,129 @@ describe('PlayerCreateForm (SPEC-031)', () => {
 
     phoneCtrl.setValue('7654321');
     expect(phoneCtrl.hasError('serverConflict')).toBe(false);
+  });
+
+  it('TAM-17: blocks submit and shows inline message when Categoría Tamanaco is missing', () => {
+    const comp = fixture.componentInstance;
+    comp.form.patchValue({
+      firstName: 'Elena',
+      firstLastname: 'Vargas',
+      sex: 'F',
+      identityDocuments: { type: 'V', docNumber: '24555666' },
+      tamanacoCategoryKey: null,
+    });
+    comp.emails.at(0).patchValue({ address: 'elena@tamanaco.org' });
+    comp.phones.at(0).patchValue({ areaCode: '+58', operatorCode: '414', phoneNumber: '1112233' });
+    comp.clubs.at(0).setValue(1);
+    comp.categories.at(0).patchValue({ rankingKey: 1, tennisCategory_catKey: 10 });
+
+    const emitSpy = vi.fn();
+    comp.formSubmit.subscribe(emitSpy);
+    comp.onSubmit();
+    fixture.detectChanges();
+
+    expect(emitSpy).not.toHaveBeenCalled();
+    expect(comp.form.controls.tamanacoCategoryKey.invalid).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain(
+      'Debes seleccionar una Categoría Tamanaco',
+    );
+  });
+
+  it('TAM-17: preloads current Categoría Tamanaco on edit even if catalog fails', () => {
+    const comp = fixture.componentInstance;
+    tamanacoCategoriesMock.getOptions.mockReturnValueOnce(
+      throwError(() => new Error('Network error')),
+    );
+
+    const player: Player = {
+      profileKey: 18,
+      firstName: 'Mateo',
+      firstLastname: 'Silva',
+      sex: 'M',
+      tamanacoCategoryKey: 3,
+      tamanacoCategory: {
+        tamanacoCategoryKey: 3,
+        name: '3ra Tamanaco',
+        description: 'Desarrollo competitivo',
+        winRateToPromote: 65,
+        weight: 3,
+      },
+      identityDocument: { type: 'V', docNumber: '27888999' },
+      emails: [{ address: 'mateo@tamanaco.org' }],
+      phones: [
+        {
+          phoneKey: 9,
+          Player_profileKey: 18,
+          areaCode: '+58',
+          operatorCode: '412',
+          phoneNumber: '3334455',
+        },
+      ],
+      playerClubs: [{ playerClubKey: 4, Player_profileKey: 18, Club_clubKey: 1 }],
+      playerTennisCategories: [
+        {
+          plaTenCatKey: 6,
+          rankingPoints: 120,
+          lastUpdate: '2026-06-01',
+          player_profileKey: 18,
+          tennisCategory_catKey: 10,
+          tennisCategory: {
+            catKey: 10,
+            categoryName: '1ra',
+            ranking_rankingKey: 1,
+            description: '',
+            type: 'OPEN',
+          },
+        },
+      ],
+    };
+
+    fixture.componentRef.setInput('initialPlayer', player);
+    comp.loadTamanacoCategories();
+    fixture.detectChanges();
+
+    expect(comp.form.controls.tamanacoCategoryKey.value).toBe(3);
+    expect(comp.tamanacoCategoryOptions().some((opt) => opt.value === 3 && opt.label === '3ra Tamanaco')).toBe(true);
+    expect(comp.tamanacoCategoriesError()).toContain('No se pudieron cargar');
+  });
+
+  it('TAM-17: handles loading and error states with retry without breaking the rest of the form', () => {
+    const comp = fixture.componentInstance;
+    const pending$ = new Subject<Array<{ label: string; value: number }>>();
+    comp.form.controls.firstName.setValue('Valeria');
+    comp.form.controls.firstLastname.setValue('Gomez');
+
+    tamanacoCategoriesMock.getOptions.mockReturnValueOnce(
+      throwError(() => new Error('500 Server Error')),
+    );
+    comp.loadTamanacoCategories();
+    fixture.detectChanges();
+
+    expect(comp.isLoadingTamanacoCategories()).toBe(false);
+    expect(comp.tamanacoCategoriesError()).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.catalog-error-inline')?.textContent).toContain(
+      'Reintentar',
+    );
+    expect(comp.form.controls.firstName.value).toBe('Valeria');
+    expect(comp.form.controls.firstLastname.value).toBe('Gomez');
+
+    tamanacoCategoriesMock.getOptions.mockReturnValueOnce(pending$.asObservable());
+    const retryBtn = fixture.nativeElement.querySelector(
+      '.catalog-error-inline button',
+    ) as HTMLButtonElement;
+    retryBtn.click();
+    fixture.detectChanges();
+
+    expect(comp.isLoadingTamanacoCategories()).toBe(true);
+    expect(comp.tamanacoCategoriesError()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Cargando categorías Tamanaco...');
+
+    pending$.next([{ label: '1ra Tamanaco', value: 1 }]);
+    pending$.complete();
+    fixture.detectChanges();
+
+    expect(comp.isLoadingTamanacoCategories()).toBe(false);
+    expect(comp.tamanacoCategoryOptions()).toEqual([{ label: '1ra Tamanaco', value: 1 }]);
+    expect(comp.form.controls.firstName.value).toBe('Valeria');
   });
 });
