@@ -35,6 +35,7 @@ import {
   type PeriodPreset,
 } from '../../utils/period-presets.util';
 import type {
+  AccountMovement,
   AccountStatus,
   AvailableParticipation,
   ChargeDetail,
@@ -43,6 +44,7 @@ import type {
   PaymentAllocationInput,
   PaymentDetail,
   PaymentMethodItem,
+  PlayerAccountStatement,
   ProductItem,
 } from '../../../../shared/models/finance.model';
 
@@ -63,7 +65,10 @@ export class AccountDetails implements OnInit {
   readonly paymentMethods = signal<PaymentMethodItem[]>([]);
   readonly availableParticipations = signal<AvailableParticipation[]>([]);
 
-  readonly activeTab = signal<'charges' | 'payments'>('charges');
+  readonly activeTab = signal<'charges' | 'payments' | 'ledger'>('charges');
+  readonly statement = signal<PlayerAccountStatement | null>(null);
+  readonly isLoadingStatement = signal<boolean>(false);
+  readonly statementError = signal<string | null>(null);
   readonly activePanel = signal<'none' | 'charge' | 'payment' | 'settings'>('none');
   readonly editingPayment = signal<PaymentDetail | null>(null);
   readonly allocationMode = signal<'FIFO' | 'MANUAL'>('FIFO');
@@ -253,6 +258,40 @@ export class AccountDetails implements OnInit {
         this.errorMessage.set(err?.error?.message || 'Error al cargar el estado de cuenta.');
       },
     });
+    this.loadStatement(id);
+  }
+
+  loadStatement(accountId?: number): void {
+    const id = accountId ?? Number(this.accountKey());
+    if (!Number.isInteger(id) || id <= 0) return;
+
+    this.isLoadingStatement.set(true);
+    this.statementError.set(null);
+
+    const raw = this.statementPeriodForm.getRawValue();
+    const filters = {
+      fromDate: raw.fromDate || undefined,
+      toDate: raw.toDate || undefined,
+    };
+
+    this.financesService.getAccountStatement(id, filters).subscribe({
+      next: (data) => {
+        this.statement.set(data);
+        this.isLoadingStatement.set(false);
+      },
+      error: (err) => {
+        this.isLoadingStatement.set(false);
+        this.statementError.set(
+          err?.error?.message || 'Error al cargar el libro diario de la cuenta.',
+        );
+      },
+    });
+  }
+
+  movementTypeLabel(type: AccountMovement['type']): string {
+    if (type === 'CHARGE') return 'Cargo';
+    if (type === 'PAYMENT') return 'Pago';
+    return 'Cargo anulado';
   }
 
   openPanel(panel: 'charge' | 'payment' | 'settings'): void {
@@ -594,10 +633,12 @@ export class AccountDetails implements OnInit {
     const range = computePeriodPresetRange(preset);
     this.statementPeriodForm.reset(range);
     this.activePeriodPreset.set(preset);
+    this.loadStatement();
   }
 
   onStatementDateChange(): void {
     this.activePeriodPreset.set('custom');
+    this.loadStatement();
   }
 
   exportStatement(): void {

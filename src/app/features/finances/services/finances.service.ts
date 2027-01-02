@@ -153,6 +153,16 @@ export class FinancesService {
   }
 
   // --- Statements (Self & Backoffice) ---
+  getAccountStatement(
+    accountKey: number,
+    filters?: StatementFilterParams,
+  ): Observable<PlayerAccountStatement> {
+    return this.http.get<PlayerAccountStatement>(
+      `${this.apiUrl}/finances/accounts/${accountKey}/statement`,
+      { params: this.buildStatementParams(filters) },
+    );
+  }
+
   getMyStatement(filters?: StatementFilterParams): Observable<PlayerAccountStatement> {
     return this.http.get<PlayerAccountStatement>(`${this.apiUrl}/finances/my-account/statement`, {
       params: this.buildStatementParams(filters),
