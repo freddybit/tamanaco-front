@@ -20,8 +20,10 @@ import type {
   UpdateMyPlayerProfilePayload,
 } from '../../../shared/models/player-portal.model';
 import type {
+  MatchScheduleRespondAction,
   ParticipantTournamentStats,
   PlayerTournamentView,
+  RespondMatchScheduleResponse,
 } from '../../tournaments/models/tournament.model';
 
 export interface SimpleClubOption {
@@ -214,5 +216,16 @@ export class PlayerPortalService {
         payload,
       )
       .pipe(tap(() => this.refreshPendingCount()));
+  }
+
+  respondMatchSchedule(
+    tourKey: number,
+    matchKey: number,
+    action: MatchScheduleRespondAction,
+  ): Observable<RespondMatchScheduleResponse> {
+    return this.http.post<RespondMatchScheduleResponse>(
+      `${this.apiUrl}/tournaments/portal/${tourKey}/matches/${matchKey}/schedule/respond`,
+      { action },
+    );
   }
 }

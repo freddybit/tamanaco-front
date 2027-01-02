@@ -1,35 +1,68 @@
 <app-finance-modal
   [open]="open()"
-  title="Partido y Resultado"
+  title="Gestión del partido"
   [subtitle]="match() ? (slot1Label() + ' vs ' + slot2Label()) : ''"
   size="md"
   (closed)="closed.emit()"
 >
-  @if (errorMessage()) {
-    <div class="ui-modal-error" role="alert">{{ errorMessage() }}</div>
-  }
-
-  @if (hasActiveProposal()) {
-    <div class="ui-badge ui-badge-warning" role="status" style="display:flex;white-space:normal;padding:8px 10px;border-radius:var(--radius-sm);margin-bottom:8px">
-      Al guardar el resultado oficial, la propuesta o disputa activa se cerrará automáticamente (supremacía del administrador).
-    </div>
-  }
-
   @if (match()) {
     <section class="matchup-banner" aria-label="Participantes del partido">
-      <div class="slot-card" [class.is-leading]="computedWinner().slot === 1">
+      <div class="slot-card" [class.is-leading]="activeTab() === 'result' && computedWinner().slot === 1">
         <span class="ui-badge ui-badge-info">Slot 1</span>
         <strong>{{ slot1Label() }}</strong>
       </div>
       <span class="vs-tag" aria-hidden="true">VS</span>
-      <div class="slot-card" [class.is-leading]="computedWinner().slot === 2">
+      <div class="slot-card" [class.is-leading]="activeTab() === 'result' && computedWinner().slot === 2">
         <span class="ui-badge ui-badge-neutral">Slot 2</span>
         <strong>{{ slot2Label() }}</strong>
       </div>
     </section>
+
+    <nav class="ui-tabs modal-tabs" role="tablist" aria-label="Gestión del partido">
+      <button
+        type="button"
+        class="ui-tab"
+        role="tab"
+        [attr.aria-selected]="activeTab() === 'schedule'"
+        [class.active]="activeTab() === 'schedule'"
+        (click)="activeTab.set('schedule')"
+      >
+        Programación
+      </button>
+      <button
+        type="button"
+        class="ui-tab"
+        role="tab"
+        [attr.aria-selected]="activeTab() === 'result'"
+        [class.active]="activeTab() === 'result'"
+        (click)="activeTab.set('result')"
+      >
+        Resultado
+      </button>
+    </nav>
   }
 
-  @if (allowManualSlots() && match()) {
+  @if (activeTab() === 'schedule' && match(); as m) {
+    <app-match-schedule-tab
+      [tourKey]="tourKey()"
+      [match]="m"
+      [slot1Label]="slot1Label()"
+      [slot2Label]="slot2Label()"
+      (saved)="saved.emit()"
+      (closed)="closed.emit()"
+    />
+  } @else {
+    @if (errorMessage()) {
+      <div class="ui-modal-error" role="alert">{{ errorMessage() }}</div>
+    }
+
+    @if (hasActiveProposal()) {
+      <div class="ui-badge ui-badge-warning proposal-warn" role="status">
+        Al guardar el resultado oficial, la propuesta o disputa activa se cerrará automáticamente (supremacía del administrador).
+      </div>
+    }
+
+    @if (allowManualSlots() && match()) {
     <section class="manual-slots">
       <h3>Asignación manual de participantes</h3>
       <div class="row-2">
@@ -224,4 +257,5 @@
       </button>
     </footer>
   </section>
+  }
 </app-finance-modal>

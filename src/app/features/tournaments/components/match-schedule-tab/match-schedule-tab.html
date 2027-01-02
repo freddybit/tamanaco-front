@@ -1,0 +1,212 @@
+<section class="sched-wrap" aria-label="Programación del partido">
+  @if (errorMessage()) {
+    <div class="ui-modal-error" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <div class="sched-status-card">
+    <div class="sched-status-head">
+      <span class="sched-meta-lbl">Estado del horario</span>
+      @if (effectiveScheduleStatus(); as st) {
+        <span
+          class="ui-badge"
+          [class.ui-badge-success]="st === 'CONFIRMED'"
+          [class.ui-badge-warning]="st === 'PENDING_CONFIRMATION'"
+          [class.ui-badge-danger]="st === 'DECLINED'"
+        >
+          {{ scheduleStatusLabels[st] }}
+        </span>
+      } @else {
+        <span class="ui-badge ui-badge-neutral">Sin programar</span>
+      }
+    </div>
+
+    @if (isAutoConfirmed()) {
+      <p class="sched-note">Confirmado automáticamente al superar la ventana de 24 h.</p>
+    }
+
+    @if (formattedCurrentDate() || formattedCurrentTime() || match().pitchName) {
+      <p class="sched-current">
+        @if (currentPitchVenue(); as venue) { <strong>{{ venue }}</strong> · }
+        @if (match().pitchName) { <span>{{ match().pitchName }}</span> · }
+        @if (formattedCurrentDate()) { <span class="ui-num">{{ formattedCurrentDate() }}</span> }
+        @if (formattedCurrentTime()) { <span class="ui-num"> {{ formattedCurrentTime() }}</span> }
+      </p>
+    }
+
+    <div class="sched-counters">
+      <div class="sched-counter-box">
+        <span class="sched-slot-name">{{ slot1Label() }}</span>
+        <div class="sched-counter-meta">
+          <span
+            class="ui-badge"
+            [class.ui-badge-success]="match().slot1ConfirmedAt"
+            [class.ui-badge-neutral]="!match().slot1ConfirmedAt"
+          >
+            {{ match().slot1ConfirmedAt ? 'Confirmado' : 'Sin confirmar' }}
+          </span>
+          <span class="sched-count ui-num">Reprog.: <strong>{{ match().slot1RescheduleCount ?? 0 }}</strong></span>
+        </div>
+      </div>
+
+      <div class="sched-counter-box">
+        <span class="sched-slot-name">{{ slot2Label() }}</span>
+        <div class="sched-counter-meta">
+          <span
+            class="ui-badge"
+            [class.ui-badge-success]="match().slot2ConfirmedAt"
+            [class.ui-badge-neutral]="!match().slot2ConfirmedAt"
+          >
+            {{ match().slot2ConfirmedAt ? 'Confirmado' : 'Sin confirmar' }}
+          </span>
+          <span class="sched-count ui-num">Reprog.: <strong>{{ match().slot2RescheduleCount ?? 0 }}</strong></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (isLoadingCatalogs()) {
+    <div class="sched-loading" role="status">Cargando sedes, clubes y canchas...</div>
+  } @else if (catalogError(); as catErr) {
+    <div class="sched-cat-error" role="alert">
+      <span>{{ catErr }}</span>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="loadCatalogs()">
+        <app-icon name="refresh-cw" [size]="14" />
+        <span>Reintentar</span>
+      </button>
+    </div>
+  } @else {
+    <form class="sched-form" [formGroup]="form" (ngSubmit)="saveSchedule()">
+      <fieldset class="origin-group" [disabled]="isMatchLocked() || isBusy()">
+        <legend class="field-lbl">Origen de la cancha</legend>
+        <div class="origin-pills" role="radiogroup" aria-label="Origen de la cancha">
+          <button
+            type="button"
+            class="origin-pill"
+            role="radio"
+            [attr.aria-checked]="selectedOriginType() === 'HEADQUARTERS'"
+            [class.active]="selectedOriginType() === 'HEADQUARTERS'"
+            (click)="onOriginChange('HEADQUARTERS')"
+          >
+            <app-icon name="building" [size]="14" />
+            <span>Sede</span>
+          </button>
+          <button
+            type="button"
+            class="origin-pill"
+            role="radio"
+            [attr.aria-checked]="selectedOriginType() === 'CLUB'"
+            [class.active]="selectedOriginType() === 'CLUB'"
+            (click)="onOriginChange('CLUB')"
+          >
+            <app-icon name="map-pin" [size]="14" />
+            <span>Club</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <div class="sched-grid">
+        <label class="sched-field">
+          <span class="field-lbl">{{ selectedOriginType() === 'HEADQUARTERS' ? 'Sede' : 'Club' }}</span>
+          <select
+            class="ui-select"
+            [value]="selectedOwnerKey() ?? ''"
+            [disabled]="isMatchLocked() || isBusy()"
+            (change)="onOwnerChange($any($event.target).value)"
+            [attr.aria-label]="selectedOriginType() === 'HEADQUARTERS' ? 'Seleccionar sede' : 'Seleccionar club'"
+          >
+            <option value="">{{ selectedOriginType() === 'HEADQUARTERS' ? 'Selecciona una sede' : 'Selecciona un club' }}</option>
+            @for (opt of ownerOptions(); track opt.key) {
+              <option [value]="opt.key">{{ opt.label }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="sched-field">
+          <span class="field-lbl">Cancha</span>
+          <select
+            class="ui-select"
+            [value]="form.controls.pitchKey.value ?? ''"
+            [disabled]="isMatchLocked() || isBusy() || selectedOwnerKey() === null"
+            (change)="onPitchChange($any($event.target).value)"
+            aria-label="Seleccionar cancha"
+          >
+            <option value="">
+              {{ selectedOwnerKey() === null ? 'Elige origen primero' : (filteredPitches().length === 0 ? 'Sin canchas registradas' : 'Selecciona una cancha') }}
+            </option>
+            @for (p of filteredPitches(); track p.pitchKey) {
+              <option [value]="p.pitchKey">{{ formatPitchLabel(p) }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="sched-field">
+          <span class="field-lbl">Fecha</span>
+          <input
+            type="date"
+            class="ui-input ui-num"
+            formControlName="matchDate"
+            aria-label="Fecha del partido"
+          />
+        </label>
+
+        <label class="sched-field">
+          <span class="field-lbl">Hora</span>
+          <input
+            type="time"
+            class="ui-input ui-num"
+            formControlName="matchTime"
+            aria-label="Hora del partido"
+          />
+        </label>
+      </div>
+
+      @if (submitted() && form.invalid) {
+        <p class="sched-val-err" role="alert">Debes seleccionar origen, cancha, fecha (YYYY-MM-DD) y hora (HH:mm).</p>
+      }
+
+      <div class="sched-actions">
+        <button type="button" class="ui-btn ui-btn-secondary" (click)="closed.emit()">Cancelar</button>
+        <button
+          type="submit"
+          class="ui-btn tour-btn-primary"
+          [disabled]="isMatchLocked() || isBusy()"
+        >
+          {{ isSaving() ? 'Guardando...' : 'Guardar programación' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  <section class="resched-box" aria-label="Reprogramar partido">
+    <div class="resched-head">
+      <h3>Reprogramar partido</h3>
+      <span class="sched-note">Libera la cancha y horario actual dejando el partido pendiente por reprogramar.</span>
+    </div>
+    <div class="resched-actions">
+      <button
+        type="button"
+        class="ui-btn ui-btn-secondary ui-btn-sm"
+        [disabled]="isMatchLocked() || isBusy()"
+        (click)="reschedule('SLOT_1')"
+      >
+        {{ isRescheduling() === 'SLOT_1' ? 'Reprogramando...' : 'Reprogramar por ' + slot1Label() }}
+      </button>
+      <button
+        type="button"
+        class="ui-btn ui-btn-secondary ui-btn-sm"
+        [disabled]="isMatchLocked() || isBusy()"
+        (click)="reschedule('SLOT_2')"
+      >
+        {{ isRescheduling() === 'SLOT_2' ? 'Reprogramando...' : 'Reprogramar por ' + slot2Label() }}
+      </button>
+      <button
+        type="button"
+        class="ui-btn ui-btn-danger-outline ui-btn-sm"
+        [disabled]="isMatchLocked() || isBusy()"
+        (click)="reschedule('CLUB')"
+      >
+        {{ isRescheduling() === 'CLUB' ? 'Reprogramando...' : 'Reprogramar por Tamanaco' }}
+      </button>
+    </div>
+  </section>
+</section>

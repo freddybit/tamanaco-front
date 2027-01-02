@@ -1,5 +1,6 @@
 import type {
   EntryType,
+  MatchScheduleStatus,
   StageControlMode,
   StageFormat,
   StageLinkType,
@@ -294,4 +295,79 @@ export function formatSetSummary(
       return base;
     })
     .join(' ');
+}
+
+export const SCHEDULE_AUTO_CONFIRM_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export const MATCH_SCHEDULE_STATUS_LABELS: Record<MatchScheduleStatus, string> = {
+  PENDING_CONFIRMATION: 'Pendiente de confirmación',
+  CONFIRMED: 'Horario confirmado',
+  DECLINED: 'Horario rechazado',
+};
+
+export function formatMatchDate(matchDate?: string | null): string | null {
+  if (!matchDate) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(matchDate.trim());
+  if (!match) return null;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+export function formatMatchTime(matchTime?: string | null): string | null {
+  if (!matchTime) return null;
+  const match = /^([01]\d|2[0-3]):([0-5]\d)/.exec(matchTime.trim());
+  if (!match) return null;
+  return `${match[1]}:${match[2]}`;
+}
+
+export function isScheduleAutoConfirmed(
+  scheduleStatus?: MatchScheduleStatus | null,
+  scheduledAt?: string | null,
+  nowMs: number = Date.now(),
+): boolean {
+  if (scheduleStatus !== 'PENDING_CONFIRMATION' || !scheduledAt) return false;
+  const scheduledMs = Date.parse(scheduledAt);
+  if (!Number.isFinite(scheduledMs)) return false;
+  return nowMs - scheduledMs >= SCHEDULE_AUTO_CONFIRM_WINDOW_MS;
+}
+
+export function getEffectiveScheduleStatus(
+  scheduleStatus?: MatchScheduleStatus | null,
+  scheduledAt?: string | null,
+  nowMs: number = Date.now(),
+): MatchScheduleStatus | null {
+  if (!scheduleStatus) return null;
+  if (isScheduleAutoConfirmed(scheduleStatus, scheduledAt, nowMs)) {
+    return 'CONFIRMED';
+  }
+  return scheduleStatus;
+}
+
+export function hasPlayerConfirmedSchedule(
+  match: { slot1ConfirmedAt?: string | null; slot2ConfirmedAt?: string | null },
+  mySlot?: 1 | 2 | null,
+): boolean {
+  if (mySlot === 1) return Boolean(match.slot1ConfirmedAt);
+  if (mySlot === 2) return Boolean(match.slot2ConfirmedAt);
+  return false;
+}
+
+export function canPlayerRespondToSchedule(
+  match: {
+    status?: string;
+    isBye?: boolean;
+    scheduleStatus?: MatchScheduleStatus | null;
+    scheduledAt?: string | null;
+    slot1ConfirmedAt?: string | null;
+    slot2ConfirmedAt?: string | null;
+  },
+  mySlot?: 1 | 2 | null,
+  nowMs: number = Date.now(),
+): boolean {
+  if (mySlot !== 1 && mySlot !== 2) return false;
+  if (match.isBye) return false;
+  const status = (match.status ?? '').trim().toUpperCase();
+  if (status !== 'PENDING' && status !== 'IN_PROGRESS') return false;
+  if (match.scheduleStatus !== 'PENDING_CONFIRMATION') return false;
+  if (isScheduleAutoConfirmed(match.scheduleStatus, match.scheduledAt, nowMs)) return false;
+  return !hasPlayerConfirmedSchedule(match, mySlot);
 }

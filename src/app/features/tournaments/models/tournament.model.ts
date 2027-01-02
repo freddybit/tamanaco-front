@@ -1,6 +1,40 @@
 export type TournamentStatus = 'DRAFT' | 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 export type TournamentModality = 'SINGLES' | 'DOUBLES';
 export type TournamentBranch = 'MALE' | 'FEMALE' | 'MIXED';
+export type MatchScheduleStatus = 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'DECLINED';
+export type MatchRescheduleReason = 'SLOT_1' | 'SLOT_2' | 'CLUB';
+export type MatchScheduleRespondAction = 'CONFIRM' | 'DECLINE';
+
+export interface ScheduleMatchPayload {
+  pitchKey: number;
+  matchDate: string;
+  matchTime: string;
+}
+
+export interface MatchScheduleResponse {
+  matchKey: number;
+  pitchKey: number | null;
+  pitchName: string | null;
+  matchDate: string | null;
+  matchTime: string | null;
+  scheduleStatus: MatchScheduleStatus | null;
+  scheduledAt: string | null;
+  slot1ConfirmedAt: string | null;
+  slot2ConfirmedAt: string | null;
+  slot1RescheduleCount: number;
+  slot2RescheduleCount: number;
+}
+
+export interface RescheduleMatchResponse extends MatchScheduleResponse {
+  status: 'PENDING';
+  reason: MatchRescheduleReason;
+  counterIncremented: boolean;
+}
+
+export interface RespondMatchScheduleResponse extends MatchScheduleResponse {
+  respondedBySlot: 1 | 2;
+  action: MatchScheduleRespondAction;
+}
 export type StageFormat =
   | 'ROUND_ROBIN'
   | 'SINGLE_ELIMINATION'
@@ -146,7 +180,15 @@ export interface MatchNode {
   isRetired: boolean;
   status: string;
   scheduledAt?: string | null;
+  pitchKey?: number | null;
   pitchName?: string | null;
+  matchDate?: string | null;
+  matchTime?: string | null;
+  scheduleStatus?: MatchScheduleStatus | null;
+  slot1ConfirmedAt?: string | null;
+  slot2ConfirmedAt?: string | null;
+  slot1RescheduleCount?: number;
+  slot2RescheduleCount?: number;
   nextWinnerMatchKey: number | null;
   nextWinnerSlot: 1 | 2 | null;
   nextLoserMatchKey: number | null;
@@ -588,7 +630,15 @@ export interface AdminPendingMatchItem {
   isWalkover: boolean;
   isRetired: boolean;
   scheduledAt: string | null;
+  pitchKey?: number | null;
   pitchName: string | null;
+  matchDate?: string | null;
+  matchTime?: string | null;
+  scheduleStatus?: MatchScheduleStatus | null;
+  slot1ConfirmedAt?: string | null;
+  slot2ConfirmedAt?: string | null;
+  slot1RescheduleCount?: number;
+  slot2RescheduleCount?: number;
   slot1Label: string;
   slot2Label: string;
   slots: AdminPendingMatchSlot[];

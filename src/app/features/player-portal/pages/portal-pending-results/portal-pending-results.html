@@ -91,24 +91,53 @@
             <p class="pr-hero-meta">{{ hero.stageName }} · R{{ hero.roundNumber }}</p>
             <h2 class="pr-hero-match">{{ hero.slot1Label }} vs {{ hero.slot2Label }}</h2>
 
-            @if (hero.scheduledAt || hero.pitchName) {
+            @if (formattedDate(hero.matchDate) || formattedTime(hero.matchTime) || hero.scheduledAt || hero.pitchName || venueLabel(hero.pitchKey)) {
               <div class="pr-hero-info">
-                @if (hero.scheduledAt) {
+                @if (formattedDate(hero.matchDate); as mDate) {
+                  <span class="pr-meta-tag">
+                    <app-icon name="calendar" [size]="14" />
+                    {{ mDate }}@if (formattedTime(hero.matchTime); as mTime) { · {{ mTime }}}
+                  </span>
+                } @else if (hero.scheduledAt) {
                   <span class="pr-meta-tag">
                     <app-icon name="calendar" [size]="14" />
                     {{ hero.scheduledAt | date: 'dd/MM/yyyy HH:mm' }}
                   </span>
                 }
-                @if (hero.pitchName) {
+                @if (venueLabel(hero.pitchKey) || hero.pitchName) {
                   <span class="pr-meta-tag">
                     <app-icon name="map-pin" [size]="14" />
-                    {{ hero.pitchName }}
+                    @if (venueLabel(hero.pitchKey); as venue) { {{ venue }}@if (hero.pitchName) { · } }{{ hero.pitchName || '' }}
                   </span>
                 }
               </div>
             }
 
+            @if (scheduleBadge(hero); as badge) {
+              <div class="pr-sched-status">
+                <span class="pr-hero-pill">{{ badge.label }}</span>
+              </div>
+            }
+
             <div class="pr-hero-actions">
+              @if (canRespondSchedule(hero)) {
+                <button
+                  type="button"
+                  class="ui-btn ui-btn-secondary ui-btn-sm"
+                  [disabled]="respondingMatchKey() === hero.matchKey"
+                  (click)="respondSchedule(hero, 'CONFIRM')"
+                >
+                  Confirmar
+                </button>
+                <button
+                  type="button"
+                  class="ui-btn ui-btn-sm pr-btn-decline-hero"
+                  [disabled]="respondingMatchKey() === hero.matchKey"
+                  (click)="respondSchedule(hero, 'DECLINE')"
+                >
+                  No confirmo
+                </button>
+              }
               @if (hero.hasBothSlots) {
                 <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="openReportUpcoming(hero)">
                   <app-icon name="pencil" [size]="14" />
@@ -141,24 +170,60 @@
                     }
                   </div>
                   <strong>{{ item.slot1Label }} vs {{ item.slot2Label }}</strong>
-                  @if (item.scheduledAt || item.pitchName) {
+                  @if (formattedDate(item.matchDate) || formattedTime(item.matchTime) || item.scheduledAt || item.pitchName || venueLabel(item.pitchKey)) {
                     <div class="pr-schedule">
-                      @if (item.scheduledAt) {
+                      @if (formattedDate(item.matchDate); as mDate) {
+                        <span class="pr-meta-tag">
+                          <app-icon name="calendar" [size]="13" />
+                          {{ mDate }}@if (formattedTime(item.matchTime); as mTime) { · {{ mTime }}}
+                        </span>
+                      } @else if (item.scheduledAt) {
                         <span class="pr-meta-tag">
                           <app-icon name="calendar" [size]="13" />
                           {{ item.scheduledAt | date: 'dd/MM/yyyy HH:mm' }}
                         </span>
                       }
-                      @if (item.pitchName) {
+                      @if (venueLabel(item.pitchKey) || item.pitchName) {
                         <span class="pr-meta-tag">
                           <app-icon name="map-pin" [size]="13" />
-                          {{ item.pitchName }}
+                          @if (venueLabel(item.pitchKey); as venue) { {{ venue }}@if (item.pitchName) { · } }{{ item.pitchName || '' }}
                         </span>
                       }
                     </div>
                   }
+                  @if (scheduleBadge(item); as badge) {
+                    <div class="pr-sched-status">
+                      <span
+                        class="ui-badge"
+                        [class.ui-badge-success]="badge.kind === 'success'"
+                        [class.ui-badge-warning]="badge.kind === 'warning'"
+                        [class.ui-badge-danger]="badge.kind === 'danger'"
+                        [class.ui-badge-info]="badge.kind === 'info'"
+                      >
+                        {{ badge.label }}
+                      </span>
+                    </div>
+                  }
                 </div>
                 <div class="pr-btns">
+                  @if (canRespondSchedule(item)) {
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn-secondary ui-btn-sm"
+                      [disabled]="respondingMatchKey() === item.matchKey"
+                      (click)="respondSchedule(item, 'CONFIRM')"
+                    >
+                      Confirmar
+                    </button>
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn-danger-outline ui-btn-sm"
+                      [disabled]="respondingMatchKey() === item.matchKey"
+                      (click)="respondSchedule(item, 'DECLINE')"
+                    >
+                      No confirmo
+                    </button>
+                  }
                   @if (item.hasBothSlots) {
                     <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="openReportUpcoming(item)">
                       Reportar resultado

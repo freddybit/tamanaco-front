@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ToastService } from '../../../../shared/services/toast.service';
+import { VenueService } from '../../../../shared/services/venue.service';
+import type { PitchItem } from '../../../../shared/models/venue.model';
 import type { PlayerTournamentView } from '../../../tournaments/models/tournament.model';
 import { PlayerPortalService } from '../../services/player-portal.service';
 import { extractUpcomingMatches, PortalPendingResults } from './portal-pending-results';
@@ -163,6 +165,20 @@ describe('PortalPendingResults (SPEC-040 / TAM-9)', () => {
   let component: PortalPendingResults;
   let getPendingResults: ReturnType<typeof vi.fn>;
   let getMyTournamentsDetailed: ReturnType<typeof vi.fn>;
+  let respondMatchSchedule: ReturnType<typeof vi.fn>;
+  let getPitches: ReturnType<typeof vi.fn>;
+
+  const mockPitches: PitchItem[] = [
+    {
+      pitchKey: 2,
+      pitchNumber: 2,
+      description: 'Cancha 2',
+      place_placeKey: 1,
+      club_clubKey: null,
+      headquarters_headquartersKey: 5,
+      headquarters: { headquartersKey: 5, name: 'Sede Principal' },
+    },
+  ];
 
   beforeEach(async () => {
     getPendingResults = vi.fn().mockReturnValue(
@@ -188,6 +204,24 @@ describe('PortalPendingResults (SPEC-040 / TAM-9)', () => {
       }),
     );
     getMyTournamentsDetailed = vi.fn().mockReturnValue(of(sampleTournaments));
+    respondMatchSchedule = vi.fn().mockReturnValue(
+      of({
+        matchKey: 77,
+        pitchKey: 2,
+        pitchName: 'Cancha 2',
+        matchDate: '2027-01-10',
+        matchTime: '18:00',
+        scheduleStatus: 'PENDING_CONFIRMATION',
+        scheduledAt: new Date().toISOString(),
+        slot1ConfirmedAt: new Date().toISOString(),
+        slot2ConfirmedAt: null,
+        slot1RescheduleCount: 0,
+        slot2RescheduleCount: 0,
+        respondedBySlot: 1,
+        action: 'CONFIRM',
+      }),
+    );
+    getPitches = vi.fn().mockReturnValue(of(mockPitches));
 
     await TestBed.configureTestingModule({
       imports: [PortalPendingResults],
@@ -198,9 +232,11 @@ describe('PortalPendingResults (SPEC-040 / TAM-9)', () => {
           useValue: {
             getPendingResults,
             getMyTournamentsDetailed,
+            respondMatchSchedule,
             cancelMatchProposal: vi.fn().mockReturnValue(of({ cancelled: true, proposalKey: 9 })),
           },
         },
+        { provide: VenueService, useValue: { getPitches } },
         { provide: ToastService, useValue: { success: vi.fn(), info: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
@@ -268,5 +304,112 @@ describe('PortalPendingResults (SPEC-040 / TAM-9)', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin partidos por jugar');
+  });
+
+  it('shows venue/pitch/date/time and Confirmar / No confirmo within 24h window (TAM-19)', () => {
+    const recentIso = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const tournaments: PlayerTournamentView[] = [
+      {
+        ...sampleTournaments[0],
+        stages: [
+          {
+            ...sampleTournaments[0].stages[0],
+            matches: [
+              {
+                ...sampleTournaments[0].stages[0].matches[1],
+                matchKey: 77,
+                pitchKey: 2,
+                pitchName: 'Cancha 2',
+                matchDate: '2027-01-10',
+                matchTime: '18:00:00',
+                scheduleStatus: 'PENDING_CONFIRMATION',
+                scheduledAt: recentIso,
+                slot1ConfirmedAt: null,
+                slot2ConfirmedAt: null,
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    getPendingResults.mockReturnValue(
+      of({ awaitingMyConfirmation: [], submittedByMe: [], disputed: [], totalActionable: 0 }),
+    );
+    getMyTournamentsDetailed.mockReturnValue(of(tournaments));
+    component.selectTab('to-play');
+    component.loadData();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Sede Principal');
+    expect(el.textContent).toContain('Cancha 2');
+    expect(el.textContent).toContain('10/01/2027');
+    expect(el.textContent).toContain('18:00');
+    expect(el.textContent).toContain('Pendiente de confirmación');
+
+    const confirmBtn = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Confirmar',
+    ) as HTMLButtonElement;
+    const declineBtn = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'No confirmo',
+    ) as HTMLButtonElement;
+    expect(confirmBtn).toBeTruthy();
+    expect(declineBtn).toBeTruthy();
+
+    confirmBtn.click();
+    expect(respondMatchSchedule).toHaveBeenCalledWith(1, 77, 'CONFIRM');
+
+    // Simulate player already confirmed -> hides buttons
+    tournaments[0].stages[0].matches[0].slot1ConfirmedAt = new Date().toISOString();
+    component.loadData();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Confirmaste · Esperando rival');
+    expect(
+      Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Confirmar'),
+    ).toBe(false);
+  });
+
+  it('hides Confirmar / No confirmo after 24h auto-confirmation window (TAM-19)', () => {
+    const expiredIso = new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString();
+    const tournaments: PlayerTournamentView[] = [
+      {
+        ...sampleTournaments[0],
+        stages: [
+          {
+            ...sampleTournaments[0].stages[0],
+            matches: [
+              {
+                ...sampleTournaments[0].stages[0].matches[1],
+                matchKey: 77,
+                pitchKey: 2,
+                pitchName: 'Cancha 2',
+                matchDate: '2027-01-10',
+                matchTime: '18:00:00',
+                scheduleStatus: 'PENDING_CONFIRMATION',
+                scheduledAt: expiredIso,
+                slot1ConfirmedAt: null,
+                slot2ConfirmedAt: null,
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    getPendingResults.mockReturnValue(
+      of({ awaitingMyConfirmation: [], submittedByMe: [], disputed: [], totalActionable: 0 }),
+    );
+    getMyTournamentsDetailed.mockReturnValue(of(tournaments));
+    component.selectTab('to-play');
+    component.loadData();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Horario confirmado');
+    expect(
+      Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Confirmar'),
+    ).toBe(false);
+    expect(
+      Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'No confirmo'),
+    ).toBe(false);
   });
 });

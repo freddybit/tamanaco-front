@@ -339,6 +339,35 @@
               <div>
                 <p class="ui-subhead">{{ m.stageName }} · Ronda {{ m.roundNumber }}</p>
                 <strong>{{ m.slots[0]?.label || 'TBD' }} vs {{ m.slots[1]?.label || 'TBD' }}</strong>
+                @if (formattedDate(m.matchDate) || formattedTime(m.matchTime) || m.pitchName || venueLabel(m.pitchKey)) {
+                  <div class="match-sched-row">
+                    @if (formattedDate(m.matchDate); as mDate) {
+                      <span class="match-sched-chip">
+                        <app-icon name="calendar" [size]="12" />
+                        {{ mDate }}@if (formattedTime(m.matchTime); as mTime) { · {{ mTime }}}
+                      </span>
+                    }
+                    @if (venueLabel(m.pitchKey) || m.pitchName) {
+                      <span class="match-sched-chip">
+                        <app-icon name="map-pin" [size]="12" />
+                        @if (venueLabel(m.pitchKey); as venue) { {{ venue }}@if (m.pitchName) { · } }{{ m.pitchName || '' }}
+                      </span>
+                    }
+                  </div>
+                }
+                @if (scheduleBadge(m, d.myParticipationKey); as badge) {
+                  <div class="match-sched-row">
+                    <span
+                      class="ui-badge"
+                      [class.ui-badge-success]="badge.kind === 'success'"
+                      [class.ui-badge-warning]="badge.kind === 'warning'"
+                      [class.ui-badge-danger]="badge.kind === 'danger'"
+                      [class.ui-badge-info]="badge.kind === 'info'"
+                    >
+                      {{ badge.label }}
+                    </span>
+                  </div>
+                }
                 @if (m.activeProposal; as prop) {
                   <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
                     @if (prop.status === 'DISPUTED') {
@@ -353,6 +382,24 @@
               </div>
               <div class="match-right" style="flex-wrap:wrap;justify-content:flex-end" (click)="$event.stopPropagation()">
                 <span class="ui-badge ui-badge-neutral">{{ matchStatusLabels[m.status] || m.status }}</span>
+                @if (canRespondSchedule(m, d.myParticipationKey)) {
+                  <button
+                    type="button"
+                    class="ui-btn ui-btn-secondary ui-btn-sm"
+                    [disabled]="respondingScheduleMatchKey() === m.matchKey"
+                    (click)="respondSchedule(m, 'CONFIRM')"
+                  >
+                    Confirmar
+                  </button>
+                  <button
+                    type="button"
+                    class="ui-btn ui-btn-danger-outline ui-btn-sm"
+                    [disabled]="respondingScheduleMatchKey() === m.matchKey"
+                    (click)="respondSchedule(m, 'DECLINE')"
+                  >
+                    No confirmo
+                  </button>
+                }
                 @if (m.sets.length > 0) {
                   <strong class="score">{{ formatSetSummary(m.sets) }}</strong>
                 }

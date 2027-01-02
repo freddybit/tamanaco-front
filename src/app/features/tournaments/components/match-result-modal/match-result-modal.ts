@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, output, signal } from '@ang
 import { FormsModule } from '@angular/forms';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
+import { MatchScheduleTab } from '../match-schedule-tab/match-schedule-tab';
 import type {
   MatchNode,
   MatchSetScore,
@@ -11,7 +12,7 @@ import { TournamentsService } from '../../services/tournaments.service';
 
 @Component({
   selector: 'app-match-result-modal',
-  imports: [FormsModule, FinanceModal, AppIcon],
+  imports: [FormsModule, FinanceModal, AppIcon, MatchScheduleTab],
   templateUrl: './match-result-modal.html',
   styleUrl: './match-result-modal.css',
 })
@@ -24,9 +25,12 @@ export class MatchResultModal {
   readonly participations = input<ParticipationDetail[]>([]);
   readonly allowManualSlots = input<boolean>(false);
   readonly hasActiveProposal = input<boolean>(false);
+  readonly initialTab = input<'schedule' | 'result'>('result');
   readonly closed = output<void>();
   readonly saved = output<void>();
   readonly flyerRequested = output<MatchNode>();
+
+  readonly activeTab = signal<'schedule' | 'result'>('result');
 
   readonly resultStatus = signal<'COMPLETED' | 'WALKOVER' | 'RETIRED'>('COMPLETED');
   readonly winnerSlot = signal<1 | 2>(1);
@@ -97,6 +101,7 @@ export class MatchResultModal {
     effect(() => {
       const m = this.match();
       if (!m) return;
+      this.activeTab.set(this.initialTab());
       this.errorMessage.set(null);
       this.resultStatus.set(
         m.isWalkover ? 'WALKOVER' : m.isRetired ? 'RETIRED' : 'COMPLETED',

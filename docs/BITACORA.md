@@ -21,6 +21,24 @@
 
 ---
 
+## 2027-01-02 — [TAM-19] Programación, reprogramación y confirmación de horarios (`tamanaco-front`)
+- **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back` ni `tamanaco-app`)
+- **Rama / PR**: `feature/TAM-19-match-scheduling-ui` (desde `dev`, sin push directo a `dev`/`main`)
+- **Spec / Diseño**: Alineado con los contratos reales de `TAM-18` en `tamanaco-back` (`GET /headquarters`, `GET /pitches`, `PATCH /tournaments/:tourKey/matches/:matchKey/schedule`, `POST /tournaments/:tourKey/matches/:matchKey/reschedule`, `POST /tournaments/portal/:tourKey/matches/:matchKey/schedule/respond`).
+- **Cambios realizados**:
+  - **Modelos y servicios de sedes/canchas (`src/app/shared/`)**: creados `models/venue.model.ts` (`PitchOriginType`, `HeadquartersItem`, `PitchItem`) y `services/venue.service.ts` (`VenueService`, `formatPitchLabel`, `formatPitchVenueLabel`).
+  - **Contratos y utilidades (`tournament.model.ts`, `tournaments.service.ts`, `player-portal.model.ts`, `player-portal.service.ts`, `tournament-labels.util.ts`)**: tipos `MatchScheduleStatus`, `MatchRescheduleReason`, `MatchScheduleRespondAction`, DTOs de respuesta, métodos `scheduleMatch()`, `rescheduleMatch()`, `respondMatchSchedule()`, campos opcionales de horario en `MatchNode`/`AdminPendingMatchItem`/`PortalUpcomingMatchItem` y helpers puros (`formatMatchDate`, `formatMatchTime`, `isScheduleAutoConfirmed`, `getEffectiveScheduleStatus`, `hasPlayerConfirmedSchedule`, `canPlayerRespondToSchedule`).
+  - **Backoffice (`MatchResultModal` + nuevo `MatchScheduleTab`, `AdminPendingMatches`)**: modal dividido en dos pestañas independientes (**Programación** y **Resultado**). `MatchScheduleTab` (Reactive Forms tipado) implementa el selector XOR `Sede`/`Club`, filtrado de canchas por origen, fecha (`matchDate`) y hora (`matchTime`), estado de confirmación (`PENDING_CONFIRMATION` / `CONFIRMED` / `DECLINED`), conteo acumulado (`slot1RescheduleCount` / `slot2RescheduleCount`, `tabular-nums`), estados `loading`/`error` con reintento y sección **Reprogramar partido** (`SLOT_1`, `SLOT_2`, `CLUB`). `AdminPendingMatches` propaga el contexto completo de horario al modal.
+  - **Portal del jugador (`PortalPendingResults`, `PortalTournamentDetail`)**: visualización de sede/club, cancha, fecha y hora (`tabular-nums`) en *Por jugar* y *Mis Partidos*, badge de estado y botones **Confirmar** / **No confirmo** cuando `scheduleStatus === 'PENDING_CONFIRMATION'` dentro de la ventana de 24 h sin respuesta previa del slot; se ocultan automáticamente tras responder o superar las 24 h.
+  - **Pruebas Vitest**: nuevo `venue.service.spec.ts` y ampliados `match-result-modal.spec.ts`, `portal-pending-results.spec.ts` y `portal-tournament-detail.spec.ts`.
+- **Verificación y SQA**:
+  - `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`: `TSC_EXIT=0` (`0` errores).
+  - `npx.cmd ng build --configuration development`: `BUILD_EXIT=0` (`0` errores, `0` warnings `anyComponentStyle > 4.00 kB`, 6 rutas SSR prerenderizadas).
+  - `npx.cmd ng test --watch=false --include=...` (5 suites afectadas): **`5/5` archivos, `27/27` tests PASSED** (`TEST_EXIT=0`).
+- **Pendientes / Bloqueos**: Sin push directo a `dev`/`main`; pendiente revisión y PR hacia `dev`.
+
+---
+
 ## 2027-01-02 — [TAM-17] Categoría Tamanaco obligatoria en formulario y ficha de jugador (`tamanaco-front`)
 - **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back` ni `tamanaco-app`)
 - **Rama / PR**: `feature/TAM-17-tamanaco-category-ui` (desde `dev`, sin push directo a `dev`/`main`)
