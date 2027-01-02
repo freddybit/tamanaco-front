@@ -99,7 +99,9 @@ export interface PlayerTable {
   sex: string;
   photoOne?: string | null;
   photoOneUrl?: string | null;
-  docNumber?: number[] | null;
+  docType?: string | null;
+  docNumber?: string | null;
+  emails?: string[] | null;
   clubName?: string[] | null;
   categories?: string[] | null;
 }
