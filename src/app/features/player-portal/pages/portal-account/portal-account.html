@@ -130,7 +130,7 @@
             <thead>
               <tr>
                 <th>Fecha</th>
-                <th>Tipo / Ref.</th>
+                <th>Tipo</th>
                 <th>Concepto</th>
                 <th>Origen / Método</th>
                 <th>Débito</th>
@@ -143,7 +143,7 @@
               @for (m of data.movements; track m.reference + '-' + m.date) {
                 <tr [class.row-cancelled]="m.type === 'CHARGE_CANCELLED'">
                   <td>{{ m.date | date: 'dd/MM/yyyy' : 'UTC' }}</td>
-                  <td><strong>{{ movementTypeLabel(m.type) }}</strong><div class="ui-muted small-meta">{{ m.reference }}</div></td>
+                  <td><strong>{{ movementTypeLabel(m.type) }}</strong></td>
                   <td>{{ m.description }}</td>
                   <td>{{ m.originLabel }}</td>
                   <td class="ui-money">{{ m.debitUsd > 0 ? (m.debitUsd | currency: 'USD' : 'symbol' : '1.2-2') : '—' }}</td>
