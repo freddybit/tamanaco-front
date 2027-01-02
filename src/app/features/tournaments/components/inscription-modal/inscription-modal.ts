@@ -5,11 +5,16 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FinanceModal } from '../../../finances/components/finance-modal/finance-modal';
 import type {
   PlayerOption,
+  TournamentBranch,
   TournamentDetail,
   TournamentWarning,
 } from '../../models/tournament.model';
 import { TournamentsService } from '../../services/tournaments.service';
-import { splitDoublesPreview } from '../../utils/tournament-labels.util';
+import {
+  isPlayerCompatibleWithBranch,
+  splitDoublesPreview,
+  TOURNAMENT_BRANCH_LABELS,
+} from '../../utils/tournament-labels.util';
 
 @Component({
   selector: 'app-inscription-modal',
@@ -44,6 +49,8 @@ export class InscriptionModal {
   });
 
   readonly isDoubles = computed(() => this.tournament().modality === 'DOUBLES');
+  readonly branchLabels = TOURNAMENT_BRANCH_LABELS;
+  readonly tournamentBranch = computed<TournamentBranch>(() => this.tournament().branch ?? 'MIXED');
 
   readonly amountInvalid = computed(() => {
     const raw = (this.formValue().amount ?? '').toString().trim();
@@ -81,9 +88,14 @@ export class InscriptionModal {
     return this.players().filter((p) => !enrolled.has(p.profileKey));
   });
 
+  readonly branchFilteredPlayers = computed(() => {
+    const branch = this.tournamentBranch();
+    return this.availablePlayers().filter((p) => isPlayerCompatibleWithBranch(branch, p.sex));
+  });
+
   readonly filteredPlayers = computed(() => {
     const q = (this.formValue().search ?? '').trim().toLowerCase();
-    const list = this.availablePlayers();
+    const list = this.branchFilteredPlayers();
     if (!q) return list;
     return list.filter(
       (p) =>
@@ -131,13 +143,13 @@ export class InscriptionModal {
       if (this.open()) {
         const fee = Number(this.tournament().defaultFee ?? 0);
         this.form.controls.amount.setValue(fee.toFixed(2), { emitEvent: true });
-        const enrolled = this.enrolledPlayerKeys();
+        const allowed = new Set(this.branchFilteredPlayers().map((p) => p.profileKey));
         const p1 = this.form.controls.playerOneKey.value;
         const p2 = this.form.controls.playerTwoKey.value;
-        if (p1 != null && enrolled.has(Number(p1))) {
+        if (p1 != null && !allowed.has(Number(p1))) {
           this.form.controls.playerOneKey.setValue(null);
         }
-        if (p2 != null && enrolled.has(Number(p2))) {
+        if (p2 != null && !allowed.has(Number(p2))) {
           this.form.controls.playerTwoKey.setValue(null);
         }
         this.errorMessage.set(null);

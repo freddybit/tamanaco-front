@@ -1,5 +1,6 @@
 export type TournamentStatus = 'DRAFT' | 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 export type TournamentModality = 'SINGLES' | 'DOUBLES';
+export type TournamentBranch = 'MALE' | 'FEMALE' | 'MIXED';
 export type StageFormat =
   | 'ROUND_ROBIN'
   | 'SINGLE_ELIMINATION'
@@ -53,6 +54,7 @@ export interface TournamentItem {
   endDate: string | null;
   status: TournamentStatus;
   modality: TournamentModality;
+  branch?: TournamentBranch;
   defaultFee: number;
   logo?: string;
   banner?: string | null;
@@ -288,6 +290,7 @@ export interface PlayerTournamentView {
   tourDescription: string | null;
   status: TournamentStatus;
   modality: TournamentModality;
+  branch?: TournamentBranch;
   startDate: string | null;
   endDate: string | null;
   logo?: string;
@@ -319,12 +322,14 @@ export interface PlayerOption {
   firstLastname: string;
   docNumber?: string | null;
   statusName?: string;
+  sex?: string | null;
 }
 
 export interface PlayerDetailsApiItem {
   profileKey: number;
   firstName: string;
   firstLastname: string;
+  sex?: string | null;
   identityDocument?: { docNumber?: string | null } | null;
   playerStatus?: Array<{
     playerStatusKey?: number;

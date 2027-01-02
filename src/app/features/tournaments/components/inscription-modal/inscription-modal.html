@@ -10,6 +10,12 @@
   }
 
   <form class="insc-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+    @if (tournamentBranch() !== 'MIXED') {
+      <div class="insc-info" role="status">
+        Torneo de rama <strong>{{ branchLabels[tournamentBranch()] }}</strong>: solo se muestran jugadores compatibles.
+      </div>
+    }
+
     <label class="field">
       <span>Buscar jugador</span>
       <input type="text" placeholder="Nombre o cédula..." formControlName="search" />

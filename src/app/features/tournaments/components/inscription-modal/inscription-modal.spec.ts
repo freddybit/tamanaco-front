@@ -100,4 +100,61 @@ describe('InscriptionModal (SPEC-022)', () => {
     expect(optionsText).not.toContain('Luis Paz');
     expect(optionsText).not.toContain('Eva Luz');
   });
+
+  it('filters candidates by tournament branch (MALE, FEMALE, MIXED) normalizing sex values', () => {
+    fixture.componentRef.setInput('players', [
+      { profileKey: 1, firstName: 'Carlos', firstLastname: 'Sosa', sex: 'M', statusName: 'Al día' },
+      { profileKey: 2, firstName: 'Diego', firstLastname: 'Rivas', sex: 'Masculino', statusName: 'Al día' },
+      { profileKey: 3, firstName: 'Sofia', firstLastname: 'Mora', sex: 'F', statusName: 'Al día' },
+      { profileKey: 4, firstName: 'Elena', firstLastname: 'Vera', sex: 'Femenino', statusName: 'Al día' },
+      { profileKey: 5, firstName: 'Alex', firstLastname: 'Nulo', sex: null, statusName: 'Al día' },
+    ]);
+
+    fixture.componentRef.setInput('tournament', {
+      tourKey: 2,
+      tourName: 'Open Masculino',
+      tourDescription: null,
+      startDate: null,
+      endDate: null,
+      status: 'OPEN',
+      modality: 'SINGLES',
+      branch: 'MALE',
+      defaultFee: 40,
+      participations: [],
+    });
+    fixture.detectChanges();
+    expect(component.filteredPlayers().map((p) => p.profileKey)).toEqual([1, 2]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Masculino');
+
+    fixture.componentRef.setInput('tournament', {
+      tourKey: 3,
+      tourName: 'Open Femenino',
+      tourDescription: null,
+      startDate: null,
+      endDate: null,
+      status: 'OPEN',
+      modality: 'SINGLES',
+      branch: 'FEMALE',
+      defaultFee: 40,
+      participations: [],
+    });
+    fixture.detectChanges();
+    expect(component.filteredPlayers().map((p) => p.profileKey)).toEqual([3, 4]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Femenino');
+
+    fixture.componentRef.setInput('tournament', {
+      tourKey: 4,
+      tourName: 'Open Mixto',
+      tourDescription: null,
+      startDate: null,
+      endDate: null,
+      status: 'OPEN',
+      modality: 'SINGLES',
+      branch: 'MIXED',
+      defaultFee: 40,
+      participations: [],
+    });
+    fixture.detectChanges();
+    expect(component.filteredPlayers().map((p) => p.profileKey)).toEqual([1, 2, 3, 4, 5]);
+  });
 });

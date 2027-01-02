@@ -25,6 +25,7 @@ import type {
 import { TournamentsService } from '../../services/tournaments.service';
 import {
   MODALITY_LABELS,
+  TOURNAMENT_BRANCH_LABELS,
   TOURNAMENT_STATUS_LABELS,
 } from '../../utils/tournament-labels.util';
 import {
@@ -104,6 +105,7 @@ export class TournamentWorkspace implements OnInit {
 
   readonly statusLabels = TOURNAMENT_STATUS_LABELS;
   readonly modalityLabels = MODALITY_LABELS;
+  readonly branchLabels = TOURNAMENT_BRANCH_LABELS;
   readonly buildThemeVars = buildTournamentThemeVars;
   readonly resolveLogoUrl = resolveTournamentLogoUrl;
 
@@ -200,6 +202,7 @@ export class TournamentWorkspace implements OnInit {
                 firstLastname: r.firstLastname,
                 docNumber: r.identityDocument?.docNumber ?? null,
                 statusName: sortedStatuses[0]?.status?.statusName ?? 'Al día',
+                sex: r.sex ?? null,
               };
             }),
           );

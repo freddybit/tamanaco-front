@@ -2,6 +2,7 @@ import type {
   GlobalStandingsResponse,
   MatchNode,
   StageStandings,
+  TournamentBranch,
   TournamentGraph,
   TournamentModality,
   TournamentStatus,
@@ -59,6 +60,7 @@ export interface PortalTournamentSummary {
   tourDescription: string | null;
   status: TournamentStatus;
   modality: TournamentModality;
+  branch?: TournamentBranch;
   startDate: string | null;
   endDate: string | null;
   logo: string;

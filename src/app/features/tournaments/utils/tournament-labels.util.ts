@@ -5,6 +5,7 @@ import type {
   StageLinkType,
   StageStatus,
   TiebreakerCriterion,
+  TournamentBranch,
   TournamentModality,
   TournamentStatus,
   TournamentTemplateType,
@@ -23,6 +24,31 @@ export const MODALITY_LABELS: Record<TournamentModality, string> = {
   SINGLES: 'Singles',
   DOUBLES: 'Dobles',
 };
+
+export const TOURNAMENT_BRANCH_LABELS: Record<TournamentBranch, string> = {
+  MALE: 'Masculino',
+  FEMALE: 'Femenino',
+  MIXED: 'Mixto',
+};
+
+export function normalizePlayerSex(sex?: string | null): 'MALE' | 'FEMALE' | null {
+  const value = (sex ?? '').trim().toUpperCase();
+  if (value === 'M' || value === 'MASCULINO' || value === 'MALE') return 'MALE';
+  if (value === 'F' || value === 'FEMENINO' || value === 'FEMALE') return 'FEMALE';
+  return null;
+}
+
+export function isPlayerCompatibleWithBranch(
+  branch: TournamentBranch | string | null | undefined,
+  sex?: string | null,
+): boolean {
+  const normalizedBranch = (branch ?? 'MIXED').trim().toUpperCase();
+  if (normalizedBranch === 'MIXED' || normalizedBranch === '') return true;
+  const normalizedSex = normalizePlayerSex(sex);
+  if (normalizedBranch === 'MALE') return normalizedSex === 'MALE';
+  if (normalizedBranch === 'FEMALE') return normalizedSex === 'FEMALE';
+  return true;
+}
 
 export const STAGE_FORMAT_LABELS: Record<StageFormat, string> = {
   ROUND_ROBIN: 'Grupos (Round-Robin)',
