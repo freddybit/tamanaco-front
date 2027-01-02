@@ -21,6 +21,27 @@
 
 ---
 
+## 2027-01-02 — [P-TAM-1] Sesión 1 — TAM-1, TAM-3, TAM-10 y TAM-12
+- **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back` ni `tamanaco-app`)
+- **Rama / Commits**: `feature/P-TAM-1-session-1` (desde `dev`):
+  - `136e09d` — `fix(players): normalize identity document search in players-table (TAM-1)`
+  - `d23e85b` — `fix(portal): hide movement reference and rename column header to Tipo (TAM-3)`
+  - `fc62497` — `feat(portal): reorder tournament detail tabs with Mis Partidos default for enrolled players (TAM-10)`
+  - `b250525` — `feat(accounts): prefill activate-player temporary password from identity document (TAM-12)`
+- **Spec / Diseño**: Plan aprobado P-TAM-1 (Sesión 1)
+- **Cambios realizados**:
+  - **TAM-1 (`players-table`)**: actualizado `PlayerTable` (`docType`, `docNumber: string | null`, `emails: string[] | null`) en `src/app/shared/models/player.model.ts`; agregado `globalFilterFn` case-insensitive que ignora `-`, `.` y espacios para cédula manteniendo búsqueda por nombre, correo, categorías y club; reinicio de paginación al buscar; placeholder actualizado a `"Buscar por nombre, cédula o correo..."`; `<app-empty-state>` preservado; suite `players-table.spec.ts` corregida y ampliada.
+  - **TAM-3 (`portal-account.html`)**: encabezado `Tipo / Ref.` cambiado a `Tipo` y removido `m.reference` de la celda (solo muestra `Cargo` / `Pago`, manteniendo `track` y el resto intactos); agregado test en `portal-account.spec.ts`.
+  - **TAM-10 (`portal-tournament-detail`)**: reordenadas pestañas a `Mis Partidos → Grupos → Tabla General → Llaves → Inscritos`, con `Mis Partidos` como pestaña inicial para jugadores inscritos y `Grupos` para no inscritos (con `@else if (activeTab() === 'my-matches')`); tests agregados en `portal-tournament-detail.spec.ts`.
+  - **TAM-12 (`AccountActionModal`)**: en modo `activate-player`, pre-rellenado de `password` y `confirmPassword` con `type + docNumber` real (editable; vacío con placeholder si no tiene documento; sin `mustChangePassword`), manteniendo `Validators.minLength(8)` / `@MinLength(8)` en backend y mostrando aviso inline `.alert.alert-warning` si el documento tiene menos de 8 caracteres; 3 tests agregados en `account-action-modal.spec.ts`.
+- **Verificación y SQA**:
+  - `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`: exit `0` (`0` errores).
+  - `npx.cmd ng build --configuration development`: exit `0` (`0` warnings `anyComponentStyle > 4.00 kB`, 6 rutas prerenderizadas).
+  - `npx.cmd ng test --watch=false --include=...` (4 suites afectadas): **`4/4` archivos, `18/18` tests PASSED** (`portal-account`: 2, `players-table`: 4, `account-action-modal`: 7, `portal-tournament-detail`: 5).
+- **Pendientes / Bloqueos**: Sin push directo a `dev`/`main`; pendiente revisión/PR hacia `dev`. Los cambios previos sin commitear en `chore/deploy-docs-update` quedaron resguardados en `git stash`.
+
+---
+
 ## 2027-01-01 — [REPO-SPLIT] Separación desde monorepo, subida a raíz y adaptación agéntica (`tamanaco-front`)
 - **Equipo / Fase**: Refactor / Infraestructura Agéntica
 - **Rama / PR**: `main` y `dev` (historial completo heredado desde `tamanaco-tennis-management` `ffcbd93`, 238 commits)

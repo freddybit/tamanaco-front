@@ -41,9 +41,13 @@ export class PlayersTable {
 
   readonly dataPlayers = computed<PlayerTable[]>(() => {
     return this.players().map((player) => {
-      const rawDoc = player.identityDocument?.docNumber;
-      const docNumber: number[] =
-        rawDoc !== undefined && rawDoc !== null && rawDoc !== '' ? [Number(rawDoc)] : [];
+      const docType = player.identityDocument?.type?.trim() || null;
+      const docNumber = player.identityDocument?.docNumber?.trim() || null;
+      const emails: string[] = Array.isArray(player.emails)
+        ? player.emails
+            .map((item) => item.address?.trim())
+            .filter((addr): addr is string => Boolean(addr))
+        : [];
       const categories: string[] = Array.isArray(player.playerTennisCategories)
         ? player.playerTennisCategories
             .map((item) => item.tennisCategory?.categoryName)
@@ -65,7 +69,9 @@ export class PlayersTable {
         sex: player.sex,
         photoOne: player.photoOne,
         photoOneUrl: player.photoOneUrl,
+        docType,
         docNumber,
+        emails,
         categories,
         clubName,
       };
@@ -114,7 +120,7 @@ export class PlayersTable {
       header: 'Cédula',
       cell: (info) => {
         const row = info.row.original;
-        return row.docNumber && row.docNumber.length > 0 ? row.docNumber[0] : 'N/A';
+        return row.docNumber ? (row.docType ? `${row.docType}-${row.docNumber}` : row.docNumber) : 'N/A';
       },
     },
     {
@@ -166,6 +172,27 @@ export class PlayersTable {
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    globalFilterFn: (row, _columnId, filterValue) => {
+      const rawQuery = String(filterValue ?? '').trim().toLowerCase();
+      if (!rawQuery) return true;
+      const compactQuery = rawQuery.replace(/[-.\s]+/g, '');
+      const p = row.original;
+
+      if (this.fullName(p).toLowerCase().includes(rawQuery)) return true;
+      if ((p.emails ?? []).some((e) => e.toLowerCase().includes(rawQuery))) return true;
+
+      if (compactQuery.length > 0 && p.docNumber) {
+        const fullDocCompact = `${p.docType ?? ''}${p.docNumber}`.toLowerCase().replace(/[-.\s]+/g, '');
+        const numOnlyCompact = p.docNumber.toLowerCase().replace(/[-.\s]+/g, '');
+        if (fullDocCompact.includes(compactQuery) || numOnlyCompact.includes(compactQuery)) {
+          return true;
+        }
+      }
+
+      if ((p.categories ?? []).some((c) => c.toLowerCase().includes(rawQuery))) return true;
+      if ((p.clubName ?? []).some((c) => c.toLowerCase().includes(rawQuery))) return true;
+      return false;
+    },
   }));
 
   fullName(row: PlayerTable): string {
@@ -181,6 +208,7 @@ export class PlayersTable {
   onSearch(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.table.setGlobalFilter(input.value);
+    this.pagination.update((p) => ({ ...p, pageIndex: 0 }));
   }
 
   sortIndicator(sortDirection: false | 'asc' | 'desc'): string | null {

@@ -113,6 +113,11 @@
               }
             </label>
           </div>
+          @if (shortDocumentPasswordWarning()) {
+            <div class="alert alert-warning" role="status">
+              El documento del jugador tiene menos de 8 caracteres. Completa o modifica la contraseña temporal para cumplir con el mínimo de 8 caracteres.
+            </div>
+          }
           <button type="button" class="link-btn" (click)="togglePasswordVisibility()">
             {{ showPassword() ? 'Ocultar contraseñas' : 'Mostrar contraseñas' }}
           </button>
