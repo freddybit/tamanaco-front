@@ -23,6 +23,29 @@
 
     <div class="row-2">
       <label class="field">
+        <span>Edad mínima (opcional)</span>
+        <input type="number" min="0" step="1" inputmode="numeric" placeholder="Ej. 18" formControlName="minAge" />
+      </label>
+      <label class="field">
+        <span>Edad máxima (opcional)</span>
+        <input type="number" min="0" step="1" inputmode="numeric" placeholder="Ej. 45" formControlName="maxAge" />
+      </label>
+    </div>
+
+    @if (ageFilterError(); as ageErr) {
+      <small class="field-err" role="alert">{{ ageErr }}</small>
+    }
+
+    @if (missingBirthdayExcludedCount() > 0) {
+      <div class="alert-warning" role="status">
+        Se excluyeron <strong>{{ missingBirthdayExcludedCount() }}</strong>
+        {{ missingBirthdayExcludedCount() === 1 ? 'jugador sin fecha de nacimiento registrada' : 'jugadores sin fecha de nacimiento registrada' }}
+        por el filtro de edad activo.
+      </div>
+    }
+
+    <div class="row-2">
+      <label class="field">
         <span>{{ isDoubles() ? 'Jugador 1' : 'Jugador' }}</span>
         <select formControlName="playerOneKey">
           <option [ngValue]="null">Selecciona un jugador...</option>
@@ -30,6 +53,7 @@
             <option [ngValue]="p.profileKey">
               {{ p.firstName }} {{ p.firstLastname }}
               @if (p.docNumber) { ({{ p.docNumber }}) }
+              @if (playerAge(p); as age) { · {{ age }} años }
               @if (p.statusName === 'Moroso') { · ⚠ Moroso }
             </option>
           }
@@ -45,6 +69,7 @@
               <option [ngValue]="p.profileKey" [disabled]="p.profileKey === form.controls.playerOneKey.value">
                 {{ p.firstName }} {{ p.firstLastname }}
                 @if (p.docNumber) { ({{ p.docNumber }}) }
+                @if (playerAge(p); as age) { · {{ age }} años }
                 @if (p.statusName === 'Moroso') { · ⚠ Moroso }
               </option>
             }

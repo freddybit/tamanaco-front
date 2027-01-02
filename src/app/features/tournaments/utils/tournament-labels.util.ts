@@ -50,6 +50,38 @@ export function isPlayerCompatibleWithBranch(
   return true;
 }
 
+export function calculatePlayerAge(
+  birthday?: string | null,
+  referenceDate: Date = new Date(),
+): number | null {
+  if (!birthday) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthday.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const checkDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    checkDate.getUTCFullYear() !== year ||
+    checkDate.getUTCMonth() !== month - 1 ||
+    checkDate.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  const refYear = referenceDate.getUTCFullYear();
+  const refMonth = referenceDate.getUTCMonth() + 1;
+  const refDay = referenceDate.getUTCDate();
+
+  let age = refYear - year;
+  if (refMonth < month || (refMonth === month && refDay < day)) {
+    age -= 1;
+  }
+  return age < 0 ? null : age;
+}
+
 export const STAGE_FORMAT_LABELS: Record<StageFormat, string> = {
   ROUND_ROBIN: 'Grupos (Round-Robin)',
   SINGLE_ELIMINATION: 'Eliminación Directa',

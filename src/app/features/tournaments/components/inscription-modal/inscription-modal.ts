@@ -11,6 +11,7 @@ import type {
 } from '../../models/tournament.model';
 import { TournamentsService } from '../../services/tournaments.service';
 import {
+  calculatePlayerAge,
   isPlayerCompatibleWithBranch,
   splitDoublesPreview,
   TOURNAMENT_BRANCH_LABELS,
@@ -36,6 +37,8 @@ export class InscriptionModal {
 
   readonly form = new FormGroup({
     search: new FormControl<string>('', { nonNullable: true }),
+    minAge: new FormControl<string>('', { nonNullable: true }),
+    maxAge: new FormControl<string>('', { nonNullable: true }),
     playerOneKey: new FormControl<number | null>(null, [Validators.required, Validators.min(1)]),
     playerTwoKey: new FormControl<number | null>(null),
     amount: new FormControl<string>('', {
@@ -93,7 +96,51 @@ export class InscriptionModal {
     return this.availablePlayers().filter((p) => isPlayerCompatibleWithBranch(branch, p.sex));
   });
 
-  readonly filteredPlayers = computed(() => {
+  private parseAgeInput(raw: unknown): { value: number | null; invalid: boolean; negative: boolean } {
+    const str = String(raw ?? '').trim();
+    if (str === '') return { value: null, invalid: false, negative: false };
+    if (/^-\d+(\.\d+)?$/.test(str)) {
+      return { value: null, invalid: true, negative: true };
+    }
+    if (!/^\d+$/.test(str)) {
+      return { value: null, invalid: true, negative: false };
+    }
+    const num = Number(str);
+    if (!Number.isSafeInteger(num) || num < 0) {
+      return { value: null, invalid: true, negative: num < 0 };
+    }
+    return { value: num, invalid: false, negative: false };
+  }
+
+  private readonly parsedAgeBounds = computed(() => {
+    const v = this.formValue();
+    return {
+      min: this.parseAgeInput(v.minAge),
+      max: this.parseAgeInput(v.maxAge),
+    };
+  });
+
+  readonly ageFilterError = computed<string | null>(() => {
+    const { min, max } = this.parsedAgeBounds();
+    if (min.negative || max.negative) {
+      return 'Las edades no pueden ser negativas.';
+    }
+    if (min.invalid || max.invalid) {
+      return 'Ingresa edades enteras válidas (>= 0).';
+    }
+    if (min.value !== null && max.value !== null && min.value > max.value) {
+      return 'La edad mínima no puede ser mayor que la edad máxima.';
+    }
+    return null;
+  });
+
+  readonly hasActiveAgeFilter = computed(() => {
+    if (this.ageFilterError() !== null) return false;
+    const { min, max } = this.parsedAgeBounds();
+    return min.value !== null || max.value !== null;
+  });
+
+  readonly searchFilteredPlayers = computed(() => {
     const q = (this.formValue().search ?? '').trim().toLowerCase();
     const list = this.branchFilteredPlayers();
     if (!q) return list;
@@ -103,6 +150,28 @@ export class InscriptionModal {
         (p.docNumber ?? '').toLowerCase().includes(q),
     );
   });
+
+  readonly filteredPlayers = computed(() => {
+    const list = this.searchFilteredPlayers();
+    if (!this.hasActiveAgeFilter()) return list;
+    const { min, max } = this.parsedAgeBounds();
+    return list.filter((p) => {
+      const age = calculatePlayerAge(p.birthday);
+      if (age === null) return false;
+      if (min.value !== null && age < min.value) return false;
+      if (max.value !== null && age > max.value) return false;
+      return true;
+    });
+  });
+
+  readonly missingBirthdayExcludedCount = computed(() => {
+    if (!this.hasActiveAgeFilter()) return 0;
+    return this.searchFilteredPlayers().filter((p) => calculatePlayerAge(p.birthday) === null).length;
+  });
+
+  playerAge(p: PlayerOption): number | null {
+    return calculatePlayerAge(p.birthday);
+  }
 
   readonly delinquentAlerts = computed(() => {
     const v = this.formValue();
@@ -187,6 +256,8 @@ export class InscriptionModal {
         this.isSubmitting.set(false);
         this.form.reset({
           search: '',
+          minAge: '',
+          maxAge: '',
           playerOneKey: null,
           playerTwoKey: null,
           amount: Number(this.tournament().defaultFee ?? 0).toFixed(2),

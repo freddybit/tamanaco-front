@@ -203,6 +203,7 @@ export class TournamentWorkspace implements OnInit {
                 docNumber: r.identityDocument?.docNumber ?? null,
                 statusName: sortedStatuses[0]?.status?.statusName ?? 'Al día',
                 sex: r.sex ?? null,
+                birthday: r.birthday ?? null,
               };
             }),
           );

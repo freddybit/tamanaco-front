@@ -157,4 +157,75 @@ describe('InscriptionModal (SPEC-022)', () => {
     fixture.detectChanges();
     expect(component.filteredPlayers().map((p) => p.profileKey)).toEqual([1, 2, 3, 4, 5]);
   });
+
+  it('filters candidates by optional inclusive [min, max] age range, validates bounds, and excludes missing birthday', () => {
+    const today = new Date();
+    const birthdayForAge = (years: number): string => {
+      const y = today.getUTCFullYear() - years;
+      const m = String(today.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(today.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    };
+
+    fixture.componentRef.setInput('tournament', {
+      tourKey: 10,
+      tourName: 'Open Masculino Senior',
+      tourDescription: null,
+      startDate: null,
+      endDate: null,
+      status: 'OPEN',
+      modality: 'SINGLES',
+      branch: 'MALE',
+      defaultFee: 40,
+      participations: [],
+    });
+    fixture.componentRef.setInput('players', [
+      { profileKey: 1, firstName: 'Leo', firstLastname: 'Joven', sex: 'M', birthday: birthdayForAge(18), statusName: 'Al día' },
+      { profileKey: 2, firstName: 'Max', firstLastname: 'Medio', sex: 'M', birthday: birthdayForAge(30), statusName: 'Al día' },
+      { profileKey: 3, firstName: 'Raul', firstLastname: 'Senior', sex: 'M', birthday: birthdayForAge(45), statusName: 'Al día' },
+      { profileKey: 4, firstName: 'Sin', firstLastname: 'Fecha', sex: 'M', birthday: null, statusName: 'Al día' },
+      { profileKey: 5, firstName: 'Ana', firstLastname: 'Dama', sex: 'F', birthday: birthdayForAge(30), statusName: 'Al día' },
+    ]);
+    fixture.detectChanges();
+
+    // Without age filter: all MALE players including missing birthday appear
+    expect(component.filteredPlayers().map((p) => p.profileKey)).toEqual([1, 2, 3, 4]);
+    expect(component.missingBirthdayExcludedCount()).toBe(0);
+
+    // minAge only
+    component.form.controls.minAge.setValue('30');
+    fixture.detectChanges();
+    expect(component.filteredPlayers().map((p) => p.profileKey)).toEqual([2, 3]);
+    expect(component.missingBirthdayExcludedCount()).toBe(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('sin fecha de nacimiento');
+
+    // maxAge only
+    component.form.controls.minAge.setValue('');
+    component.form.controls.maxAge.setValue('30');
+    fixture.detectChanges();
+    expect(component.filteredPlayers().map((p) => p.profileKey)).toEqual([1, 2]);
+    expect(component.missingBirthdayExcludedCount()).toBe(1);
+
+    // Inclusive [min, max]
+    component.form.controls.minAge.setValue('18');
+    component.form.controls.maxAge.setValue('45');
+    fixture.detectChanges();
+    expect(component.filteredPlayers().map((p) => p.profileKey)).toEqual([1, 2, 3]);
+    expect(component.missingBirthdayExcludedCount()).toBe(1);
+
+    // min > max validation
+    component.form.controls.minAge.setValue('40');
+    component.form.controls.maxAge.setValue('20');
+    fixture.detectChanges();
+    expect(component.ageFilterError()).toContain('mínima');
+    expect(component.hasActiveAgeFilter()).toBe(false);
+    expect(component.filteredPlayers().map((p) => p.profileKey)).toEqual([1, 2, 3, 4]);
+
+    // negative age validation
+    component.form.controls.minAge.setValue('-5');
+    component.form.controls.maxAge.setValue('');
+    fixture.detectChanges();
+    expect(component.ageFilterError()).toContain('negativas');
+    expect(component.hasActiveAgeFilter()).toBe(false);
+  });
 });

@@ -323,6 +323,7 @@ export interface PlayerOption {
   docNumber?: string | null;
   statusName?: string;
   sex?: string | null;
+  birthday?: string | null;
 }
 
 export interface PlayerDetailsApiItem {
@@ -330,6 +331,7 @@ export interface PlayerDetailsApiItem {
   firstName: string;
   firstLastname: string;
   sex?: string | null;
+  birthday?: string | null;
   identityDocument?: { docNumber?: string | null } | null;
   playerStatus?: Array<{
     playerStatusKey?: number;
