@@ -21,6 +21,26 @@
 
 ---
 
+## 2027-01-02 — [TAM-6] Migración de contrato `rankingPosition` → `rankingPoints` y `lastUpdate` opcional
+- **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back`)
+- **Rama / PR**: `fix/TAM-6-ranking-points-contract` (desde `dev`, sin push directo a `dev`/`main`)
+- **Spec / Diseño**: Alineación con `tamanaco-back` (`feature/TAM-4-5-6-player-validations-ranking`)
+- **Cambios realizados**:
+  - **Modelos**:
+    - `src/app/shared/models/player.model.ts`: `PlayerTennisCategoryRelation.rankingPosition` → `rankingPoints`, `lastUpdate?: string | null`, y agregado `tennisCategories?` opcional en `CreatePlayerPayload` (conservando `tennisCategoriesKeys`).
+    - `src/app/shared/models/player-portal.model.ts`: `DirectoryTennisCategory` y `MyPlayerProfile.playerTennisCategories` actualizados a `rankingPoints` + `lastUpdate?: string | null`.
+    - `src/app/features/tournaments/models/tournament.model.ts`: `ParticipationPlayerInfo`, `StandingRow` y `ParticipantTournamentStats.players[]` actualizados a `rankingPoints: number | null`.
+  - **Templates HTML**: actualizados `details-player.html`, `portal-player-detail.html`, `portal-profile.html`, `global-standings-table.html` y `participant-stats-modal.html` para mostrar puntos (`<N> pts`, sin `#`) y copy actualizado en `portal-profile.html` ("puntos de ranking").
+  - **Tests Vitest**: actualizados los 13 archivos `.spec.ts` afectados (`player-self-profile`, `portal-directory`, `portal-profile`, `portal-tournament-detail`, `player-create-form`, `details-player`, `global-standings-table`, `groups-board`, `match-flyer-modal`, `participant-stats-modal`, `replace-participant-modal`, `stage-wizard-modal`, `match-flyer-renderer.util`).
+- **Verificación y SQA**:
+  - Búsqueda remanentes `rankingPosition` en `src/`: **0 referencias**.
+  - `node ./node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit`: exit `0` (`0` errores).
+  - `npx.cmd ng build --configuration development`: exit `0` (**`0` errores, `0` warnings**, incl. eliminados los 3 avisos `NG8102` por `?? 0` redundante; 6 rutas prerenderizadas).
+  - Vitest (13 suites afectadas): **`13/13` archivos, `48/48` tests PASSED**.
+- **Pendientes / Bloqueos**: Abrir PR desde `fix/TAM-6-ranking-points-contract` hacia `dev` coordinado con el PR de `tamanaco-back` (`TAM-4/5/6`).
+
+---
+
 ## 2027-01-02 — [P-TAM-1] Sesión 1 — TAM-1, TAM-3, TAM-10 y TAM-12
 - **Equipo / Fase**: Implementación + Pruebas Unitarias (`tamanaco-front`; sin cambios en `tamanaco-back` ni `tamanaco-app`)
 - **Rama / Commits**: `feature/P-TAM-1-session-1` (desde `dev`):

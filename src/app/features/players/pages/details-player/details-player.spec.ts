@@ -24,8 +24,8 @@ describe('DetailsPlayer (SPEC-031)', () => {
           phones: [{ phoneKey: 1, areaCode: '+58', operatorCode: '414', phoneNumber: '1234567' }],
           playerClubs: [{ playerClubKey: 1, Player_profileKey: 10, Club_clubKey: 1, club: { clubKey: 1, clubName: 'Sede Principal' } }],
           playerTennisCategories: [
-            { plaTenCatKey: 1, rankingPosition: 4, lastUpdate: '2026-12-01', player_profileKey: 10, tennisCategory_catKey: 2, tennisCategory: { catKey: 2, categoryName: '2da Categoría', ranking: { rankingKey: 1, name: 'Liga Tamanaco' } } },
-            { plaTenCatKey: 2, rankingPosition: 1, lastUpdate: '2026-12-01', player_profileKey: 10, tennisCategory_catKey: 5, tennisCategory: { catKey: 5, categoryName: 'Dobles A', ranking: { rankingKey: 2, name: 'Ranking Dobles' } } },
+            { plaTenCatKey: 1, rankingPoints: 400, lastUpdate: '2026-12-01', player_profileKey: 10, tennisCategory_catKey: 2, tennisCategory: { catKey: 2, categoryName: '2da Categoría', ranking: { rankingKey: 1, name: 'Liga Tamanaco' } } },
+            { plaTenCatKey: 2, rankingPoints: 100, lastUpdate: '2026-12-01', player_profileKey: 10, tennisCategory_catKey: 5, tennisCategory: { catKey: 5, categoryName: 'Dobles A', ranking: { rankingKey: 2, name: 'Ranking Dobles' } } },
           ],
           playerStatus: [{ playerStatusKey: 1, playerStatusDate: '2026-12-01', Status_statusKey: 1, Player_profileKey: 10, status: { statusKey: 1, statusName: 'Al día' } }],
           account: { accountKey: 9, accountNumber: 100010, statusAccount: 'ACTIVE', balance: -20, creditLimit: 50, currency: 'USD', lastPaymentDate: '2026-12-01' },

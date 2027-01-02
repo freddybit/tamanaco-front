@@ -78,7 +78,7 @@ export interface ParticipationPlayerInfo {
   fullName: string;
   docNumber: string | null;
   delinquencyStatus: string;
-  rankingPosition: number | null;
+  rankingPoints: number | null;
   photoUrl?: string | null;
 }
 
@@ -215,7 +215,7 @@ export interface StandingRow {
   gamesDiff: number;
   gamesWinPct?: number;
   points: number;
-  rankingPosition: number | null;
+  rankingPoints: number | null;
   manualTiebreakRank: number | null;
   qualified: boolean;
   qualifiedVia?: 'GROUP' | 'BEST_RUNNER_UP' | null;
@@ -427,7 +427,7 @@ export interface ParticipantTournamentStats {
     profileKey: number;
     fullName: string;
     docNumber: string | null;
-    rankingPosition: number | null;
+    rankingPoints: number | null;
   }>;
   totals: {
     played: number;

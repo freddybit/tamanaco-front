@@ -16,7 +16,8 @@ export interface DirectoryTennisCategory {
   catKey: number;
   categoryName: string;
   rankingName: string | null;
-  rankingPosition: number;
+  rankingPoints: number;
+  lastUpdate?: string | null;
 }
 
 export interface DirectoryStats {
@@ -136,7 +137,8 @@ export interface MyPlayerProfile {
   }>;
   playerClubs?: Array<{ club: { clubKey: number; clubName: string } }>;
   playerTennisCategories?: Array<{
-    rankingPosition: number;
+    rankingPoints: number;
+    lastUpdate?: string | null;
     tennisCategory: {
       catKey: number;
       categoryName: string;

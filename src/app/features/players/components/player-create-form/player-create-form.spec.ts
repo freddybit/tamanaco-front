@@ -152,7 +152,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
       playerTennisCategories: [
         {
           plaTenCatKey: 5,
-          rankingPosition: 2,
+          rankingPoints: 2,
           lastUpdate: '2026-01-01',
           player_profileKey: 12,
           tennisCategory_catKey: 10,
@@ -257,7 +257,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
       playerTennisCategories: [
         {
           plaTenCatKey: 1,
-          rankingPosition: 3,
+          rankingPoints: 3,
           lastUpdate: '2026-01-01',
           player_profileKey: 7,
           tennisCategory_catKey: 10,
@@ -271,7 +271,7 @@ describe('PlayerCreateForm (SPEC-031)', () => {
         },
         {
           plaTenCatKey: 2,
-          rankingPosition: 1,
+          rankingPoints: 1,
           lastUpdate: '2026-01-01',
           player_profileKey: 7,
           tennisCategory_catKey: 20,

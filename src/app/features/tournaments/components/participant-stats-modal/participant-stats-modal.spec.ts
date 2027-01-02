@@ -18,7 +18,7 @@ describe('ParticipantStatsModal', () => {
     participationKey: 42,
     label: 'Carlos Mendoza',
     players: [
-      { profileKey: 10, fullName: 'Carlos Mendoza', docNumber: '28100201', rankingPosition: 3 },
+      { profileKey: 10, fullName: 'Carlos Mendoza', docNumber: '28100201', rankingPoints: 300 },
     ],
     totals: {
       played: 2,

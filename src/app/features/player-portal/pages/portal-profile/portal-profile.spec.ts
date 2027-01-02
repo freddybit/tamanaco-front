@@ -41,7 +41,7 @@ describe('PortalProfile (SPEC-039)', () => {
                 playerClubs: [{ club: { clubKey: 1, clubName: 'Tamanaco' } }],
                 playerTennisCategories: [
                   {
-                    rankingPosition: 4,
+                    rankingPoints: 400,
                     tennisCategory: { catKey: 2, categoryName: 'Segunda', ranking: { name: 'FVT' } },
                   },
                 ],
@@ -83,7 +83,7 @@ describe('PortalProfile (SPEC-039)', () => {
   it('displays tennis categories and ranking as read-only', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Categorías y ranking (solo lectura)');
-    expect(text).toContain('Segunda · #4');
+    expect(text).toContain('Segunda · 400 pts');
   });
 
   it('requires confirmation checkbox and current password before soft-delete', () => {

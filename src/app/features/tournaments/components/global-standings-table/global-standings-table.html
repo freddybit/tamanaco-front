@@ -151,7 +151,7 @@
                 @if (normalizeByPlayed()) {
                   <td class="ui-num gs-ppg">{{ r.pointsPerMatch | number: '1.2-2' }}</td>
                 }
-                <td class="ui-num">{{ r.rankingPosition != null ? '#' + r.rankingPosition : '—' }}</td>
+                <td class="ui-num">{{ r.rankingPoints != null ? r.rankingPoints + ' pts' : '—' }}</td>
                 <td>
                   <div class="gs-status-wrap">
                     @if (r.qualifiedVia === 'BEST_RUNNER_UP') {
