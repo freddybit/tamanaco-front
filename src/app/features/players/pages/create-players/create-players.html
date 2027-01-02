@@ -27,6 +27,7 @@
   } @else if (!isEditMode() || editingPlayer()) {
     <player-create-form
       [initialPlayer]="editingPlayer()"
+      [serverFieldErrors]="serverFieldErrors()"
       [submitLabel]="isSaving() ? 'Guardando...' : (isEditMode() ? 'Guardar Cambios' : 'Guardar Jugador')"
       (formSubmit)="handlePlayerSubmit($event)"
       (formCancel)="handleCancel()"

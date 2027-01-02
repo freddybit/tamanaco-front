@@ -91,9 +91,12 @@
                 <li class="cat-item">
                   <div>
                     <strong>{{ ptc.tennisCategory?.categoryName || ('Categoría #' + ptc.tennisCategory_catKey) }}</strong>
-                    <span class="ui-muted">{{ ptc.tennisCategory?.ranking?.name || 'Ranking general' }}</span>
+                    <span class="ui-muted">
+                      {{ ptc.tennisCategory?.ranking?.name || 'Ranking general' }} · Verificado:
+                      {{ ptc.lastUpdate ? (ptc.lastUpdate | date: 'dd/MM/yyyy' : 'UTC') : '—' }}
+                    </span>
                   </div>
-                  <span class="ui-badge ui-badge-info">{{ ptc.rankingPoints }} pts</span>
+                  <span class="ui-badge ui-badge-info ui-money">{{ ptc.rankingPoints }} pts</span>
                 </li>
               }
             </ul>
