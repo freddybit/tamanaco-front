@@ -109,6 +109,9 @@
       <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'payments'" (click)="activeTab.set('payments')">
         Pagos ({{ acc.payments.length }})
       </button>
+      <button type="button" role="tab" class="ui-tab" [class.active]="activeTab() === 'ledger'" (click)="activeTab.set('ledger')">
+        Libro Diario ({{ statement()?.movements?.length ?? 0 }})
+      </button>
     </div>
 
     @if (activeTab() === 'charges') {
@@ -171,7 +174,7 @@
           </table>
         </div>
       </section>
-    } @else {
+    } @else if (activeTab() === 'payments') {
       <section class="ui-table-card">
         <div class="ui-table-scroll">
           <table class="ui-table">
@@ -239,6 +242,85 @@
           </table>
         </div>
       </section>
+    } @else {
+      @if (isLoadingStatement()) {
+        <app-skeleton variant="table" [rows]="4" [columns]="6" />
+      } @else if (statementError(); as stErr) {
+        <app-error-state [message]="stErr" (retry)="loadStatement()" />
+      } @else {
+        <section class="ui-table-card" aria-label="Libro Diario">
+          <div class="ui-table-scroll">
+            <table class="ui-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tipo</th>
+                  <th>Concepto / Descripción</th>
+                  <th>Monto (USD)</th>
+                  <th>Saldo resultante</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of statement()?.movements ?? []; track m.reference + '-' + $index) {
+                  <tr>
+                    <td>{{ m.date | date: 'dd/MM/yyyy' : 'UTC' }}</td>
+                    <td>
+                      <span
+                        class="ui-badge"
+                        [class.ui-badge-danger]="m.type === 'CHARGE'"
+                        [class.ui-badge-success]="m.type === 'PAYMENT'"
+                        [class.ui-badge-neutral]="m.type === 'CHARGE_CANCELLED'"
+                      >
+                        {{ movementTypeLabel(m.type) }}
+                      </span>
+                    </td>
+                    <td>
+                      <strong>{{ m.description }}</strong>
+                      @if (m.originLabel) {
+                        <div class="ui-muted">{{ m.originLabel }}</div>
+                      }
+                    </td>
+                    <td
+                      class="ui-money"
+                      [class.negative]="m.type === 'CHARGE'"
+                      [class.positive]="m.type === 'PAYMENT'"
+                      [class.ui-muted]="m.type === 'CHARGE_CANCELLED'"
+                    >
+                      @if (m.type === 'CHARGE') {
+                        -{{ m.debitUsd | currency: 'USD' : 'symbol' : '1.2-2' }}
+                      } @else if (m.type === 'PAYMENT') {
+                        +{{ m.creditUsd | currency: 'USD' : 'symbol' : '1.2-2' }}
+                      } @else {
+                        {{ (m.originalChargeAmount ?? 0) | currency: 'USD' : 'symbol' : '1.2-2' }}
+                      }
+                    </td>
+                    <td
+                      class="ui-money"
+                      [class.negative]="m.runningBalance < 0"
+                      [class.positive]="m.runningBalance > 0"
+                    >
+                      {{ m.runningBalance | currency: 'USD' : 'symbol' : '1.2-2' }}
+                    </td>
+                    <td><span class="ui-badge ui-badge-neutral">{{ m.status }}</span></td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="6">
+                      <app-empty-state
+                        icon="file-text"
+                        title="Sin movimientos registrados"
+                        description="No hay movimientos en el libro diario para el período seleccionado."
+                        [compact]="true"
+                      />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
     }
 
     <app-finance-modal

@@ -1,0 +1,241 @@
+<article class="ui-page">
+  <header class="ui-page-header">
+    <div>
+      <h1>Partidos pendientes</h1>
+      <p class="ui-page-subtitle">
+        Vista global de partidos por jugar, propuestas por confirmar y disputas abiertas en todos los torneos.
+      </p>
+    </div>
+    <button
+      type="button"
+      class="ui-btn ui-btn-secondary ui-btn-sm"
+      [disabled]="isLoading()"
+      (click)="loadPendingMatches()"
+    >
+      <app-icon name="refresh-cw" [size]="15" />
+      <span>Actualizar</span>
+    </button>
+  </header>
+
+  <section class="ui-kpi-grid" aria-label="Resumen de partidos pendientes">
+    <div class="ui-kpi-card">
+      <div class="ui-kpi-icon"><app-icon name="trophy" [size]="18" /></div>
+      <div>
+        <span class="ui-kpi-label">Total pendientes</span>
+        <strong class="ui-kpi-value ui-money">{{ summary().total }}</strong>
+      </div>
+    </div>
+    <div class="ui-kpi-card">
+      <div class="ui-kpi-icon is-warning"><app-icon name="alert-circle" [size]="18" /></div>
+      <div>
+        <span class="ui-kpi-label">Por confirmar</span>
+        <strong class="ui-kpi-value ui-money">{{ summary().pendingConfirmationCount }}</strong>
+      </div>
+    </div>
+    <div class="ui-kpi-card">
+      <div class="ui-kpi-icon is-danger"><app-icon name="alert-triangle" [size]="18" /></div>
+      <div>
+        <span class="ui-kpi-label">En disputa</span>
+        <strong class="ui-kpi-value ui-money">{{ summary().disputedCount }}</strong>
+      </div>
+    </div>
+    <div class="ui-kpi-card">
+      <div class="ui-kpi-icon is-info"><app-icon name="calendar" [size]="18" /></div>
+      <div>
+        <span class="ui-kpi-label">Por jugar</span>
+        <strong class="ui-kpi-value ui-money">{{ summary().awaitingPlayCount }}</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="ui-toolbar toolbar-wrap" aria-label="Filtros de partidos pendientes">
+    <label class="tour-filter">
+      <span class="ui-kpi-label">Torneo</span>
+      <select
+        class="ui-select"
+        aria-label="Filtrar por torneo"
+        [value]="selectedTourKey() ?? ''"
+        (change)="onTournamentFilterChange($any($event.target).value)"
+      >
+        <option value="">Todos los torneos</option>
+        @for (t of tournamentsFacet(); track t.tourKey) {
+          <option [value]="t.tourKey">
+            {{ t.tourName }} ({{ t.pendingCount }})
+          </option>
+        }
+      </select>
+    </label>
+
+    <div class="status-pills" role="group" aria-label="Filtrar por estado">
+      <button
+        type="button"
+        class="ui-btn ui-btn-sm"
+        [class.ui-btn-primary]="statusFilter() === 'ALL'"
+        [class.ui-btn-secondary]="statusFilter() !== 'ALL'"
+        (click)="statusFilter.set('ALL')"
+      >
+        Todos
+      </button>
+      <button
+        type="button"
+        class="ui-btn ui-btn-sm"
+        [class.ui-btn-primary]="statusFilter() === 'PENDING_CONFIRMATION'"
+        [class.ui-btn-secondary]="statusFilter() !== 'PENDING_CONFIRMATION'"
+        (click)="statusFilter.set('PENDING_CONFIRMATION')"
+      >
+        Por confirmar
+      </button>
+      <button
+        type="button"
+        class="ui-btn ui-btn-sm"
+        [class.ui-btn-primary]="statusFilter() === 'DISPUTED'"
+        [class.ui-btn-secondary]="statusFilter() !== 'DISPUTED'"
+        (click)="statusFilter.set('DISPUTED')"
+      >
+        En disputa
+      </button>
+      <button
+        type="button"
+        class="ui-btn ui-btn-sm"
+        [class.ui-btn-primary]="statusFilter() === 'AWAITING_PLAY'"
+        [class.ui-btn-secondary]="statusFilter() !== 'AWAITING_PLAY'"
+        (click)="statusFilter.set('AWAITING_PLAY')"
+      >
+        Por jugar
+      </button>
+    </div>
+  </section>
+
+  @if (errorMessage(); as errMsg) {
+    <app-error-state [message]="errMsg" (retry)="loadPendingMatches()" />
+  } @else if (isLoading()) {
+    <app-skeleton variant="table" [rows]="6" [columns]="5" />
+  } @else {
+    <section class="ui-table-card" aria-label="Lista global de partidos pendientes">
+      <div class="ui-table-scroll">
+        <table class="ui-table">
+          <thead>
+            <tr>
+              <th>Torneo / Fase</th>
+              <th>Cruce</th>
+              <th>Estado</th>
+              <th>Propuesta / Detalle</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of filteredItems(); track item.matchKey) {
+              <tr
+                [class.row-confirm]="item.hasPendingProposal"
+                [class.row-disputed]="item.proposalStatus === 'DISPUTED'"
+              >
+                <td>
+                  <a
+                    [routerLink]="['/backoffice/tournaments', item.tourKey]"
+                    class="tour-link"
+                  >
+                    {{ item.tourName }}
+                  </a>
+                  <div class="ui-muted">
+                    {{ item.stageName }} · Ronda {{ item.roundNumber }}
+                  </div>
+                </td>
+                <td>
+                  <strong>{{ item.slot1Label }}</strong>
+                  <span class="vs-sep">vs</span>
+                  <strong>{{ item.slot2Label }}</strong>
+                  @if (item.scheduledAt || item.pitchName) {
+                    <div class="ui-muted">
+                      @if (item.scheduledAt) {
+                        {{ item.scheduledAt | date: 'dd/MM/yyyy HH:mm' }}
+                      }
+                      @if (item.scheduledAt && item.pitchName) { · }
+                      @if (item.pitchName) {
+                        {{ item.pitchName }}
+                      }
+                    </div>
+                  }
+                </td>
+                <td>
+                  @if (item.hasPendingProposal) {
+                    <span class="ui-badge ui-badge-warning">Por confirmar</span>
+                  } @else if (item.proposalStatus === 'DISPUTED') {
+                    <span class="ui-badge ui-badge-danger">En disputa</span>
+                  } @else if (item.status === 'IN_PROGRESS') {
+                    <span class="ui-badge ui-badge-info">En curso</span>
+                  } @else {
+                    <span class="ui-badge ui-badge-neutral">Pendiente</span>
+                  }
+                </td>
+                <td>
+                  @if (item.hasPendingProposal || item.proposalStatus === 'DISPUTED') {
+                    <strong class="ui-money">{{ formatProposalSummary(item) }}</strong>
+                    @if (item.activeProposal?.proposedByName; as proposer) {
+                      <div class="ui-muted">Reportado por {{ proposer }}</div>
+                    }
+                    @if (item.proposalStatus === 'DISPUTED' && item.activeProposal?.disputeReason; as reason) {
+                      <div class="dispute-reason">{{ reason }}</div>
+                    }
+                  } @else {
+                    <span class="ui-muted">Sin resultado reportado</span>
+                  }
+                </td>
+                <td>
+                  <div class="row-actions">
+                    @if (canUpdateMatch()) {
+                      <button
+                        type="button"
+                        class="ui-btn ui-btn-primary ui-btn-sm"
+                        (click)="openResultModal(item)"
+                      >
+                        <app-icon name="pencil" [size]="14" />
+                        <span>
+                          {{
+                            item.hasPendingProposal || item.proposalStatus === 'DISPUTED'
+                              ? 'Editar resultado'
+                              : 'Cargar resultado'
+                          }}
+                        </span>
+                      </button>
+                    }
+                    @if (item.proposalStatus === 'DISPUTED') {
+                      <a
+                        [routerLink]="['/backoffice/tournaments', item.tourKey]"
+                        [queryParams]="{ tab: 'disputes' }"
+                        class="ui-btn ui-btn-secondary ui-btn-sm"
+                      >
+                        <span>Ver disputa</span>
+                      </a>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5">
+                  <app-empty-state
+                    icon="check-circle"
+                    title="Sin partidos pendientes"
+                    description="No hay partidos que coincidan con el filtro seleccionado."
+                    [compact]="true"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  @if (selectedItem(); as current) {
+    <app-match-result-modal
+      [open]="modalOpen()"
+      [tourKey]="current.tourKey"
+      [match]="selectedMatchNode()"
+      [hasActiveProposal]="current.hasPendingProposal || current.proposalStatus === 'DISPUTED'"
+      (closed)="closeResultModal()"
+      (saved)="onResultSaved()"
+    />
+  }
+</article>

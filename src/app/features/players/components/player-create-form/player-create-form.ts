@@ -9,7 +9,15 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormArray,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { CreatePlayerPayload, Player } from '../../../../shared/models/player.model';
 import { ClubService } from '../../../../shared/services/club.service';
@@ -33,10 +41,42 @@ import {
   CatalogModalContext,
 } from '../catalog-create-modal/catalog-create-modal';
 
+export interface PlayerFormServerErrors {
+  docNumber?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
 export type PlayerCategoryGroup = FormGroup<{
   rankingKey: FormControl<number | null>;
   tennisCategory_catKey: FormControl<number | null>;
+  rankingPoints: FormControl<number | null>;
+  lastUpdate: FormControl<string | null>;
 }>;
+
+function optionalValidDateValidator(control: AbstractControl): ValidationErrors | null {
+  const raw = control.value;
+  if (raw === null || raw === undefined || String(raw).trim() === '') {
+    return null;
+  }
+  const str = String(raw).trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+  if (!match) {
+    return { invalidDate: true };
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return { invalidDate: true };
+  }
+  return null;
+}
 
 @Component({
   selector: 'player-create-form',
@@ -96,6 +136,7 @@ export class PlayerCreateForm implements OnInit {
 
   readonly initialPlayer = input<Player | null>(null);
   readonly submitLabel = input<string>('Guardar Jugador');
+  readonly serverFieldErrors = input<PlayerFormServerErrors | null>(null);
   readonly formSubmit = output<CreatePlayerPayload>();
   readonly formCancel = output<void>();
 
@@ -207,6 +248,11 @@ export class PlayerCreateForm implements OnInit {
         this.patchFormFromPlayer(player);
       }
     });
+
+    effect(() => {
+      const errors = this.serverFieldErrors();
+      this.applyServerFieldErrors(errors);
+    });
   }
 
   ngOnInit(): void {
@@ -219,12 +265,70 @@ export class PlayerCreateForm implements OnInit {
     this.attachCategoryRowListeners(this.categories.at(0));
     this.loadInitialCatalogs();
     this.setupCascadeListeners();
+    this.setupServerErrorClearListeners();
     this.syncCategorySelections();
+  }
+
+  private clearServerConflictError(control: AbstractControl | null): void {
+    if (!control || !control.hasError('serverConflict')) return;
+    const nextErrors = { ...(control.errors ?? {}) };
+    delete nextErrors['serverConflict'];
+    control.setErrors(Object.keys(nextErrors).length > 0 ? nextErrors : null);
+  }
+
+  private setServerConflictError(control: AbstractControl | null, message: string): void {
+    if (!control) return;
+    control.setErrors({
+      ...(control.errors ?? {}),
+      serverConflict: message,
+    });
+    control.markAsTouched();
+  }
+
+  private applyServerFieldErrors(errors: PlayerFormServerErrors | null): void {
+    this.clearServerConflictError(this.form.get('identityDocuments.docNumber'));
+    for (const group of this.phones.controls) {
+      this.clearServerConflictError(group.get('phoneNumber'));
+    }
+    for (const group of this.emails.controls) {
+      this.clearServerConflictError(group.get('address'));
+    }
+
+    if (!errors) return;
+
+    if (errors.docNumber) {
+      this.setServerConflictError(this.form.get('identityDocuments.docNumber'), errors.docNumber);
+    }
+    if (errors.phone) {
+      this.setServerConflictError(this.phones.at(0)?.get('phoneNumber') ?? null, errors.phone);
+    }
+    if (errors.email) {
+      this.setServerConflictError(this.emails.at(0)?.get('address') ?? null, errors.email);
+    }
+  }
+
+  private setupServerErrorClearListeners(): void {
+    const docSub = this.form.controls.identityDocuments.valueChanges.subscribe(() => {
+      this.clearServerConflictError(this.form.get('identityDocuments.docNumber'));
+    });
+    const phoneSub = this.phones.valueChanges.subscribe(() => {
+      for (const group of this.phones.controls) {
+        this.clearServerConflictError(group.get('phoneNumber'));
+      }
+    });
+    const emailSub = this.emails.valueChanges.subscribe(() => {
+      for (const group of this.emails.controls) {
+        this.clearServerConflictError(group.get('address'));
+      }
+    });
+    this.globalSubscriptions.push(docSub, phoneSub, emailSub);
   }
 
   private createCategoryGroup(
     rankingKey: number | null = null,
     tennisCategory_catKey: number | null = null,
+    rankingPoints: number | null = 0,
+    lastUpdate: string | null = null,
   ): PlayerCategoryGroup {
     return new FormGroup({
       rankingKey: new FormControl<number | null>(rankingKey, {
@@ -232,6 +336,12 @@ export class PlayerCreateForm implements OnInit {
       }),
       tennisCategory_catKey: new FormControl<number | null>(tennisCategory_catKey, {
         validators: [Validators.required],
+      }),
+      rankingPoints: new FormControl<number | null>(rankingPoints, {
+        validators: [Validators.min(0), Validators.pattern(/^\d+$/)],
+      }),
+      lastUpdate: new FormControl<string | null>(lastUpdate, {
+        validators: [optionalValidDateValidator],
       }),
     });
   }
@@ -415,7 +525,11 @@ export class PlayerCreateForm implements OnInit {
         uniqueRankings.add(rankingId);
       }
 
-      const group = this.createCategoryGroup(rankingId, categoryId);
+      const rankingPoints =
+        rel.rankingPoints !== undefined && rel.rankingPoints !== null ? rel.rankingPoints : 0;
+      const lastUpdate = rel.lastUpdate ? String(rel.lastUpdate).slice(0, 10) : null;
+
+      const group = this.createCategoryGroup(rankingId, categoryId, rankingPoints, lastUpdate);
       this.categories.push(group, { emitEvent: false });
       this.attachCategoryRowListeners(group);
     }
@@ -546,6 +660,36 @@ export class PlayerCreateForm implements OnInit {
 
   getCategoryValueControl(index: number): FormControl<number | null> {
     return this.categories.at(index).controls.tennisCategory_catKey;
+  }
+
+  getCategoryPointsControl(index: number): FormControl<number | null> {
+    return this.categories.at(index).controls.rankingPoints;
+  }
+
+  getCategoryLastUpdateControl(index: number): FormControl<string | null> {
+    return this.categories.at(index).controls.lastUpdate;
+  }
+
+  getControlErrorMessage(ctrl: FormControl, fallback = 'Campo inválido'): string {
+    if (ctrl.hasError('serverConflict')) {
+      return String(ctrl.getError('serverConflict'));
+    }
+    if (ctrl.hasError('required')) {
+      return 'Este campo es obligatorio';
+    }
+    if (ctrl.hasError('email')) {
+      return 'Ingresa un correo electrónico válido';
+    }
+    if (ctrl.hasError('min')) {
+      return 'El valor debe ser mayor o igual a 0';
+    }
+    if (ctrl.hasError('invalidDate')) {
+      return 'Ingresa una fecha válida';
+    }
+    if (ctrl.hasError('pattern')) {
+      return fallback;
+    }
+    return fallback;
   }
 
   getCategoryOptionsForRow(index: number): SelectOption[] {
@@ -790,13 +934,27 @@ export class PlayerCreateForm implements OnInit {
     }
 
     const formValue = this.form.getRawValue();
-    const categoryKeys = Array.from(
-      new Set(
-        formValue.categories
-          .map((row) => this.toNumberOrNull(row.tennisCategory_catKey))
-          .filter((id): id is number => id !== null),
-      ),
-    );
+    const categoryEntriesMap = new Map<
+      number,
+      { tennisCategory_catKey: number; rankingPoints: number; lastUpdate?: string | null }
+    >();
+    for (const row of formValue.categories) {
+      const catKey = this.toNumberOrNull(row.tennisCategory_catKey);
+      if (catKey === null || categoryEntriesMap.has(catKey)) continue;
+      const rawPoints = row.rankingPoints;
+      const parsedPoints =
+        rawPoints === null || rawPoints === undefined || String(rawPoints).trim() === ''
+          ? 0
+          : Math.max(0, Math.trunc(Number(rawPoints)));
+      const dateStr = row.lastUpdate ? String(row.lastUpdate).trim() : '';
+      categoryEntriesMap.set(catKey, {
+        tennisCategory_catKey: catKey,
+        rankingPoints: Number.isFinite(parsedPoints) ? parsedPoints : 0,
+        ...(dateStr ? { lastUpdate: new Date(`${dateStr}T12:00:00Z`).toISOString() } : {}),
+      });
+    }
+    const tennisCategories = Array.from(categoryEntriesMap.values());
+    const categoryKeys = tennisCategories.map((entry) => entry.tennisCategory_catKey);
     const clubKeys = Array.from(
       new Set(
         formValue.clubsKeys
@@ -819,6 +977,7 @@ export class PlayerCreateForm implements OnInit {
       emails: formValue.emails,
       phones: formValue.phones,
       tennisCategoriesKeys: categoryKeys,
+      tennisCategories,
       clubsKeys: clubKeys,
     };
 

@@ -559,3 +559,63 @@ export interface TournamentSummaryResponse {
   runnerUp: TournamentSummaryPodiumEntry | null;
   closestMatch: TournamentSummaryClosestMatch | null;
 }
+
+export interface AdminPendingMatchSlot {
+  slotNumber: 1 | 2;
+  participationKey: number | null;
+  label: string;
+}
+
+export interface AdminPendingMatchItem {
+  tourKey: number;
+  tourName: string;
+  modality: TournamentModality;
+  branch: string;
+  stageKey: number;
+  stageName: string;
+  roundNumber: number;
+  matchOrder: number;
+  matchKey: number;
+  status: string;
+  isBye: boolean;
+  isWalkover: boolean;
+  isRetired: boolean;
+  scheduledAt: string | null;
+  pitchName: string | null;
+  slot1Label: string;
+  slot2Label: string;
+  slots: AdminPendingMatchSlot[];
+  sets: MatchSetScore[];
+  hasPendingProposal: boolean;
+  proposalStatus: string | null;
+  activeProposal: {
+    proposalKey: number;
+    status: string;
+    proposerSlot: 1 | 2;
+    proposedByName?: string | null;
+    proposedStatus: 'COMPLETED' | 'WALKOVER' | 'RETIRED';
+    proposedWinnerSlot: 1 | 2 | null;
+    proposedSets: MatchSetScore[];
+    disputeReason?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+  } | null;
+}
+
+export interface AdminPendingTournamentFacet {
+  tourKey: number;
+  tourName: string;
+  pendingCount: number;
+  pendingConfirmationCount: number;
+}
+
+export interface AdminPendingMatchesResponse {
+  items: AdminPendingMatchItem[];
+  summary: {
+    total: number;
+    pendingConfirmationCount: number;
+    disputedCount: number;
+    awaitingPlayCount: number;
+  };
+  tournaments: AdminPendingTournamentFacet[];
+}

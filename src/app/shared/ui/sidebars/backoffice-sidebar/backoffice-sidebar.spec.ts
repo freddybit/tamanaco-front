@@ -67,6 +67,23 @@ describe('BackofficeSidebar (SPEC-015 & SPEC-018)', () => {
     expect(el.querySelector('a[href="/backoffice/accounts"]')).toBeTruthy();
   });
 
+  it('TAM-13: shows Partidos pendientes link only when user has tournaments:read permission', async () => {
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'a[href="/backoffice/tournaments/pending-matches"]',
+      ),
+    ).toBeNull();
+
+    fixture.destroy();
+    permissions = ['backoffice:access', 'tournaments:read'];
+    const staffFixture = TestBed.createComponent(BackofficeSidebar);
+    staffFixture.detectChanges();
+    await staffFixture.whenStable();
+    const el = staffFixture.nativeElement as HTMLElement;
+    expect(el.querySelector('a[href="/backoffice/tournaments/pending-matches"]')).toBeTruthy();
+    expect(el.textContent).toContain('Partidos pendientes');
+  });
+
   it('invokes AuthService.logout() when clicking Desconectarse', () => {
     const logoutBtn = (fixture.nativeElement as HTMLElement).querySelector(
       '.logout-btn',

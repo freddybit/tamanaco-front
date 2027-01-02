@@ -1,6 +1,9 @@
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { PlayerCreateForm } from '../../components/player-create-form/player-create-form';
+import {
+  PlayerCreateForm,
+  PlayerFormServerErrors,
+} from '../../components/player-create-form/player-create-form';
 import { PlayersService } from '../../services/players.service';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { AppIcon } from '../../../../shared/ui/atoms/app-icon/app-icon';
@@ -26,6 +29,7 @@ export class CreatePlayers implements OnInit {
   readonly isLoading = signal<boolean>(false);
   readonly isSaving = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly serverFieldErrors = signal<PlayerFormServerErrors | null>(null);
 
   ngOnInit(): void {
     const rawId = this.id();
@@ -55,10 +59,12 @@ export class CreatePlayers implements OnInit {
   handlePlayerSubmit(payload: CreatePlayerPayload): void {
     this.isSaving.set(true);
     this.errorMessage.set(null);
+    this.serverFieldErrors.set(null);
 
     const body: CreatePlayerPayload = {
       ...payload,
       tennisCategoriesKeys: payload.tennisCategoriesKeys ?? [],
+      tennisCategories: payload.tennisCategories ?? [],
       clubsKeys: payload.clubsKeys
         ? payload.clubsKeys.filter((id): id is number => id !== null)
         : [],
@@ -80,11 +86,30 @@ export class CreatePlayers implements OnInit {
       error: (err) => {
         this.isSaving.set(false);
         const msg = err?.error?.message;
-        this.errorMessage.set(
-          Array.isArray(msg)
-            ? msg.join(' · ')
-            : msg || 'Error al guardar el jugador en la base de datos.',
-        );
+        const resolvedMsg = Array.isArray(msg)
+          ? msg.join(' · ')
+          : msg || 'Error al guardar el jugador en la base de datos.';
+        this.errorMessage.set(resolvedMsg);
+
+        if (err?.status === 409) {
+          const lower = resolvedMsg.toLowerCase();
+          if (
+            lower.includes('documento') ||
+            lower.includes('cédula') ||
+            lower.includes('cedula') ||
+            lower.includes('identidad')
+          ) {
+            this.serverFieldErrors.set({ docNumber: resolvedMsg });
+          } else if (
+            lower.includes('teléfono') ||
+            lower.includes('telefono') ||
+            lower.includes('phone')
+          ) {
+            this.serverFieldErrors.set({ phone: resolvedMsg });
+          } else if (lower.includes('correo') || lower.includes('email')) {
+            this.serverFieldErrors.set({ email: resolvedMsg });
+          }
+        }
       },
     });
   }
