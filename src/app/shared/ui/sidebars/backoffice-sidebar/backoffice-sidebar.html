@@ -103,7 +103,8 @@
         </button>
         <ul #submenuone class="sub-menu" routerLinkActive #rla="routerLinkActive">
           <div>
-            <li routerLinkActive="active"><a routerLink="/backoffice/tournaments" title="Ver Torneos">Ver torneos</a></li>
+            <li routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}"><a routerLink="/backoffice/tournaments" title="Ver Torneos">Ver torneos</a></li>
+            <li routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}"><a routerLink="/backoffice/tournaments/pending-matches" title="Partidos pendientes" (click)="closeMobileMenu()">Partidos pendientes</a></li>
           </div>
         </ul>
       </li>

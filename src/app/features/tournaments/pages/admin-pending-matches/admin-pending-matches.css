@@ -1,0 +1,15 @@
+:host { display: block; width: 100%; min-width: 0; }
+.toolbar-wrap { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.tour-filter { display: flex; flex-direction: column; gap: var(--space-1); min-width: 240px; }
+.status-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.tour-link { font-weight: 700; color: var(--primary-hover); text-decoration: none; }
+.tour-link:hover { text-decoration: underline; }
+.vs-sep { margin: 0 0.35rem; color: var(--text-muted); font-size: 0.78rem; font-weight: 600; text-transform: uppercase; }
+.row-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.row-confirm { background: var(--warning-bg); }
+.row-disputed { background: var(--danger-bg); }
+.dispute-reason { font-size: 0.78rem; color: var(--danger-hover); margin-top: 2px; }
+@media (max-width: 640px) {
+  .tour-filter { width: 100%; min-width: 0; }
+  .status-pills { width: 100%; }
+}
