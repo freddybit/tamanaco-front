@@ -23,7 +23,7 @@ describe('StageWizardModal (SPEC-035)', () => {
       player_profileKey: 1,
       double_doubleKey: null,
       label: 'Carlos Mendoza',
-      players: [{ profileKey: 1, fullName: 'Carlos Mendoza', docNumber: '123456', delinquencyStatus: 'Al día', rankingPosition: 1 }],
+      players: [{ profileKey: 1, fullName: 'Carlos Mendoza', docNumber: '123456', delinquencyStatus: 'Al día', rankingPoints: 1 }],
       charges: [],
     },
     {
@@ -35,7 +35,7 @@ describe('StageWizardModal (SPEC-035)', () => {
       player_profileKey: 2,
       double_doubleKey: null,
       label: 'Ana Gil',
-      players: [{ profileKey: 2, fullName: 'Ana Gil', docNumber: '654321', delinquencyStatus: 'Al día', rankingPosition: 2 }],
+      players: [{ profileKey: 2, fullName: 'Ana Gil', docNumber: '654321', delinquencyStatus: 'Al día', rankingPoints: 2 }],
       charges: [],
     },
   ];

@@ -28,7 +28,7 @@ describe('ReplaceParticipantModal (SPEC-037 Esc. 3 & 4)', () => {
     gamesLost: 0,
     gamesDiff: 0,
     points: 0,
-    rankingPosition: null,
+    rankingPoints: null,
     manualTiebreakRank: null,
     qualified: false,
     isTied: false,

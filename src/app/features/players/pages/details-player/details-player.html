@@ -93,7 +93,7 @@
                     <strong>{{ ptc.tennisCategory?.categoryName || ('Categoría #' + ptc.tennisCategory_catKey) }}</strong>
                     <span class="ui-muted">{{ ptc.tennisCategory?.ranking?.name || 'Ranking general' }}</span>
                   </div>
-                  <span class="ui-badge ui-badge-info">#{{ ptc.rankingPosition }}</span>
+                  <span class="ui-badge ui-badge-info">{{ ptc.rankingPoints }} pts</span>
                 </li>
               }
             </ul>

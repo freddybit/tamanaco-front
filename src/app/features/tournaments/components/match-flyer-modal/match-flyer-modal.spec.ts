@@ -40,7 +40,7 @@ describe('MatchFlyerModal', () => {
         double_doubleKey: null,
         label: 'Carlos Mendoza',
         players: [
-          { profileKey: 10, fullName: 'Carlos Mendoza', docNumber: null, delinquencyStatus: 'Al día', rankingPosition: 1, photoUrl: null },
+          { profileKey: 10, fullName: 'Carlos Mendoza', docNumber: null, delinquencyStatus: 'Al día', rankingPoints: 1, photoUrl: null },
         ],
         charges: [],
       },
@@ -54,7 +54,7 @@ describe('MatchFlyerModal', () => {
         double_doubleKey: null,
         label: 'Mateo Briceño',
         players: [
-          { profileKey: 20, fullName: 'Mateo Briceño', docNumber: null, delinquencyStatus: 'Al día', rankingPosition: 2, photoUrl: null },
+          { profileKey: 20, fullName: 'Mateo Briceño', docNumber: null, delinquencyStatus: 'Al día', rankingPoints: 2, photoUrl: null },
         ],
         charges: [],
       },

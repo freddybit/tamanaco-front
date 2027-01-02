@@ -29,7 +29,7 @@ describe('PortalDirectory (SPEC-039)', () => {
                   photoOneUrl: null,
                   identityDocument: { type: 'V', docNumber: '26111222' },
                   clubs: [{ clubKey: 1, clubName: 'Tamanaco' }],
-                  tennisCategories: [{ catKey: 1, categoryName: 'Primera', rankingName: 'FVT', rankingPosition: 3 }],
+                  tennisCategories: [{ catKey: 1, categoryName: 'Primera', rankingName: 'FVT', rankingPoints: 3 }],
                   stats: null,
                 },
               ]),
