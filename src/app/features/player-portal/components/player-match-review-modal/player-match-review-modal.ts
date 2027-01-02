@@ -10,8 +10,12 @@ import type {
   PortalMatchProposalSummary,
   ProposalSetScore,
 } from '../../../../shared/models/player-portal.model';
-import { formatSetSummary, MATCH_STATUS_LABELS } from '../../../tournaments/utils/tournament-labels.util';
+import {
+  formatSetSummary,
+  MATCH_STATUS_LABELS,
+} from '../../../tournaments/utils/tournament-labels.util';
 import { PlayerPortalService } from '../../services/player-portal.service';
+import { MAX_RESULT_SETS, MIN_RESULT_SETS } from '../player-match-report-modal/player-match-report-modal';
 
 @Component({
   selector: 'app-player-match-review-modal',
@@ -36,6 +40,8 @@ export class PlayerMatchReviewModal {
 
   readonly statusLabels = MATCH_STATUS_LABELS;
   readonly formatSetSummary = formatSetSummary;
+  readonly maxSets = MAX_RESULT_SETS;
+  readonly minSets = MIN_RESULT_SETS;
 
   readonly disputeMode = signal<boolean>(false);
   readonly disputeReason = signal<string>('');
@@ -69,7 +75,27 @@ export class PlayerMatchReviewModal {
     });
   }
 
+  onCounterTieBreakToggle(idx: number, checked: boolean): void {
+    this.errorMessage.set(null);
+    this.counterSets.update((list) =>
+      list.map((s, i) =>
+        i === idx ? { ...s, tieBreak: checked, superTieBreak: checked ? false : s.superTieBreak } : { ...s },
+      ),
+    );
+  }
+
+  onCounterSuperTieBreakToggle(idx: number, checked: boolean): void {
+    this.errorMessage.set(null);
+    this.counterSets.update((list) =>
+      list.map((s, i) =>
+        i === idx ? { ...s, superTieBreak: checked, tieBreak: checked ? false : s.tieBreak } : { ...s },
+      ),
+    );
+  }
+
   addCounterSet(): void {
+    if (this.counterSets().length >= this.maxSets) return;
+    this.errorMessage.set(null);
     this.counterSets.update((list) => [
       ...list,
       { setNumber: list.length + 1, gamesPlayerOne: 6, gamesPlayerTwo: 0, tieBreak: false, superTieBreak: false },
@@ -77,6 +103,8 @@ export class PlayerMatchReviewModal {
   }
 
   removeCounterSet(idx: number): void {
+    if (this.counterSets().length <= this.minSets) return;
+    this.errorMessage.set(null);
     this.counterSets.update((list) =>
       list.filter((_, i) => i !== idx).map((s, i) => ({ ...s, setNumber: i + 1 })),
     );
@@ -110,18 +138,65 @@ export class PlayerMatchReviewModal {
     const payload: DisputeMatchProposalPayload = { disputeReason: reason };
     if (this.includeCounter()) {
       const st = this.counterStatus();
+      const sanitizedSets: ProposalSetScore[] = [];
+
+      if (st === 'COMPLETED' && this.counterSets().length === 0) {
+        this.errorMessage.set('Agrega al menos un set para tu contramarcador.');
+        return;
+      }
+
+      if (st !== 'WALKOVER') {
+        let w1 = 0;
+        let w2 = 0;
+        for (const s of this.counterSets()) {
+          const g1 = Number(s.gamesPlayerOne);
+          const g2 = Number(s.gamesPlayerTwo);
+          if (!Number.isInteger(g1) || !Number.isInteger(g2) || g1 < 0 || g2 < 0) {
+            this.errorMessage.set(`Los games del set ${s.setNumber} del contramarcador deben ser enteros >= 0.`);
+            return;
+          }
+          const hasTb = Boolean(s.tieBreak || s.superTieBreak);
+          if (
+            hasTb &&
+            (s.tiePlayerOne == null ||
+              s.tiePlayerTwo == null ||
+              !Number.isInteger(Number(s.tiePlayerOne)) ||
+              !Number.isInteger(Number(s.tiePlayerTwo)) ||
+              Number(s.tiePlayerOne) < 0 ||
+              Number(s.tiePlayerTwo) < 0)
+          ) {
+            this.errorMessage.set(`Indica ambos puntajes de tie-break en el set ${s.setNumber} del contramarcador.`);
+            return;
+          }
+          if (g1 > g2) w1 += 1;
+          else if (g2 > g1) w2 += 1;
+          else if (hasTb && Number(s.tiePlayerOne) !== Number(s.tiePlayerTwo)) {
+            if (Number(s.tiePlayerOne) > Number(s.tiePlayerTwo)) w1 += 1;
+            else w2 += 1;
+          } else if (st === 'COMPLETED') {
+            this.errorMessage.set(`El set ${s.setNumber} del contramarcador no puede terminar empatado sin tie-break.`);
+            return;
+          }
+          sanitizedSets.push({
+            setNumber: s.setNumber,
+            gamesPlayerOne: g1,
+            gamesPlayerTwo: g2,
+            tieBreak: Boolean(s.tieBreak),
+            tiePlayerOne: hasTb ? Number(s.tiePlayerOne) : null,
+            tiePlayerTwo: hasTb ? Number(s.tiePlayerTwo) : null,
+            superTieBreak: Boolean(s.superTieBreak),
+          });
+        }
+        if (st === 'COMPLETED' && w1 === w2) {
+          this.errorMessage.set('El contramarcador no puede terminar empatado en sets ganados.');
+          return;
+        }
+      }
+
       payload.counterResult = {
         status: st,
         winnerSlot: st === 'COMPLETED' ? undefined : this.counterWinnerSlot(),
-        sets: st === 'WALKOVER' ? [] : this.counterSets().map((s) => ({
-          setNumber: s.setNumber,
-          gamesPlayerOne: Number(s.gamesPlayerOne),
-          gamesPlayerTwo: Number(s.gamesPlayerTwo),
-          tieBreak: Boolean(s.tieBreak),
-          tiePlayerOne: s.tieBreak || s.superTieBreak ? Number(s.tiePlayerOne ?? 0) : null,
-          tiePlayerTwo: s.tieBreak || s.superTieBreak ? Number(s.tiePlayerTwo ?? 0) : null,
-          superTieBreak: Boolean(s.superTieBreak),
-        })),
+        sets: sanitizedSets,
       };
     }
 

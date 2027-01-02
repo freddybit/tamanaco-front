@@ -271,10 +271,22 @@ export function splitDoublesPreview(amount: number): [number, number] {
   return [(half + rem) / 100, half / 100];
 }
 
-export function formatSetSummary(sets: Array<{ gamesPlayerOne: number; gamesPlayerTwo: number; tieBreak?: boolean; tiePlayerOne?: number | null; tiePlayerTwo?: number | null }>): string {
+export function formatSetSummary(
+  sets: Array<{
+    gamesPlayerOne: number;
+    gamesPlayerTwo: number;
+    tieBreak?: boolean;
+    superTieBreak?: boolean;
+    tiePlayerOne?: number | null;
+    tiePlayerTwo?: number | null;
+  }>,
+): string {
   if (!sets || sets.length === 0) return '';
   return sets
     .map((s) => {
+      if (s.superTieBreak && s.tiePlayerOne != null && s.tiePlayerTwo != null) {
+        return `${s.tiePlayerOne}-${s.tiePlayerTwo}`;
+      }
       const base = `${s.gamesPlayerOne}-${s.gamesPlayerTwo}`;
       if (s.tieBreak && s.tiePlayerOne != null && s.tiePlayerTwo != null) {
         return `${base}(${Math.min(s.tiePlayerOne, s.tiePlayerTwo)})`;

@@ -82,14 +82,22 @@
                       <input class="ui-input rev-num" type="number" min="0" [(ngModel)]="s.gamesPlayerOne" />
                       <span>-</span>
                       <input class="ui-input rev-num" type="number" min="0" [(ngModel)]="s.gamesPlayerTwo" />
-                      <label class="rev-chk-sm"><input type="checkbox" [(ngModel)]="s.tieBreak" />TB</label>
-                      <label class="rev-chk-sm"><input type="checkbox" [(ngModel)]="s.superTieBreak" />STB</label>
-                      <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Quitar set" (click)="removeCounterSet(i)">
-                        <app-icon name="trash-2" [size]="14" />
-                      </button>
+                      <label class="rev-chk-sm">
+                        <input type="checkbox" [ngModel]="!!s.tieBreak" (ngModelChange)="onCounterTieBreakToggle(i, $event)" />
+                        TB
+                      </label>
+                      <label class="rev-chk-sm">
+                        <input type="checkbox" [ngModel]="!!s.superTieBreak" (ngModelChange)="onCounterSuperTieBreakToggle(i, $event)" />
+                        STB
+                      </label>
+                      @if (counterSets().length > minSets) {
+                        <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Quitar set" (click)="removeCounterSet(i)">
+                          <app-icon name="trash-2" [size]="14" />
+                        </button>
+                      }
                       @if (s.tieBreak || s.superTieBreak) {
                         <div class="rev-tb">
-                          <span class="ui-muted">TB:</span>
+                          <span class="ui-muted">{{ s.superTieBreak ? 'Super TB:' : 'TB:' }}</span>
                           <input class="ui-input rev-num" type="number" min="0" [(ngModel)]="s.tiePlayerOne" />
                           <span>-</span>
                           <input class="ui-input rev-num" type="number" min="0" [(ngModel)]="s.tiePlayerTwo" />
@@ -97,9 +105,11 @@
                       }
                     </div>
                   }
-                  <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="addCounterSet()">
-                    <app-icon name="plus" [size]="14" /> Agregar set
-                  </button>
+                  @if (counterSets().length < maxSets) {
+                    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="addCounterSet()">
+                      <app-icon name="plus" [size]="14" /> Agregar set
+                    </button>
+                  }
                 </div>
               }
             </div>

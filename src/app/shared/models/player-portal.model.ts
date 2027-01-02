@@ -309,3 +309,19 @@ export interface DisputeMatchProposalPayload {
   disputeReason: string;
   counterResult?: CreateMatchProposalPayload;
 }
+
+export interface PortalUpcomingMatchItem {
+  tourKey: number;
+  tourName: string;
+  modality: TournamentModality;
+  stageName: string;
+  roundNumber: number;
+  matchKey: number;
+  status: 'PENDING' | 'IN_PROGRESS';
+  mySlot: 1 | 2;
+  slot1Label: string;
+  slot2Label: string;
+  scheduledAt: string | null;
+  pitchName: string | null;
+  hasBothSlots: boolean;
+}

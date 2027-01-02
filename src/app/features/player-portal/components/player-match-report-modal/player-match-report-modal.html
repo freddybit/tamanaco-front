@@ -1,6 +1,6 @@
 <app-finance-modal
   [open]="open()"
-  [title]="isEditMode() ? 'Editar resultado propuesto' : 'Reportar resultado'"
+  [title]="isEditMode() ? 'Editar propuesta de resultado' : 'Reportar resultado'"
   [subtitle]="slot1Label() + ' vs ' + slot2Label()"
   size="md"
   (closed)="closed.emit()"
@@ -14,14 +14,23 @@
       El resultado quedará <strong>pendiente de confirmación</strong> del rival antes de actualizar la tabla y las llaves.
     </p>
 
-    <label class="ui-field">
-      <span class="ui-label">Tipo de cierre</span>
-      <select class="ui-select" [ngModel]="resultStatus()" (ngModelChange)="resultStatus.set($event)">
-        <option value="COMPLETED">Finalizado por sets</option>
-        <option value="WALKOVER">Walkover (W.O.)</option>
-        <option value="RETIRED">Retiro</option>
-      </select>
-    </label>
+    <div class="ui-field">
+      <span class="ui-label">Estado del partido</span>
+      <div class="pmr-seg" role="radiogroup" aria-label="Estado del partido">
+        @for (opt of statusOptions; track opt.value) {
+          <button
+            type="button"
+            class="pmr-seg-btn"
+            role="radio"
+            [attr.aria-checked]="resultStatus() === opt.value"
+            [class.active]="resultStatus() === opt.value"
+            (click)="selectStatus(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        }
+      </div>
+    </div>
 
     @if (resultStatus() !== 'COMPLETED') {
       <div class="pmr-winner-grid" role="radiogroup" aria-label="Ganador del partido">
@@ -39,30 +48,56 @@
     @if (resultStatus() !== 'WALKOVER') {
       <div class="pmr-sets">
         <div class="pmr-sets-head">
-          <span class="ui-subhead">Parciales por set</span>
-          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="addSet()">
-            <app-icon name="plus" [size]="14" />
-            <span>Agregar set</span>
-          </button>
+          <span class="ui-subhead">{{ resultStatus() === 'RETIRED' ? 'Marcador hasta el retiro' : 'Sets jugados' }}</span>
+          @if (sets().length < maxSets) {
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="addSet()">
+              <app-icon name="plus" [size]="14" />
+              <span>Agregar set</span>
+            </button>
+          }
         </div>
 
         @for (s of sets(); track s.setNumber; let i = $index) {
-          <div class="pmr-set-row">
-            <span class="pmr-set-num">Set {{ s.setNumber }}</span>
-            <input class="ui-input pmr-num" type="number" min="0" [(ngModel)]="s.gamesPlayerOne" (ngModelChange)="onSetChange()" [attr.aria-label]="'Games ' + slot1Label() + ' set ' + s.setNumber" />
-            <span class="pmr-dash">-</span>
-            <input class="ui-input pmr-num" type="number" min="0" [(ngModel)]="s.gamesPlayerTwo" (ngModelChange)="onSetChange()" [attr.aria-label]="'Games ' + slot2Label() + ' set ' + s.setNumber" />
-            <label class="pmr-chk"><input type="checkbox" [(ngModel)]="s.tieBreak" (ngModelChange)="onSetChange()" /><span>TB</span></label>
-            <label class="pmr-chk"><input type="checkbox" [(ngModel)]="s.superTieBreak" (ngModelChange)="onSetChange()" /><span>STB</span></label>
-            <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Quitar set" (click)="removeSet(i)">
-              <app-icon name="trash-2" [size]="14" />
-            </button>
+          <div class="pmr-set-card">
+            <div class="pmr-set-head">
+              <span class="pmr-set-num">Set {{ s.setNumber }}</span>
+              <div class="pmr-set-flags">
+                <label class="pmr-chk">
+                  <input type="checkbox" [ngModel]="!!s.tieBreak" (ngModelChange)="onTieBreakToggle(i, $event)" />
+                  <span>Tie-break</span>
+                </label>
+                <label class="pmr-chk">
+                  <input type="checkbox" [ngModel]="!!s.superTieBreak" (ngModelChange)="onSuperTieBreakToggle(i, $event)" />
+                  <span>Super TB</span>
+                </label>
+                @if (sets().length > minSets) {
+                  <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Quitar set" (click)="removeSet(i)">
+                    <app-icon name="trash-2" [size]="14" />
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="pmr-score-grid">
+              <label class="pmr-score-col">
+                <span class="pmr-slot-lbl">{{ slot1Label() }}</span>
+                <input class="ui-input pmr-num" type="number" min="0" [(ngModel)]="s.gamesPlayerOne" (ngModelChange)="onSetChange()" [attr.aria-label]="'Games ' + slot1Label() + ' set ' + s.setNumber" />
+              </label>
+              <span class="pmr-dash">—</span>
+              <label class="pmr-score-col">
+                <span class="pmr-slot-lbl">{{ slot2Label() }}</span>
+                <input class="ui-input pmr-num" type="number" min="0" [(ngModel)]="s.gamesPlayerTwo" (ngModelChange)="onSetChange()" [attr.aria-label]="'Games ' + slot2Label() + ' set ' + s.setNumber" />
+              </label>
+            </div>
+
             @if (s.tieBreak || s.superTieBreak) {
-              <div class="pmr-tb-row">
-                <span class="ui-muted">Tie-break:</span>
-                <input class="ui-input pmr-num" type="number" min="0" [(ngModel)]="s.tiePlayerOne" (ngModelChange)="onSetChange()" aria-label="Tie-break slot 1" />
-                <span>-</span>
-                <input class="ui-input pmr-num" type="number" min="0" [(ngModel)]="s.tiePlayerTwo" (ngModelChange)="onSetChange()" aria-label="Tie-break slot 2" />
+              <div class="pmr-tb-box">
+                <span class="pmr-slot-lbl">{{ s.superTieBreak ? 'Puntaje Super Tie-break' : 'Puntaje Tie-break' }}</span>
+                <div class="pmr-score-grid">
+                  <input class="ui-input pmr-num" type="number" min="0" [(ngModel)]="s.tiePlayerOne" (ngModelChange)="onSetChange()" aria-label="Tie-break slot 1" />
+                  <span class="pmr-dash">—</span>
+                  <input class="ui-input pmr-num" type="number" min="0" [(ngModel)]="s.tiePlayerTwo" (ngModelChange)="onSetChange()" aria-label="Tie-break slot 2" />
+                </div>
               </div>
             }
           </div>
@@ -70,10 +105,15 @@
       </div>
     }
 
-    @if (!winnerPreview().isTie && winnerPreview().label) {
+    @if (resultStatus() === 'COMPLETED' && winnerPreview().isTie) {
+      <div class="pmr-preview is-tie" role="status">
+        <app-icon name="info" [size]="15" />
+        <span>Empate en sets: ajusta el marcador para definir ganador.</span>
+      </div>
+    } @else if (winnerPreview().label) {
       <div class="pmr-preview">
         <app-icon name="trophy" [size]="15" />
-        <span>Ganador propuesto: <strong>{{ winnerPreview().label }}</strong></span>
+        <span>Ganador previsto: <strong>{{ winnerPreview().label }}</strong></span>
       </div>
     }
 

@@ -1,8 +1,14 @@
 <article class="ui-page">
   <header class="ui-page-header">
     <div>
-      <h1>Resultados pendientes</h1>
-      <p class="ui-page-subtitle">Confirma marcadores reportados por tus rivales, edita tus propuestas o sigue disputas abiertas.</p>
+      <h1>Partidos y resultados</h1>
+      <p class="ui-page-subtitle">Consulta tus próximos partidos por jugar, confirma marcadores reportados, edita tus propuestas o sigue disputas abiertas.</p>
+    </div>
+    <div class="ui-header-actions">
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" [disabled]="isLoading()" (click)="loadData()">
+        <app-icon name="refresh-cw" [size]="14" />
+        <span>Actualizar</span>
+      </button>
     </div>
   </header>
 
@@ -10,92 +16,255 @@
     <app-skeleton variant="cards" [count]="3" />
   } @else if (errorMessage(); as errMsg) {
     <app-error-state [message]="errMsg" (retry)="loadData()" />
-  } @else if (data(); as d) {
-    @if (d.awaitingMyConfirmation.length === 0 && d.submittedByMe.length === 0 && d.disputed.length === 0) {
-      <app-empty-state
-        icon="check-circle"
-        title="Todo al día"
-        description="No tienes resultados pendientes de confirmación ni disputas abiertas."
-      />
-    } @else {
-      <section class="ui-card pr-sec">
-        <header class="pr-head">
-          <h2 class="ui-section-title">Esperando tu confirmación</h2>
-          <span class="ui-badge ui-badge-warning">{{ d.awaitingMyConfirmation.length }}</span>
-        </header>
-        @for (item of d.awaitingMyConfirmation; track item.proposal.proposalKey) {
-          <article class="pr-item is-action">
-            <div class="pr-info">
-              <div class="pr-meta">
-                <a [routerLink]="['/portal/tournaments', item.tourKey]" class="pr-tour">{{ item.tourName }}</a>
-                <span>· {{ item.stageName }} · R{{ item.roundNumber }}</span>
-              </div>
-              <strong>{{ item.slot1Label }} vs {{ item.slot2Label }}</strong>
-              <p class="pr-score-line">
-                Propuesto por {{ item.proposal.proposedByName || 'rival' }}:
-                <b>{{ scoreLabel(item) }}</b>
-                ({{ statusLabels[item.proposal.proposedStatus] || item.proposal.proposedStatus }})
-              </p>
-            </div>
-            <div class="pr-btns">
-              <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="reviewingItem.set(item)">
-                Revisar y confirmar
+  } @else {
+    @if (partialErrorMessage(); as partialErr) {
+      <div class="pr-alert" role="status">
+        <app-icon name="alert-triangle" [size]="16" />
+        <span>{{ partialErr }}</span>
+      </div>
+    }
+
+    <nav class="ui-tabs" role="tablist" aria-label="Secciones de partidos">
+      <button
+        type="button"
+        class="ui-tab"
+        role="tab"
+        [attr.aria-selected]="activeTab() === 'to-play'"
+        [class.active]="activeTab() === 'to-play'"
+        (click)="selectTab('to-play')"
+      >
+        Por jugar ({{ toPlayCount() }})
+      </button>
+      <button
+        type="button"
+        class="ui-tab"
+        role="tab"
+        [attr.aria-selected]="activeTab() === 'results'"
+        [class.active]="activeTab() === 'results'"
+        (click)="selectTab('results')"
+      >
+        Resultados ({{ resultsCount() }})
+      </button>
+    </nav>
+
+    @if (activeTab() === 'to-play') {
+      @if (toPlayCount() === 0) {
+        <app-empty-state
+          icon="calendar"
+          title="Sin partidos por jugar"
+          description="Cuando te asignen próximos partidos en un torneo aparecerán aquí."
+        />
+      } @else {
+        @if (availableUpcomingTournaments().length > 1) {
+          <div class="pr-chips" role="group" aria-label="Filtrar por torneo">
+            <button
+              type="button"
+              class="pr-chip"
+              [class.active]="selectedTourKey() === null"
+              (click)="selectTournamentFilter(null)"
+            >
+              Todos ({{ toPlayCount() }})
+            </button>
+            @for (tour of availableUpcomingTournaments(); track tour.tourKey) {
+              <button
+                type="button"
+                class="pr-chip"
+                [class.active]="selectedTourKey() === tour.tourKey"
+                (click)="selectTournamentFilter(tour.tourKey)"
+              >
+                {{ tour.tourName }} ({{ tour.count }})
               </button>
-            </div>
-          </article>
-        } @empty {
-          <p class="ui-muted pr-empty">No hay marcadores esperando tu respuesta.</p>
+            }
+          </div>
         }
-      </section>
 
-      <section class="ui-card pr-sec">
-        <header class="pr-head">
-          <h2 class="ui-section-title">Enviados por ti</h2>
-          <span class="ui-badge ui-badge-info">{{ d.submittedByMe.length }}</span>
-        </header>
-        @for (item of d.submittedByMe; track item.proposal.proposalKey) {
-          <article class="pr-item">
-            <div class="pr-info">
-              <div class="pr-meta">
-                <a [routerLink]="['/portal/tournaments', item.tourKey]" class="pr-tour">{{ item.tourName }}</a>
-                <span>· {{ item.stageName }} · R{{ item.roundNumber }}</span>
-              </div>
-              <strong>{{ item.slot1Label }} vs {{ item.slot2Label }}</strong>
-              <p class="pr-score-line">
-                Tu propuesta: <b>{{ scoreLabel(item) }}</b> — esperando confirmación del rival.
-              </p>
+        @if (heroUpcomingMatch(); as hero) {
+          <section class="pr-hero" [class.is-live]="hero.status === 'IN_PROGRESS'">
+            <div class="pr-hero-top">
+              <span class="pr-hero-pill">
+                {{ hero.status === 'IN_PROGRESS' ? 'EN JUEGO AHORA' : 'PRÓXIMO PARTIDO' }}
+              </span>
+              <a [routerLink]="['/portal/tournaments', hero.tourKey]" class="pr-hero-tour">
+                {{ hero.tourName }}
+              </a>
             </div>
-            <div class="pr-btns">
-              <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="editingItem.set(item)">Editar</button>
-              <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-sm" (click)="cancelProposal(item)">Cancelar</button>
-            </div>
-          </article>
-        } @empty {
-          <p class="ui-muted pr-empty">No tienes propuestas enviadas pendientes.</p>
-        }
-      </section>
+            <p class="pr-hero-meta">{{ hero.stageName }} · R{{ hero.roundNumber }}</p>
+            <h2 class="pr-hero-match">{{ hero.slot1Label }} vs {{ hero.slot2Label }}</h2>
 
-      <section class="ui-card pr-sec">
-        <header class="pr-head">
-          <h2 class="ui-section-title">En disputa</h2>
-          <span class="ui-badge ui-badge-danger">{{ d.disputed.length }}</span>
-        </header>
-        @for (item of d.disputed; track item.proposal.proposalKey) {
-          <article class="pr-item is-dispute">
-            <div class="pr-info">
-              <div class="pr-meta">
-                <a [routerLink]="['/portal/tournaments', item.tourKey]" class="pr-tour">{{ item.tourName }}</a>
-                <span>· {{ item.stageName }} · R{{ item.roundNumber }}</span>
+            @if (hero.scheduledAt || hero.pitchName) {
+              <div class="pr-hero-info">
+                @if (hero.scheduledAt) {
+                  <span class="pr-meta-tag">
+                    <app-icon name="calendar" [size]="14" />
+                    {{ hero.scheduledAt | date: 'dd/MM/yyyy HH:mm' }}
+                  </span>
+                }
+                @if (hero.pitchName) {
+                  <span class="pr-meta-tag">
+                    <app-icon name="map-pin" [size]="14" />
+                    {{ hero.pitchName }}
+                  </span>
+                }
               </div>
-              <strong>{{ item.slot1Label }} vs {{ item.slot2Label }}</strong>
-              <p class="pr-score-line">Motivo: {{ item.proposal.disputeReason }}</p>
+            }
+
+            <div class="pr-hero-actions">
+              @if (hero.hasBothSlots) {
+                <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="openReportUpcoming(hero)">
+                  <app-icon name="pencil" [size]="14" />
+                  <span>Reportar resultado</span>
+                </button>
+              } @else {
+                <span class="ui-badge ui-badge-neutral">Rival por definir</span>
+              }
+              <a [routerLink]="['/portal/tournaments', hero.tourKey]" class="ui-btn ui-btn-secondary ui-btn-sm">
+                Ver torneo
+              </a>
             </div>
-            <span class="ui-badge ui-badge-danger">En revisión por administración</span>
-          </article>
-        } @empty {
-          <p class="ui-muted pr-empty">Sin partidos en disputa.</p>
+          </section>
         }
-      </section>
+
+        @if (remainingUpcomingMatches().length > 0) {
+          <section class="ui-card pr-sec">
+            <header class="pr-head">
+              <h2 class="ui-section-title">Próximos partidos</h2>
+              <span class="ui-badge ui-badge-info">{{ remainingUpcomingMatches().length }}</span>
+            </header>
+            @for (item of remainingUpcomingMatches(); track item.matchKey) {
+              <article class="pr-item">
+                <div class="pr-info">
+                  <div class="pr-meta">
+                    <a [routerLink]="['/portal/tournaments', item.tourKey]" class="pr-tour">{{ item.tourName }}</a>
+                    <span>· {{ item.stageName }} · R{{ item.roundNumber }}</span>
+                    @if (item.status === 'IN_PROGRESS') {
+                      <span class="ui-badge ui-badge-success">En juego</span>
+                    }
+                  </div>
+                  <strong>{{ item.slot1Label }} vs {{ item.slot2Label }}</strong>
+                  @if (item.scheduledAt || item.pitchName) {
+                    <div class="pr-schedule">
+                      @if (item.scheduledAt) {
+                        <span class="pr-meta-tag">
+                          <app-icon name="calendar" [size]="13" />
+                          {{ item.scheduledAt | date: 'dd/MM/yyyy HH:mm' }}
+                        </span>
+                      }
+                      @if (item.pitchName) {
+                        <span class="pr-meta-tag">
+                          <app-icon name="map-pin" [size]="13" />
+                          {{ item.pitchName }}
+                        </span>
+                      }
+                    </div>
+                  }
+                </div>
+                <div class="pr-btns">
+                  @if (item.hasBothSlots) {
+                    <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="openReportUpcoming(item)">
+                      Reportar resultado
+                    </button>
+                  } @else {
+                    <span class="ui-badge ui-badge-neutral">Rival por definir</span>
+                  }
+                </div>
+              </article>
+            }
+          </section>
+        }
+      }
+    } @else if (data(); as d) {
+      @if (resultsCount() === 0) {
+        <app-empty-state
+          icon="check-circle"
+          title="Todo al día"
+          description="No tienes resultados pendientes de confirmación ni disputas abiertas."
+        />
+      } @else {
+        <section class="ui-card pr-sec">
+          <header class="pr-head">
+            <h2 class="ui-section-title">Esperando tu confirmación</h2>
+            <span class="ui-badge ui-badge-warning">{{ d.awaitingMyConfirmation.length }}</span>
+          </header>
+          @for (item of d.awaitingMyConfirmation; track item.proposal.proposalKey) {
+            <article class="pr-item is-action">
+              <div class="pr-info">
+                <div class="pr-meta">
+                  <a [routerLink]="['/portal/tournaments', item.tourKey]" class="pr-tour">{{ item.tourName }}</a>
+                  <span>· {{ item.stageName }} · R{{ item.roundNumber }}</span>
+                </div>
+                <strong>{{ item.slot1Label }} vs {{ item.slot2Label }}</strong>
+                <p class="pr-score-line">
+                  Propuesto por {{ item.proposal.proposedByName || 'rival' }}:
+                  <b class="pr-score">{{ scoreLabel(item) }}</b>
+                  ({{ statusLabels[item.proposal.proposedStatus] || item.proposal.proposedStatus }})
+                </p>
+              </div>
+              <div class="pr-btns">
+                <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="reviewingItem.set(item)">
+                  Revisar y confirmar
+                </button>
+              </div>
+            </article>
+          } @empty {
+            <p class="ui-muted pr-empty">No hay marcadores esperando tu respuesta.</p>
+          }
+        </section>
+
+        <section class="ui-card pr-sec">
+          <header class="pr-head">
+            <h2 class="ui-section-title">Enviados por ti</h2>
+            <span class="ui-badge ui-badge-info">{{ d.submittedByMe.length }}</span>
+          </header>
+          @for (item of d.submittedByMe; track item.proposal.proposalKey) {
+            <article class="pr-item">
+              <div class="pr-info">
+                <div class="pr-meta">
+                  <a [routerLink]="['/portal/tournaments', item.tourKey]" class="pr-tour">{{ item.tourName }}</a>
+                  <span>· {{ item.stageName }} · R{{ item.roundNumber }}</span>
+                </div>
+                <strong>{{ item.slot1Label }} vs {{ item.slot2Label }}</strong>
+                <p class="pr-score-line">
+                  Tu propuesta: <b class="pr-score">{{ scoreLabel(item) }}</b> — esperando confirmación del rival.
+                </p>
+              </div>
+              <div class="pr-btns">
+                <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="openEditProposal(item)">Editar</button>
+                <button type="button" class="ui-btn ui-btn-danger-outline ui-btn-sm" (click)="cancelProposal(item)">Cancelar</button>
+              </div>
+            </article>
+          } @empty {
+            <p class="ui-muted pr-empty">No tienes propuestas enviadas pendientes.</p>
+          }
+        </section>
+
+        <section class="ui-card pr-sec">
+          <header class="pr-head">
+            <h2 class="ui-section-title">En disputa</h2>
+            <span class="ui-badge ui-badge-danger">{{ d.disputed.length }}</span>
+          </header>
+          @for (item of d.disputed; track item.proposal.proposalKey) {
+            <article class="pr-item is-dispute">
+              <div class="pr-info">
+                <div class="pr-meta">
+                  <a [routerLink]="['/portal/tournaments', item.tourKey]" class="pr-tour">{{ item.tourName }}</a>
+                  <span>· {{ item.stageName }} · R{{ item.roundNumber }}</span>
+                </div>
+                <strong>{{ item.slot1Label }} vs {{ item.slot2Label }}</strong>
+                <p class="pr-score-line">
+                  Propuesta original: <b class="pr-score">{{ scoreLabel(item) }}</b>
+                </p>
+                <p class="pr-score-line">Motivo: {{ item.proposal.disputeReason || 'Sin detalle' }}</p>
+                @if (counterScoreLabel(item); as counter) {
+                  <p class="pr-score-line">Contramarcador: <b class="pr-score">{{ counter }}</b></p>
+                }
+              </div>
+              <span class="ui-badge ui-badge-danger">En revisión por administración</span>
+            </article>
+          } @empty {
+            <p class="ui-muted pr-empty">Sin partidos en disputa.</p>
+          }
+        </section>
+      }
     }
   }
 
@@ -111,13 +280,13 @@
   />
 
   <app-player-match-report-modal
-    [open]="editingItem() !== null"
-    [tourKey]="editingItem()?.tourKey ?? 0"
-    [matchKey]="editingItem()?.matchKey ?? 0"
-    [slot1Label]="editingItem()?.slot1Label ?? 'Slot 1'"
-    [slot2Label]="editingItem()?.slot2Label ?? 'Slot 2'"
+    [open]="reportModalOpen()"
+    [tourKey]="reportTourKey()"
+    [matchKey]="reportMatchKey()"
+    [slot1Label]="reportSlot1Label()"
+    [slot2Label]="reportSlot2Label()"
     [editingProposal]="editingItem()?.proposal ?? null"
-    (closed)="editingItem.set(null)"
+    (closed)="closeReportModal()"
     (submitted)="loadData()"
   />
 </article>
